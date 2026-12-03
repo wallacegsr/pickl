@@ -11,6 +11,19 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Security
+
+- cross-spawn 7.1.2, fixing command injection through batch-file arguments
+  on Windows (CVE-2026-137199). It only reached Pickl through ESLint, a
+  development tool that is not in the container image, and nothing passes it
+  untrusted arguments, so no deployment was exposed.
+
+### Changed
+
+- The palette contrast check reads its settings from a map of the
+  stylesheet's assignments instead of building a regular expression from each
+  name, so every pattern in it is a literal. Its results are unchanged.
+
 ## [2.7.4] - 2026-11-17
 
 ### Changed

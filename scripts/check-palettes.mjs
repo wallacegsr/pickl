@@ -85,21 +85,22 @@ function autoLabel(fill, settings) {
  * these numbers too.
  */
 function readSettings(source) {
+  // One pass over every `$name: value;` whose value is a hex colour or another
+  // variable. `vars` keeps the last hex assignment to each name, as Sass does;
+  // `assigned` keeps the first assignment of any kind, which is what a setting
+  // is read from. Looking names up in these maps, rather than building a
+  // pattern from the name, keeps every regular expression here a literal.
   const vars = {};
-  for (const m of source.matchAll(/^\$([a-z0-9-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/gm)) {
-    vars[m[1]] = parseHex(m[2]);
+  const assigned = {};
+  for (const m of source.matchAll(/^\$([a-z0-9-]+):\s*(\$[a-z0-9-]+|#[0-9a-fA-F]{3,6})\s*;/gm)) {
+    const [, name, value] = m;
+    if (value.startsWith("#")) vars[name] = parseHex(value);
+    if (!(name in assigned)) assigned[name] = value;
   }
   const resolve = (name, fallback) => {
-    // Names are this script's own constants, but escaped anyway so the pattern
-    // can only ever match the literal variable name.
-    const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(
-      "^\\$" + literal + ":\\s*(\\$[a-z0-9-]+|#[0-9a-fA-F]{3,6})\\s*;",
-      "m"
-    );
-    const m = source.match(re);
-    if (!m) return fallback;
-    return m[1].startsWith("#") ? parseHex(m[1]) : vars[m[1].slice(1)] ?? fallback;
+    const value = assigned[name];
+    if (value === undefined) return fallback;
+    return value.startsWith("#") ? parseHex(value) : vars[value.slice(1)] ?? fallback;
   };
   const ratioMatch = source.match(/^\$min-contrast-ratio:\s*([\d.]+)\s*;/m);
   return {
