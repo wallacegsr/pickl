@@ -6,7 +6,7 @@
 
     <!--
       No CAMERA permission, deliberately. "Take a photo" hands the job to the
-      phone's camera app through an intent, which needs none -- and declaring
+      phone's camera app through an intent, which needs none, and declaring
       the permission would make that intent refuse to start until it was
       granted. The query below only lets the app see whether a camera app
       exists (package visibility, Android 11+).
