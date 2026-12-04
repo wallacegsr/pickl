@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-03
+
 ### Added
 
 - **Recipe photos.** A recipe can have up to 12 photos. The first is its
@@ -771,7 +773,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.7.4...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/wallacegsr/pickl/compare/v2.7.4...v2.8.0
 [2.7.4]: https://github.com/wallacegsr/pickl/compare/v2.7.3...v2.7.4
 [2.7.3]: https://github.com/wallacegsr/pickl/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/wallacegsr/pickl/compare/v2.7.1...v2.7.2
