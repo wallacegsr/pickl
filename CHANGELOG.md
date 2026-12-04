@@ -11,6 +11,32 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Added
+
+- **Recipe photos.** A recipe can have up to 12 photos. The first is its
+  cover, shown at the top of the recipe page, and the rest are a strip that
+  opens into a full-screen viewer. They are added, reordered and removed in
+  the recipe form, and saved with the recipe.
+  - Photos are resized to 1600 px in the browser before upload.
+  - The server works out the type from the file's own bytes, so only JPEG,
+    PNG and WebP are accepted. It strips camera and location metadata,
+    keeping only the orientation. Each photo is limited to 3 MB and 4096 px.
+  - Photos are stored in the database, in their own table, so a backup of
+    `app.db` includes them and recipe lists never read them.
+  - Photos follow the recipe's visibility: a Secret Stash recipe's photos are
+    as private as the recipe. Copying a recipe between the jar and the stash
+    copies its photos.
+  - In the Android app, "Add photos" opens the system picker, and on a phone
+    "Take a photo" opens the camera app. Pickl itself does not ask for the
+    camera permission.
+- **Export with photos** ("Export all, with photos" in the export menu) embeds
+  each recipe's photos in the JSON. Importing such a file brings them along.
+  A recipe that is already there and has no photos yet gets them; one that has
+  photos keeps them. The import page now reads a chosen file without pasting
+  it into the text box, so large files work. Imports are capped at 100 MB.
+- The API's `GET /api/v1/recipes/{id}` lists a recipe's photos, and
+  `GET /api/v1/recipes/{id}/images/{imageId}` returns each one.
+
 ### Security
 
 - cross-spawn 7.1.2, fixing command injection through batch-file arguments
@@ -20,6 +46,9 @@ changes with it — the two must never disagree about what is running.
 
 ### Changed
 
+- A recipe's notes now sit at the top of its page, under the title, instead
+  of after the method. On a scraped recipe they hold the description, the
+  calories per serving and the source site's rating.
 - The palette contrast check reads its settings from a map of the
   stylesheet's assignments instead of building a regular expression from each
   name, so every pattern in it is a literal. Its results are unchanged.

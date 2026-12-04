@@ -5,6 +5,7 @@ import { householdScope } from "@/lib/permissions";
 import { suspensionError } from "@/lib/households";
 import { importRecipes, readRecipeArray } from "@/lib/recipeImport";
 import { logAuditEntry } from "@/lib/audit";
+import { readBodyCapped } from "@/lib/requestBody";
 
 /**
  * Bulk recipe import.
@@ -25,6 +26,8 @@ const optionsSchema = z.object({
 
 /** How many recipes one request may carry. */
 const MAX_ITEMS = 500;
+/** The largest request, photos included: roughly 500 recipes with a photo each. */
+const MAX_BODY_BYTES = 100 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -45,7 +48,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: suspended.error }, { status: suspended.status });
   }
 
-  const body = await req.json().catch(() => null);
+  // Capped, now that a file can carry photos: what the browser sends is read
+  // whole before anything can look at it, and a recipe file has no business
+  // being bigger than this. The scraper's batch files sit far below it.
+  const raw = await readBodyCapped(req, MAX_BODY_BYTES);
+  if (!raw.ok) {
+    return NextResponse.json(
+      {
+        error: `That file is over ${MAX_BODY_BYTES / 1024 / 1024} MB. Split it and import the parts one at a time.`,
+      },
+      { status: 413 }
+    );
+  }
+  let body: unknown = null;
+  try {
+    body = JSON.parse(raw.data.toString("utf8"));
+  } catch {
+    body = null;
+  }
   if (body === null) {
     return NextResponse.json(
       { error: "That is not valid JSON. Check the file opens in a text editor." },
@@ -92,13 +112,14 @@ export async function POST(req: NextRequest) {
 
   // One row for the batch, not one per recipe — see the recipe_import note in
   // src/lib/audit.ts.
-  if (summary.imported > 0 || summary.failed > 0) {
+  if (summary.imported > 0 || summary.failed > 0 || summary.photos > 0) {
     logAuditEntry({
       userId: session.user.id,
       action: "recipe_import",
       notes:
         `Imported ${summary.imported} recipe(s)` +
         (summary.skipped ? `, skipped ${summary.skipped} already in the jar` : "") +
+        (summary.photos ? `, stored ${summary.photos} photo(s)` : "") +
         (summary.failed ? `, ${summary.failed} could not be read` : ""),
     });
   }

@@ -7,6 +7,7 @@ import { canEditRecipe, householdScope, isAdmin } from "@/lib/permissions";
 import RecipeForm from "@/components/RecipeForm";
 import RecipeCopyButton from "@/components/recipes/RecipeCopyButton";
 import { attachTagsToRecipe, listVisibleTags } from "@/lib/tags";
+import { listRecipePhotos } from "@/lib/recipeImages";
 
 export default async function EditRecipePage(
   props: {
@@ -64,6 +65,7 @@ export default async function EditRecipePage(
         recipeId={params.id}
         isAdmin={admin}
         existingTags={existingTags}
+        photos={listRecipePhotos(recipe.id)}
       />
     </div>
   );

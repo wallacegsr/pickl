@@ -9,6 +9,8 @@ import { attachTagsToRecipe } from "@/lib/tags";
 import { splitIngredients } from "@/lib/ingredients";
 import RecipeCopyButton from "@/components/recipes/RecipeCopyButton";
 import RecipeCookingView from "@/components/recipes/RecipeCookingView";
+import RecipePhotos from "@/components/recipes/RecipePhotos";
+import { listRecipePhotos } from "@/lib/recipeImages";
 
 const MEAL_LABELS: Record<string, string> = {
   breakfast: "Breakfast",
@@ -128,20 +130,25 @@ export default async function RecipePage(props: { params: Promise<{ id: string }
         </p>
       )}
 
-      <RecipeCookingView
-        recipeId={recipe.id}
-        ingredients={splitIngredients(recipe.ingredients)}
-        instructions={recipe.instructions}
-      />
-
+      {/* Notes come before the cooking: on a scraped recipe they hold the
+          description, calories per serving and the source site's rating,
+          which are worth reading before deciding to cook it. */}
       {recipe.notes?.trim() && (
-        <section className="mt-4">
+        <section className="mb-4">
           <h3 className="h5">Notes</h3>
           <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>
             {recipe.notes}
           </p>
         </section>
       )}
+
+      <RecipePhotos recipeId={recipe.id} recipeName={recipe.name} photos={listRecipePhotos(recipe.id)} />
+
+      <RecipeCookingView
+        recipeId={recipe.id}
+        ingredients={splitIngredients(recipe.ingredients)}
+        instructions={recipe.instructions}
+      />
     </div>
   );
 }

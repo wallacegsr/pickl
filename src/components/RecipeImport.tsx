@@ -148,6 +148,10 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [json, setJson] = useState("");
+  // A chosen file is kept as a file, not poured into the textarea: with
+  // photos inside, a scraper batch runs to tens of megabytes, which a
+  // textarea renders slowly enough to freeze the page.
+  const [file, setFile] = useState<File | null>(null);
   const [visibility, setVisibility] = useState<"shared" | "private">(
     isAdmin ? "shared" : "private"
   );
@@ -156,9 +160,10 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
 
-  async function readFile(file: File) {
+  function chooseFile(chosen: File) {
     setError(null);
-    setJson(await file.text());
+    setFile(chosen);
+    setJson("");
   }
 
   async function submit(e: React.FormEvent) {
@@ -169,7 +174,7 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(json);
+      parsed = JSON.parse(file ? await file.text() : json);
     } catch {
       setBusy(false);
       setError("That is not valid JSON. Check the file opens in a text editor.");
@@ -200,7 +205,10 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
     router.refresh();
   }
 
-  const problems = summary?.rows.filter((r) => r.status !== "imported") ?? [];
+  const problems =
+    summary?.rows.filter(
+      (r) => r.status !== "imported" || (r.photoProblems && r.photoProblems.length > 0)
+    ) ?? [];
 
   return (
     <Form onSubmit={submit}>
@@ -208,7 +216,8 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
         A list of recipes in Pickl&rsquo;s own shape — what{" "}
         <strong>Export recipes</strong> gives you, and what the recipe scraper
         writes. Recipes already in the jar are skipped by matching their source
-        URL.
+        URL. Photos in the file come along, and one already here that has no
+        photos yet gets them.
       </p>
 
       <Form.Group className="mb-3" controlId="import-file">
@@ -218,10 +227,26 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
           type="file"
           accept="application/json,.json"
           onChange={(e) => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-            if (file) void readFile(file);
+            const chosen = (e.target as HTMLInputElement).files?.[0];
+            if (chosen) chooseFile(chosen);
           }}
         />
+        {file && (
+          <Form.Text className="d-block">
+            {file.name}, {formatSize(file.size)}.{" "}
+            <Button
+              variant="link"
+              size="sm"
+              className="p-0 align-baseline"
+              onClick={() => {
+                setFile(null);
+                if (fileRef.current) fileRef.current.value = "";
+              }}
+            >
+              Clear
+            </Button>
+          </Form.Text>
+        )}
       </Form.Group>
 
       <Form.Group className="mb-3" controlId="import-json">
@@ -230,6 +255,7 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
           as="textarea"
           rows={8}
           value={json}
+          disabled={Boolean(file)}
           onChange={(e) => setJson(e.target.value)}
           placeholder='[{ "name": "Chilli", "ingredients": "…", "mealType": ["dinner"] }]'
           style={{ fontFamily: "var(--bs-font-monospace)", fontSize: "0.85rem" }}
@@ -290,6 +316,7 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
             {summary.imported} imported
             {summary.skipped > 0 && `, ${summary.skipped} already here`}
             {summary.failed > 0 && `, ${summary.failed} could not be read`}
+            {summary.photos > 0 && ` · ${summary.photos} photo${summary.photos === 1 ? "" : "s"} stored`}
           </h3>
           {problems.length > 0 && (
             <ListRows label="Rows that need a look">
@@ -297,8 +324,16 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
                 <ListRow
                   key={r.index}
                   title={r.name ?? "No name"}
-                  meta={`Row ${r.index + 1} · ${r.reason ?? ""}`}
-                  trailing={r.status === "failed" ? <span className="text-danger">Failed</span> : "Skipped"}
+                  meta={`Row ${r.index + 1} · ${[r.reason, ...(r.photoProblems ?? [])].filter(Boolean).join(" ")}`}
+                  trailing={
+                    r.status === "failed" ? (
+                      <span className="text-danger">Failed</span>
+                    ) : r.status === "skipped" ? (
+                      "Skipped"
+                    ) : (
+                      "Imported"
+                    )
+                  }
                 />
               ))}
             </ListRows>
@@ -306,7 +341,7 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
         </section>
       )}
 
-      <Button type="submit" disabled={busy || !json.trim()}>
+      <Button type="submit" disabled={busy || (!file && !json.trim())}>
         {busy ? (
           <>
             <Spinner as="span" animation="border" size="sm" className="me-2" />
@@ -318,4 +353,9 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
       </Button>
     </Form>
   );
+}
+
+/** "2.4 MB", "640 KB". */
+function formatSize(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

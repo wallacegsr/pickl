@@ -27,6 +27,11 @@ export function recipeUrl(id: string): string {
   return `${getAppBaseUrl()}/recipes/${encodeURIComponent(id)}`;
 }
 
+/** A recipe photo, for an API client: fetched with the same bearer token. */
+export function recipePhotoApiUrl(recipeId: string, photoId: string): string {
+  return `${getAppBaseUrl()}/api/v1/recipes/${encodeURIComponent(recipeId)}/images/${encodeURIComponent(photoId)}`;
+}
+
 export function totalMinutes(recipe: Pick<Recipe, "prepTimeMinutes" | "cookTimeMinutes">): number | null {
   const { prepTimeMinutes: prep, cookTimeMinutes: cook } = recipe;
   return prep == null && cook == null ? null : (prep ?? 0) + (cook ?? 0);

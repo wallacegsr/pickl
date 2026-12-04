@@ -148,6 +148,13 @@
       "when": 1793198585606,
       "tag": "0020_home_assistant_api",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796338405917,
+      "tag": "0021_recipe_images",
+      "breakpoints": true
     }
   ]
 }

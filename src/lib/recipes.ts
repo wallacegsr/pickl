@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { recipes, type Recipe } from "@/db/schema";
 import { attachTagsToRecipe, parseTagInput, setRecipeTags } from "@/lib/tags";
 import type { recipeSchema } from "@/lib/validators";
+import { canEditRecipe, type SessionUser } from "@/lib/permissions";
 import type { z } from "zod";
 
 /**
@@ -77,6 +78,47 @@ export function listVisibleRecipes(householdId: string, userId: string): Recipe[
     )
     .orderBy(desc(recipes.createdAt))
     .all();
+}
+
+/**
+ * One recipe this user may read: in their household, and shared or their own.
+ *
+ * The household and the visibility rule are both in the WHERE clause, so an
+ * id from another household, or another member's private recipe, simply does
+ * not resolve. Callers answer that with a 404 either way, which keeps a
+ * private recipe's existence private.
+ */
+export function findReadableRecipe(householdId: string, userId: string, id: string): Recipe | undefined {
+  return db
+    .select()
+    .from(recipes)
+    .where(
+      and(
+        eq(recipes.id, id),
+        eq(recipes.householdId, householdId),
+        or(eq(recipes.visibility, "shared"), eq(recipes.ownerUserId, userId))
+      )
+    )
+    .get();
+}
+
+/**
+ * One recipe this user may change, or why not.
+ *
+ * "not_found" for anything they cannot even read, "forbidden" for a House Jar
+ * recipe they can read but are not an admin for: the same split the recipe
+ * routes make, so a 403 never confirms that someone else's private recipe
+ * exists.
+ */
+export function findEditableRecipe(
+  user: SessionUser,
+  householdId: string,
+  id: string
+): { ok: true; recipe: Recipe } | { ok: false; status: 403 | 404; error: string } {
+  const recipe = findReadableRecipe(householdId, user.id, id);
+  if (!recipe) return { ok: false, status: 404, error: "Not found" };
+  if (!canEditRecipe(user, recipe)) return { ok: false, status: 403, error: "Forbidden" };
+  return { ok: true, recipe };
 }
 
 /**

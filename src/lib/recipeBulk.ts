@@ -16,6 +16,7 @@ import {
   type SessionUser,
 } from "@/lib/permissions";
 import { createRecipe } from "@/lib/recipes";
+import { copyRecipePhotos } from "@/lib/recipeImages";
 import { ensureTag, findTagByName } from "@/lib/tags";
 import { MAX_TAG_LENGTH, normalizeTagName, tagKey } from "@/lib/tagNames";
 
@@ -296,7 +297,7 @@ export function bulkCopy(
     already.add(key);
 
     if (!dryRun) {
-      createRecipe({
+      const copy = createRecipe({
         householdId,
         actingUserId: user.id,
         data: {
@@ -313,6 +314,8 @@ export function bulkCopy(
           tags: (tagsByRecipe.get(id) ?? []).join(","),
         },
       });
+      // Photos come along too: a copy without them would not be a copy.
+      if (copy) copyRecipePhotos(id, copy.id, user.id);
     }
     rows.push({ id, name: recipe.name, status: "ok" });
   }
@@ -343,7 +346,7 @@ function storedMealTypes(stored: string): RecipeMealType[] {
  * provenance column that would need a migration.
  */
 function copyKey(name: string, sourceUrl: string | null): string {
-  return `${name.trim().toLowerCase()} ${(sourceUrl ?? "").trim().toLowerCase()}`;
+  return `${name.trim().toLowerCase()}\u0000${(sourceUrl ?? "").trim().toLowerCase()}`;
 }
 
 function loadTagNames(householdId: string, recipeIds: string[]): Map<string, string[]> {

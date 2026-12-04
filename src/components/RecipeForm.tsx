@@ -6,6 +6,8 @@ import { Alert, Button, Col, Form, Row, Spinner } from "react-bootstrap";
 import type { RecipeWithTags } from "@/db/schema";
 import { formatTagInput } from "@/lib/tagNames";
 import TagAutocompleteField from "@/components/TagAutocompleteField";
+import RecipePhotoEditor, { photoKey, type PhotoItem } from "@/components/recipes/RecipePhotoEditor";
+import type { RecipePhoto } from "@/lib/recipeImages";
 
 const MEAL_TYPE_OPTIONS = [
   { value: "breakfast", label: "Breakfast" },
@@ -61,9 +63,12 @@ export default function RecipeForm({
   draft,
   isAdmin = false,
   existingTags = [],
+  photos = [],
 }: {
   recipe?: RecipeWithTags | null;
   recipeId?: string;
+  /** The recipe's stored photos, cover first. */
+  photos?: RecipePhoto[];
   /**
    * Seeds the form with values that are not a saved recipe — today, the
    * result of parsing a pasted one.
@@ -91,7 +96,17 @@ export default function RecipeForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isEdit = Boolean(recipeId);
+  // The photos as edited here, and the ids the server holds. They differ
+  // until Save: see syncPhotos.
+  const [photoItems, setPhotoItems] = useState<PhotoItem[]>(() =>
+    photos.map((p) => ({ kind: "saved" as const, id: p.id, width: p.width, height: p.height }))
+  );
+  const [storedPhotoIds, setStoredPhotoIds] = useState<string[]>(() => photos.map((p) => p.id));
+
+  // Set once a new recipe has been created, so that if its photos then fail
+  // to upload, saving again updates that recipe rather than creating another.
+  const [savedId, setSavedId] = useState<string | undefined>(recipeId);
+  const isEdit = Boolean(savedId);
   // Only admins may choose "shared" — a non-admin's recipes are always private.
   const canChooseVisibility = isAdmin;
 
@@ -171,7 +186,7 @@ export default function RecipeForm({
       mealType: values.mealType,
     };
 
-    const url = isEdit ? `/api/recipes/${recipeId}` : "/api/recipes";
+    const url = isEdit ? `/api/recipes/${savedId}` : "/api/recipes";
     const method = isEdit ? "PUT" : "POST";
 
     const res = await fetch(url, {
@@ -181,15 +196,83 @@ export default function RecipeForm({
     });
 
     const data = await res.json().catch(() => ({}));
-    setLoading(false);
 
     if (!res.ok) {
+      setLoading(false);
       setError(data.error || "Something went wrong.");
+      return;
+    }
+
+    const id: string = savedId ?? data.id;
+    setSavedId(id);
+
+    const photoError = await syncPhotos(id);
+    setLoading(false);
+    if (photoError) {
+      setError(`The recipe is saved, but ${photoError} Save again to retry.`);
       return;
     }
 
     router.push("/recipes");
     router.refresh();
+  }
+
+  /**
+   * Brings the server's photos in line with the list on screen: deletes what
+   * was removed, uploads what was added, then stores the order. Runs after the
+   * recipe itself has saved, because a new recipe has no id to attach photos
+   * to before that.
+   *
+   * Returns a sentence describing the first failure, or null. Whatever did
+   * succeed is kept in state, so saving again carries on from there.
+   */
+  async function syncPhotos(id: string): Promise<string | null> {
+    let stored = [...storedPhotoIds];
+    const items = [...photoItems];
+    let failure: string | null = null;
+
+    const keep = new Set(items.filter((i) => i.kind === "saved").map((i) => photoKey(i)));
+    for (const photoId of stored.filter((p) => !keep.has(p))) {
+      const res = await fetch(`/api/recipes/${id}/images/${photoId}`, { method: "DELETE" });
+      if (res.ok || res.status === 404) stored = stored.filter((p) => p !== photoId);
+      else failure ??= "a photo could not be removed.";
+    }
+
+    for (let i = 0; i < items.length && !failure; i++) {
+      const item = items[i];
+      if (item.kind !== "new") continue;
+      const res = await fetch(`/api/recipes/${id}/images`, {
+        method: "POST",
+        headers: { "Content-Type": item.blob.type || "image/jpeg" },
+        body: item.blob,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        failure = `a photo could not be uploaded: ${body.error ?? "something went wrong."}`;
+        break;
+      }
+      URL.revokeObjectURL(item.previewUrl);
+      items[i] = { kind: "saved", id: body.photo.id, width: item.width, height: item.height };
+      stored.push(body.photo.id);
+    }
+
+    setStoredPhotoIds(stored);
+    setPhotoItems(items);
+    if (failure) return failure;
+
+    // New photos land at the end on the server; this puts them, and any
+    // "Make cover", where the list says.
+    const order = items.map((i) => photoKey(i));
+    if (order.length > 1 && order.join() !== stored.join()) {
+      const res = await fetch(`/api/recipes/${id}/images`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order }),
+      });
+      if (!res.ok) return "the photo order could not be saved.";
+      setStoredPhotoIds(order);
+    }
+    return null;
   }
 
   return (
@@ -268,6 +351,13 @@ export default function RecipeForm({
           onChange={(e) => update("instructions", e.target.value)}
         />
       </Form.Group>
+
+      <RecipePhotoEditor
+        recipeId={savedId}
+        items={photoItems}
+        onChange={setPhotoItems}
+        disabled={loading}
+      />
 
       {/* Not controlId: that would put the id on the Form.Control inside
           TagAutocompleteField, where the combobox wiring needs to own it. */}

@@ -179,6 +179,11 @@ them up is the most common way a deployment half-works.
   see `TRUSTED_PROXY_HOPS` if more than one proxy is involved.
 - Terminating TLS at the proxy and speaking plain HTTP to the container is
   fine and expected — `NEXTAUTH_URL` still uses `https://`.
+- **Let request bodies through.** A recipe photo upload is up to 3 MB, and a
+  recipe import, which can carry photos, up to 100 MB. nginx refuses anything
+  over 1 MB by default (`client_max_body_size 100m;` lifts it), as does Nginx
+  Proxy Manager, which takes the same line in a proxy host's Advanced tab.
+  Caddy and Traefik have no limit unless one was set.
 
 **Not using a reverse proxy?** If you reach the app directly at
 `http://<host>:8099`, set `NEXTAUTH_URL` and `APP_BASE_URL` to exactly that,
@@ -216,6 +221,13 @@ that volume. As long as the volume isn't deleted, your recipes and plan
 survive container restarts, image rebuilds, and redeploys. Back up the
 volume (or periodically copy `/data/app.db` out of the container) if you
 want off-host backups.
+
+Recipe photos are stored in that same database, so a backup of `app.db`
+includes them and there is no second folder to mount. Uploads are reduced to
+1600 px in the browser first, which keeps a typical photo to a few hundred
+kilobytes. A copy of a WAL-mode database taken while the app is running can
+miss its latest writes. `sqlite3 /data/app.db ".backup /data/backup.db"` takes
+a consistent one.
 
 > **Upgrading from a deployment made before the "Pickl" rename?** The named
 > volume used to be called `dinner-planner-data`; it is now `pickl-data`.

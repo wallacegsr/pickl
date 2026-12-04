@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { parseRecipeMealTypes, recipes } from "@/db/schema";
 import { apiError, apiJson, withApi } from "@/lib/api/v1";
-import { recipeUrl, totalMinutes } from "@/lib/api/serialize";
+import { recipePhotoApiUrl, recipeUrl, totalMinutes } from "@/lib/api/serialize";
+import { listRecipePhotos } from "@/lib/recipeImages";
 import { splitIngredients, splitSteps } from "@/lib/ingredients";
 import { attachTagsToRecipe } from "@/lib/tags";
 
@@ -40,6 +41,14 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       ingredients: splitIngredients(recipe.ingredients),
       steps: splitSteps(recipe.instructions),
       source_url: recipe.sourceUrl || null,
+      // Cover first. Fetched with the same bearer token as this request.
+      photos: listRecipePhotos(recipe.id).map((p) => ({
+        id: p.id,
+        width: p.width,
+        height: p.height,
+        content_type: p.contentType,
+        url: recipePhotoApiUrl(recipe.id, p.id),
+      })),
       url: recipeUrl(recipe.id),
     });
   });

@@ -26,7 +26,9 @@ with server-side search (several terms separated by commas must all match),
 filters for meal, tags, favorites and quick recipes, sorting by name, newest or
 plan history, and paging that stays fast at thousands of recipes. Select many
 at once to tag, copy between jar and stash, or delete. Import a pasted recipe
-or a whole file; export everything or just what a search found.
+or a whole file; export everything or just what a search found. Give a recipe
+photos, a cover and a gallery. Add them from a file or, on a phone, straight
+from the camera.
 
 **Cook from it.** Each recipe has its own page: ingredients you can tick off,
 the method as numbered steps, and the step you're on kept while the tab is

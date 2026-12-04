@@ -390,6 +390,13 @@ export default function RecipeList({
                     >
                       Export {data.total.toLocaleString()} matching
                     </Dropdown.Item>
+                    <Dropdown.Divider />
+                    <Dropdown.Item
+                      href="/api/recipes/export?photos=1"
+                      title="Every recipe you can see, with its photos inside the file. Much larger, and still what the importer takes."
+                    >
+                      Export all, with photos
+                    </Dropdown.Item>
                   </Dropdown.Menu>
                 </Dropdown>
                 <Link href="/recipes/import" passHref legacyBehavior>

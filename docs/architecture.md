@@ -189,7 +189,7 @@ src/
     ui/                      The shared pieces every screen is built from: Sheet (a bottom sheet
                               on a phone, a dialog at a desk), ListRow, Chip
     plan/                    The dashboard: widgets, PlanContext, the slot picker sheet
-    recipes/                 Recipe tiles and table, filters, the bulk confirmation
+    recipes/                 Recipe tiles and table, filters, the bulk confirmation, photos
   db/                        Drizzle schema + the shared DB client/migration runner
   lib/                       Auth config, validators, mail (SMTP, DB settings + env fallback),
                               crypto.ts (AES-256-GCM encrypt/decrypt for the stored SMTP

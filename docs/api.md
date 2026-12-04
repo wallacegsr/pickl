@@ -178,9 +178,23 @@ same way the recipe page shows them.
   "ingredients": ["1kg tomatoes", "1 onion"],
   "steps": ["Roast.", "Blend."],
   "source_url": null,
+  "photos": [
+    { "id": "…", "width": 1600, "height": 1067, "content_type": "image/jpeg", "url": "…" }
+  ],
   "url": "…"
 }
 ```
+
+`photos` is in display order, the cover first, and empty when the recipe has
+none. Each `url` is the photo below.
+
+### `GET /api/v1/recipes/{id}/images/{imageId}`
+
+The photo itself, as JPEG, PNG or WebP, with the token in the header like any
+other call. A photo never changes once stored (a new one gets a new id), so
+it is sent with a year-long private cache lifetime and its SHA-256 as the
+`ETag`. A photo on a recipe the token's owner cannot see is a `404`, the same as
+the recipe.
 
 ### `GET /api/v1/shopping-list?date=&scope=`
 

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, unique, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, unique, index, blob } from "drizzle-orm/sqlite-core";
 import { relations } from "drizzle-orm";
 
 /**
@@ -352,6 +352,56 @@ export const recipeFavorites = sqliteTable(
     userRecipePair: unique().on(table.userId, table.recipeId),
     // Deleting a recipe cascades to its stars.
     recipe: index("recipe_favorites_recipe_idx").on(table.recipeId),
+  })
+);
+
+/**
+ * A recipe's photos, the first one by `position` being its cover.
+ *
+ * The bytes live here, in the database, rather than as files beside it: the
+ * database file is the whole of Pickl's state, and backing it up has always
+ * meant copying one file. Photos in a folder would make that two things to
+ * back up, and leave files behind whenever a recipe went without its photos.
+ * Here they cascade away with the recipe.
+ *
+ * A table of their own, never a column on `recipes`, so no list, search or
+ * plan query can drag image bytes along with a row. Only the photo route
+ * reads `data`; everything else selects the other columns.
+ *
+ * No household_id, following recipe_tags: every read goes through `recipes`
+ * and its household predicate.
+ *
+ * Photos are never changed in place, only added and removed, so an id names
+ * the same bytes forever and the photo route can let browsers cache it as
+ * immutable.
+ */
+export const recipeImages = sqliteTable(
+  "recipe_images",
+  {
+    id: text("id").primaryKey(),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    // image/jpeg, image/png or image/webp, decided from the bytes; see
+    // src/lib/imageFile.ts.
+    contentType: text("content_type").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    // Hex SHA-256 of `data`: the ETag, and how a re-import recognises a photo
+    // the recipe already has.
+    sha256: text("sha256").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    recipePosition: index("recipe_images_recipe_idx").on(table.recipeId, table.position),
   })
 );
 
@@ -959,6 +1009,7 @@ export type Tag = typeof tags.$inferSelect;
 export type NewTag = typeof tags.$inferInsert;
 export type RecipeTag = typeof recipeTags.$inferSelect;
 export type NewRecipeTag = typeof recipeTags.$inferInsert;
+export type RecipeImageRow = typeof recipeImages.$inferSelect;
 
 /**
  * A recipe row plus its tag names, in display order. Every read path that

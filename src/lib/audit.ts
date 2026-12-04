@@ -22,6 +22,10 @@ export type AuditAction =
   | "recipe_bulk_tag"
   | "recipe_update"
   | "recipe_delete"
+  // Photos are added and removed one at a time, so one row each. Reordering
+  // (choosing the cover) is not logged: it changes nothing but which comes first.
+  | "recipe_photo_add"
+  | "recipe_photo_delete"
   | "permission_change"
   // Tag vocabulary changes made from /tags. A tag edit only ever touches
   // recipes the actor may already edit, so `notes` records how many recipes

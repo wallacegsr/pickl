@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { recipes as recipesTable } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import { matchingRecipeIds, parseRecipeQuery } from "@/lib/recipeQuery";
+import { photoFilesForRecipes } from "@/lib/recipeImages";
 
 /**
  * Exports the household's recipes in the shape the importer takes.
@@ -30,6 +31,12 @@ import { matchingRecipeIds, parseRecipeQuery } from "@/lib/recipeQuery";
  * meal…) it exports just what that search finds, resolved by the same
  * function the list uses, so it is the list's results on every page and not
  * only the page on screen.
+ *
+ * Photos are left out unless asked for with `?photos=1`: each one adds a few
+ * hundred kilobytes of base64, and a recipe backup that is mostly pictures is
+ * not what most exports are for. With them, each recipe carries
+ * `photos: [{ contentType, data }]`, cover first, which the importer reads
+ * back.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -59,6 +66,8 @@ export async function GET(req: NextRequest) {
       : [];
     rows.sort((a, b) => a.name.localeCompare(b.name));
   }
+  const withPhotos = search.get("photos") === "1";
+  const photos = withPhotos ? photoFilesForRecipes(rows.map((r) => r.id)) : null;
   const tags = getTagsForRecipes(
     householdId,
     rows.map((r) => r.id)
@@ -78,6 +87,14 @@ export async function GET(req: NextRequest) {
     // comma-separated form is read the same way everywhere.
     mealType: parseRecipeMealTypes(r.mealType),
     tags: tags.get(r.id) ?? [],
+    ...(photos && photos.has(r.id)
+      ? {
+          photos: photos.get(r.id)!.map((p) => ({
+            contentType: p.contentType,
+            data: p.data.toString("base64"),
+          })),
+        }
+      : {}),
   }));
 
   const body = {
@@ -95,7 +112,7 @@ export async function GET(req: NextRequest) {
       // Served as a download rather than rendered: a blob: URL never reaches
       // the Android shell's DownloadListener, so the shell would silently do
       // nothing. Same reasoning as the shopping-list export.
-      "Content-Disposition": `attachment; filename="pickl-recipes-${matching ? "filtered-" : ""}${stamp}.json"`,
+      "Content-Disposition": `attachment; filename="pickl-recipes-${matching ? "filtered-" : ""}${withPhotos ? "with-photos-" : ""}${stamp}.json"`,
       "Cache-Control": "no-store",
     },
   });

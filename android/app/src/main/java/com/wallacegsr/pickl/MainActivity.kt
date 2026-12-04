@@ -7,9 +7,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.provider.MediaStore
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -18,8 +21,11 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import java.io.File
 import com.wallacegsr.pickl.databinding.ActivityMainBinding
 
 /**
@@ -35,6 +41,35 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var origin: String
     private var lastLoadFailed = false
+
+    // A file input the page opened and is waiting on, and where the camera was
+    // asked to save, if "Take a photo" was offered. Both are cleared as soon as
+    // the page has its answer.
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCapture: Pair<File, Uri>? = null
+
+    private val fileChooser =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = pendingFileCallback ?: return@registerForActivityResult
+            pendingFileCallback = null
+            val capture = pendingCapture
+            pendingCapture = null
+
+            val picked = mutableListOf<Uri>()
+            if (result.resultCode == RESULT_OK) {
+                val data = result.data
+                // Several files come back as ClipData; one comes back as data.
+                data?.clipData?.let { clip ->
+                    for (i in 0 until clip.itemCount) picked += clip.getItemAt(i).uri
+                }
+                if (picked.isEmpty()) data?.data?.let { picked += it }
+                // The camera returns nothing; the photo is where we asked it to go.
+                if (picked.isEmpty() && capture != null && capture.first.length() > 0) picked += capture.second
+            }
+            // null, not an empty array, is how a WebView is told "cancelled";
+            // either way the page's input must be answered or it never opens again.
+            callback.onReceiveValue(picked.takeIf { it.isNotEmpty() }?.toTypedArray())
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,8 +123,10 @@ class MainActivity : AppCompatActivity() {
         loadsImagesAutomatically = true
         mediaPlaybackRequiresUserGesture = true
 
-        // No file:// or content:// access: nothing in this app needs to read
-        // local files, and a WebView that can is a much larger target.
+        // No file:// or content:// access: no page needs to load local files,
+        // and a WebView that can is a much larger target. Uploads are a
+        // different path -- a file the person picks reaches the page through
+        // onShowFileChooser (PicklChromeClient), not by URL.
         allowFileAccess = false
         allowContentAccess = false
 
@@ -104,6 +141,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.webView.webViewClient = PicklWebViewClient()
+        binding.webView.webChromeClient = PicklChromeClient()
         binding.webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(url, userAgent, contentDisposition, mimeType)
         }
@@ -240,6 +278,85 @@ class MainActivity : AppCompatActivity() {
             binding.errorText.text = getString(R.string.error_unreachable, origin)
             binding.errorPanel.visibility = View.VISIBLE
             binding.swipeRefresh.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Opens the system picker for a page's <input type="file">.
+     *
+     * A bare WebView ignores file inputs entirely, so without this the recipe
+     * form's "Add photos" and the import page's "Choose a file" did nothing in
+     * the app. An input that asks for capture -- the form's "Take a photo" --
+     * goes straight to the camera app; every other input opens the picker.
+     *
+     * The camera is never offered inside the picker's chooser. That would have
+     * the chooser start the camera on our behalf, and the grant to write into
+     * our FileProvider does not reliably travel with it, so on some phones the
+     * photo would silently never arrive. The web form shows the two as
+     * separate buttons anyway.
+     *
+     * Whatever comes back is a content:// URI the WebView reads itself.
+     */
+    private inner class PicklChromeClient : WebChromeClient() {
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: ValueCallback<Array<Uri>>?,
+            fileChooserParams: WebChromeClient.FileChooserParams?
+        ): Boolean {
+            if (filePathCallback == null || fileChooserParams == null) return false
+            // A chooser still open from before is answered "cancelled" first:
+            // a page left waiting on it would never open another.
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = filePathCallback
+            pendingCapture = null
+
+            val accept = fileChooserParams.acceptTypes.map { it.trim() }.filter { it.isNotEmpty() }
+            val wantsImages = accept.isNotEmpty() && accept.all { it.startsWith("image/") }
+
+            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = if (wantsImages) "image/*" else "*/*"
+                val mimeTypes = accept.filter { it.contains('/') }.toTypedArray()
+                if (!wantsImages && mimeTypes.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                putExtra(
+                    Intent.EXTRA_ALLOW_MULTIPLE,
+                    fileChooserParams.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+                )
+            }
+            val camera = if (wantsImages && fileChooserParams.isCaptureEnabled) cameraIntent() else null
+            val intent = camera ?: pick
+
+            return try {
+                fileChooser.launch(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                pendingFileCallback = null
+                pendingCapture = null
+                filePathCallback.onReceiveValue(null)
+                showSnack(getString(R.string.no_app_to_pick_file))
+                true
+            }
+        }
+    }
+
+    /**
+     * An intent asking the camera app to save one photo into our cache, or
+     * null if the phone has no camera app. Older captures are cleared first:
+     * once the page has uploaded a photo it has no further use here.
+     */
+    private fun cameraIntent(): Intent? {
+        val probe = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (probe.resolveActivity(packageManager) == null) return null
+        return try {
+            val dir = File(cacheDir, "captures").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(this, "$packageName.photos", file)
+            pendingCapture = file to uri
+            probe.putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+            null
         }
     }
 

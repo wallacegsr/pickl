@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The one folder the camera app may write into: a subfolder of this app's own
+  cache, where "Take a photo" asks for the picture to be saved before the
+  WebView uploads it. Nothing else in the app's storage is reachable through
+  the FileProvider. MainActivity clears old captures out of it.
+-->
+<paths>
+    <cache-path name="captures" path="captures/" />
+</paths>
