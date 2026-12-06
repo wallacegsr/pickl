@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-05
+
 ### Added
 
 - **Assistants.** A voice or chat assistant can now look things up in Pickl and
@@ -810,7 +812,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/wallacegsr/pickl/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/wallacegsr/pickl/compare/v2.7.4...v2.8.0
 [2.7.4]: https://github.com/wallacegsr/pickl/compare/v2.7.3...v2.7.4
 [2.7.3]: https://github.com/wallacegsr/pickl/compare/v2.7.2...v2.7.3
