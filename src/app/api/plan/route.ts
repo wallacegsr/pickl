@@ -6,6 +6,8 @@ import { recipes } from "@/db/schema";
 import { planEntrySchema } from "@/lib/validators";
 import { getWeekPlan, setPlanEntry } from "@/lib/plan";
 import { viewerToday } from "@/lib/viewerToday";
+import { getWeekDays } from "@/lib/dates";
+import { ensureRecurringThrough } from "@/lib/recurring";
 import { resolvePlanContext } from "@/lib/planContext";
 
 export async function GET(req: NextRequest) {
@@ -23,6 +25,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
+  ensureRecurringThrough(resolved.context.householdId, getWeekDays(week)[6]!.date);
   const plan = getWeekPlan(
     resolved.context.householdId,
     week,

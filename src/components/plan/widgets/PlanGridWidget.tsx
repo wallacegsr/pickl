@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Badge, Button, Table } from "react-bootstrap";
 import { useResizableColumns, type ColumnSpec } from "@/components/plan/useResizableColumns";
 import type { MealType } from "@/db/schema";
-import { CakeIcon } from "@/components/nav/icons";
+import { CakeIcon, RepeatIcon } from "@/components/nav/icons";
 import { usePlanContext } from "../PlanContext";
 import ExternalEventItem from "../ExternalEventItem";
 
@@ -183,13 +183,21 @@ export default function PlanGridWidget() {
                               href={`/recipes/${planned.recipe.id}`}
                               onClick={(e) => e.stopPropagation()}
                               className={`pickl-slot-chip${planned.isDessert ? " pickl-slot-chip-dessert" : ""}`}
-                              title={`Open ${planned.recipe.name}${planned.isDessert ? " (dessert)" : ""}`}
+                              title={`Open ${planned.recipe.name}${planned.isDessert ? " (dessert)" : ""}${planned.recurring ? " (repeating meal)" : ""}`}
                             >
                               {planned.isDessert && (
                                 // Colour is never the only signal: the glyph
                                 // says "dessert" to a reader who cannot tell
                                 // these tints apart.
                                 <CakeIcon size={13} className="pickl-slot-chip-icon" />
+                              )}
+                              {planned.recurring && (
+                                // Decorative like the cake; the words are for
+                                // screen readers, the link's title for a hover.
+                                <>
+                                  <RepeatIcon size={13} className="pickl-slot-chip-icon" />
+                                  <span className="visually-hidden">Repeating meal: </span>
+                                </>
                               )}
                               {planned.recipe.name}
                             </Link>

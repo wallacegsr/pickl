@@ -11,6 +11,7 @@ import {
   shuffle,
 } from "@/lib/plan";
 import type { PlanContext } from "@/lib/planContext";
+import { applyRecurringMeals } from "@/lib/recurring";
 import type { SessionUser } from "@/lib/permissions";
 import {
   buildSpinFilter,
@@ -56,6 +57,7 @@ export function spinToday(input: SpinBase & { force: boolean }): SpinTodayResult
   // Applied to desserts as well as mains. A tag filter is often a dietary one,
   // and a Vegetarian spin that adds a dessert nobody checked is not one.
   const spin = buildSpinFilter(input.user, householdId, input.filter);
+  applyRecurringMeals({ householdId });
 
   if (!input.force) {
     // A slot can hold several recipes, so a conflict names all of them.
@@ -147,6 +149,9 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
   // Same filter for mains and desserts; see spinToday for why.
   const spin = buildSpinFilter(input.user, householdId, input.filter);
   const remainingDays = getRemainingDaysInWeek(today);
+  // Repeating meals first, so the shake fills around them rather than taking
+  // their slot because the hourly pass has not run since the rule was made.
+  applyRecurringMeals({ householdId });
 
   const filledDates: { mealType: MealType; date: string }[] = [];
   let unfilledCount = 0;
@@ -156,11 +161,16 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
 
   for (const mealType of mealTypes) {
     const daysToFill = remainingDays.filter((day) => {
+      const entries = getSlotEntries(householdId, day.date, scope, userId, mealType);
+      // A repeating meal is never replaced by a shake, even one told to
+      // overwrite: "Pizza on Fridays" is a standing decision, and re-rolling
+      // the week is not a request to undo it. Changing it by hand still works.
+      if (entries.some((e) => e.recurringId)) return false;
       if (input.overwriteExisting) return true;
       // 'Filled' means the slot holds at least one recipe. Without
       // overwriteExisting a spin only fills empty slots, so a hand-built
       // two-recipe dinner is never quietly replaced.
-      return getSlotEntries(householdId, day.date, scope, userId, mealType).length === 0;
+      return entries.length === 0;
     });
 
     const pool = shuffle(getRecipePool(householdId, scope, userId, mealType, "main", spin.filter));

@@ -33,6 +33,8 @@ export interface PlannedRecipe {
    * for what counts as a dessert lives in one place.
    */
   isDessert: boolean;
+  /** Placed by a repeating-meal rule (src/lib/recurring.ts), and still where it put it. */
+  recurring: boolean;
 }
 
 export interface PlanMealSlot {
@@ -269,6 +271,7 @@ export function getWeekPlan(
         recipe,
         position: e.position,
         isDessert: isDessertRecipe(recipe),
+        recurring: Boolean(e.recurringId),
       });
     }
     // Stable order within each slot. SQLite makes no promise about row order

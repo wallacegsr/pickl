@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Alert,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/recipeSearch";
 import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 import PlanDashboard from "@/components/plan/PlanDashboard";
+import { RepeatIcon } from "@/components/nav/icons";
 import SlotPicker, { type SlotPickerChips } from "@/components/plan/SlotPicker";
 import {
   PlanContextProvider,
@@ -41,6 +43,8 @@ export interface PlannedRecipeData {
   position: number;
   /** Drives the chip colour: desserts are told apart by category, not order. */
   isDessert: boolean;
+  /** Placed by a repeating-meal rule; the chip shows a repeat mark. */
+  recurring?: boolean;
 }
 
 export interface PlanMealSlotData {
@@ -520,6 +524,15 @@ export default function PlanView({
         </Nav.Item>
         <Nav.Item>
           <Nav.Link eventKey="private">My Private Plan</Nav.Link>
+        </Nav.Item>
+        <Nav.Item className="ms-auto align-self-center">
+          <Link
+            href={`/plan/repeating?scope=${scope}${scope === "private" ? `&userId=${encodeURIComponent(requestedUserId)}` : ""}`}
+            className="small d-inline-flex align-items-center gap-1 px-2"
+          >
+            <RepeatIcon size={14} />
+            Repeating meals
+          </Link>
         </Nav.Item>
       </Nav>
 

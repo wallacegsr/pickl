@@ -435,6 +435,15 @@ export const planEntries = sqliteTable(
     // swap places on any query whose row order is not guaranteed, which SQLite
     // does not promise without an ORDER BY.
     position: integer("position").notNull().default(0),
+    /**
+     * The repeating-meal rule that placed this recipe here, if one did. Kept
+     * while the recipe stays in the slot: editing or deleting the rule takes
+     * back only the meals it still owns, never one a person chose. Set null
+     * when the rule is deleted, so past meals stay as history.
+     */
+    recurringId: text("recurring_id").references(() => recurringMeals.id, {
+      onDelete: "set null",
+    }),
     // Who last created/edited this entry (always populated, for audit —
     // distinct from `userId` above, which is the *ownership/scoping* key).
     createdByUserId: text("created_by_user_id").references(() => users.id),
@@ -472,6 +481,63 @@ export const planEntries = sqliteTable(
     recipeDate: index("plan_entries_recipe_date_idx").on(table.recipeId, table.date),
   })
 );
+
+/**
+ * Repeating meals: "Pizza on Fridays", "pancakes every other Sunday".
+ *
+ * A rule belongs to one calendar, like a plan entry: the household's
+ * (scope "shared", userId "") or one person's private plan. It names either a
+ * recipe or a tag to rotate through, and it is written into plan_entries a few
+ * weeks ahead (src/lib/recurring.ts), so everything that reads the plan — the
+ * grid, the shopping list, the calendar feed, Weekly Picks — sees it with no
+ * changes of its own.
+ *
+ * `filledThrough` is how far ahead the rule has been written. A date is only
+ * ever considered once, so a meal deleted from the plan stays deleted rather
+ * than coming back on the next pass.
+ */
+export const recurringMeals = sqliteTable(
+  "recurring_meals",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull().default("shared"),
+    userId: text("user_id").notNull().default(""),
+    /** 0 = Sunday … 6 = Saturday, matching the plan's Sunday-start week. */
+    weekday: integer("weekday").notNull(),
+    mealType: text("meal_type").notNull().default("dinner"),
+    /** A fixed recipe. Null when the rule rotates a tag, or its recipe was deleted. */
+    recipeId: text("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+    /** A tag to rotate through, by name, when there is no fixed recipe. */
+    tag: text("tag"),
+    /** 1 = every week, 2 = every other week, … counted from startDate's week. */
+    everyWeeks: integer("every_weeks").notNull().default(1),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date"),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    filledThrough: text("filled_through"),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    calendar: index("recurring_meals_calendar_idx").on(
+      table.householdId,
+      table.scope,
+      table.userId
+    ),
+  })
+);
+
+export type RecurringMeal = typeof recurringMeals.$inferSelect;
 
 export const shoppingListStatus = sqliteTable(
   "shopping_list_status",
@@ -573,6 +639,7 @@ export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
  * `feed` opens only the calendar feed. A feed key travels in a URL (Home
  * Assistant's Remote Calendar takes nothing else), where it can end up in
  * logs, so it is good for nothing beyond that feed.
+
  */
 export const apiTokens = sqliteTable(
   "api_tokens",
@@ -1039,3 +1106,4 @@ export type CalendarEventLink = typeof calendarEventLinks.$inferSelect;
 export type NewCalendarEventLink = typeof calendarEventLinks.$inferInsert;
 export type DashboardLayoutRow = typeof dashboardLayouts.$inferSelect;
 export type NewDashboardLayoutRow = typeof dashboardLayouts.$inferInsert;
+

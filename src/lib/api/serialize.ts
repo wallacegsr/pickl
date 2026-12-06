@@ -21,6 +21,8 @@ export interface ApiRecipeSummary {
   total_minutes: number | null;
   servings: number | null;
   url: string;
+  /** Present on a planned meal: true when a repeating-meal rule placed it. */
+  repeating?: boolean;
 }
 
 export function recipeUrl(id: string): string {
@@ -55,7 +57,10 @@ export type ApiDayMeals = Record<MealType, ApiRecipeSummary[]>;
 export function dayMeals(day: PlanDay): ApiDayMeals {
   const meals = {} as ApiDayMeals;
   for (const mealType of MEAL_TYPE_LIST) {
-    meals[mealType] = day.meals[mealType].recipes.map((r) => recipeSummary(r.recipe, r.isDessert));
+    meals[mealType] = day.meals[mealType].recipes.map((r) => ({
+      ...recipeSummary(r.recipe, r.isDessert),
+      repeating: r.recurring,
+    }));
   }
   return meals;
 }

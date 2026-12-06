@@ -19,7 +19,8 @@ credentials with email verification · react-bootstrap.
 letting the app choose: **🥒 Crunch Time** picks for today, **🫙 Weekly Picks**
 fills the rest of the week. Either can be limited to your starred recipes and
 to chosen tags. Days that have passed are dimmed and read-only, so the history
-the reports read stays true.
+the reports read stays true. Repeating meals keep a standing night in the
+plan, such as pizza every Friday, taking turns through every recipe with a tag.
 
 **Keep the recipes.** A shared House Jar plus a Secret Stash only you can see,
 with server-side search (several terms separated by commas must all match),

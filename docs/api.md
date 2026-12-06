@@ -112,7 +112,7 @@ what a sensor's state wants. `meals` has the detail.
   "dinner": "Tomato Soup",
   "meals": {
     "breakfast": [],
-    "lunch": [{ "id": "…", "name": "Pork Stew", "is_dessert": false, "prep_minutes": 18, "cook_minutes": 23, "total_minutes": 41, "servings": 4, "url": "https://pickl.example/recipes/…" }],
+    "lunch": [{ "id": "…", "name": "Pork Stew", "is_dessert": false, "prep_minutes": 18, "cook_minutes": 23, "total_minutes": 41, "servings": 4, "url": "https://pickl.example/recipes/…", "repeating": false }],
     "dinner": [{ "id": "r-soup", "name": "Tomato Soup", "…": "…" }]
   }
 }
@@ -124,6 +124,12 @@ The Sunday–Saturday week containing `date`. Each entry in `days` has the same
 shape as `/meals`, plus `is_past`. `unplanned_remaining` counts the empty slots
 from today to the end of the week, per meal, which is handy for an "nothing
 planned for Thursday" automation.
+
+A meal placed by a repeating-meal rule (set up under **Repeating meals** on the
+plan page) carries `"repeating": true` in `meals`; any other has `false`. The
+rules write their meals into the plan four weeks ahead, so the feed, the
+calendar and this endpoint all see them like any other meal. Asking for a
+week further out than that fills it in first.
 
 ```json
 {

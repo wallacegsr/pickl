@@ -323,6 +323,7 @@ const PLAN_CHANGE_ACTIONS = new Set([
   "spin_week",
   "manual_set",
   "manual_clear",
+  "plan_recurring",
 ]);
 
 export function getAuditLogReport(

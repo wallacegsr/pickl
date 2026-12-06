@@ -21,6 +21,7 @@
 import {
   BookOpen,
   CakeSlice,
+  Repeat,
   CalendarDays,
   ChartColumn,
   ChevronsLeft,
@@ -88,6 +89,8 @@ export const JarIcon = icon(ChartColumn, "JarIcon");
  * the category is never carried by colour alone.
  */
 export const CakeIcon = icon(CakeSlice, "CakeIcon");
+/** A meal placed by a repeating-meal rule. */
+export const RepeatIcon = icon(Repeat, "RepeatIcon");
 
 // --- Account menu ---------------------------------------------------------
 /** User Settings. */

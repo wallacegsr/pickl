@@ -11,6 +11,27 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Added
+
+- **Repeating meals.** A night that is always the same, such as Pizza Friday or
+  pancakes every other Sunday, is set up once under **Repeating meals** on the
+  plan page, for the household plan or a private one.
+  - A rule plans one recipe, or takes turns through every recipe with a tag,
+    starting with the one planned longest ago.
+  - It can repeat every week or every 2, 3 or 4 weeks, with an optional start
+    and end date. It can be paused, edited or deleted.
+  - Rules are written into the plan four weeks ahead, and further when you look
+    further ahead, so the shopping list, the iCal feed, Google Calendar and the
+    API see them like any other meal. A 🔁 mark shows them on the plan.
+  - A rule fills a day only when nothing is planned there yet for that meal.
+    Weekly Picks works around it, even when told to replace the week. Any single
+    week can still be changed or removed by hand, and a removed week stays
+    removed.
+  - Editing or deleting a rule takes back its meals from tomorrow on, except
+    weeks someone changed by hand. Today's meal and earlier ones are kept.
+  - The audit log records each rule change and each meal a rule places.
+  - In the API, planned meals carry `repeating: true` when a rule placed them.
+
 ## [2.8.0] - 2026-12-03
 
 ### Added

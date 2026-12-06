@@ -375,3 +375,38 @@ export const dashboardLayoutSchema = z.object({
     .max(50),
   hidden: z.array(z.string()).max(50).default([]),
 });
+
+/**
+ * A repeating-meal rule (src/lib/recurring.ts), as the /plan/repeating page
+ * sends it. A rule plans exactly one thing: a recipe, or a tag to rotate
+ * through.
+ */
+export const recurringRuleSchema = z
+  .object({
+    scope: scopeSchema.default("shared"),
+    userId: z.string().nullable().optional(),
+    weekday: z.number().int().min(0).max(6),
+    mealType: mealTypeSchema,
+    recipeId: z.string().min(1).nullable().optional(),
+    tag: z.string().trim().min(1).max(100).nullable().optional(),
+    everyWeeks: z.number().int().min(1).max(8).default(1),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid start date"),
+    endDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid end date")
+      .nullable()
+      .optional(),
+    enabled: z.boolean().default(true),
+  })
+  .transform((value) => ({
+    ...value,
+    recipeId: value.recipeId ?? null,
+    tag: value.recipeId ? null : (value.tag ?? null),
+    endDate: value.endDate || null,
+  }))
+  .refine((value) => Boolean(value.recipeId || value.tag), {
+    message: "Choose a recipe or a tag to rotate through.",
+  })
+  .refine((value) => !value.endDate || value.endDate >= value.startDate, {
+    message: "The end date is before the start date.",
+  });

@@ -3,6 +3,8 @@ import { apiError, apiJson, apiPlanContext, isRealDate, withApi } from "@/lib/ap
 import { dayMeals, slotTitle } from "@/lib/api/serialize";
 import { householdToday } from "@/lib/householdTime";
 import { getWeekPlan, MEAL_TYPE_LIST } from "@/lib/plan";
+import { getWeekDays } from "@/lib/dates";
+import { ensureRecurringThrough } from "@/lib/recurring";
 import type { MealType } from "@/db/schema";
 
 /**
@@ -21,6 +23,7 @@ export function GET(req: NextRequest) {
     const date = params.get("date") || today;
     if (!isRealDate(date)) return apiError(400, "date must be YYYY-MM-DD.");
 
+    ensureRecurringThrough(householdId, getWeekDays(date)[6]!.date);
     const week = getWeekPlan(householdId, date, scope, userId);
     const unplanned = Object.fromEntries(MEAL_TYPE_LIST.map((m) => [m, 0])) as Record<MealType, number>;
 

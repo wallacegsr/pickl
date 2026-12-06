@@ -8,6 +8,14 @@ export type AuditAction =
   | "spin_week"
   | "manual_set"
   | "manual_clear"
+  // A repeating meal placed in, or taken back out of, the plan. Recorded as
+  // the rule's creator (see actingUserFor in src/lib/recurring.ts), with the
+  // rule named in `notes`, since no one clicked anything at that moment.
+  | "plan_recurring"
+  // Repeating-meal rules themselves, made and changed on /plan/repeating.
+  | "recurring_create"
+  | "recurring_update"
+  | "recurring_delete"
   | "recipe_create"
   // A bulk import writes one row for the batch rather than one per recipe.
   // Forty recipe_create rows from a single action bury the log; each recipe

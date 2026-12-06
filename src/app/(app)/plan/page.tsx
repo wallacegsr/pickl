@@ -1,5 +1,7 @@
 import { getRecipePool, getWeekPlan, lastPlannedByRecipe, MEAL_TYPE_LIST } from "@/lib/plan";
 import { favoriteRecipeIds } from "@/lib/favorites";
+import { getWeekDays } from "@/lib/dates";
+import { ensureRecurringThrough } from "@/lib/recurring";
 import { pickerChipsFor } from "@/lib/pickerChips";
 import { buildShoppingListWeek } from "@/lib/shoppingList";
 import { viewerToday } from "@/lib/viewerToday";
@@ -71,6 +73,9 @@ export default async function PlanPage(
   const requestedUserId = searchParams.userId || session.user.id;
 
   const effectiveUserId = resolved.context.userId;
+  // A week beyond what the hourly pass has written gets its repeating meals
+  // now, so looking ahead shows Pizza Friday rather than an empty Friday.
+  ensureRecurringThrough(householdId, getWeekDays(week)[6]!.date);
   const days = getWeekPlan(householdId, week, scope, effectiveUserId);
   const shoppingListDays = buildShoppingListWeek(householdId, week, scope, effectiveUserId);
 
