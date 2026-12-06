@@ -35,6 +35,7 @@ its expiry date stops the token.
 | Read only         | Every `GET` below except the calendar feed.                                               |
 | Read and change   | All of that, plus deciding meals, filling the week, and ticking or adding shopping items. |
 | Calendar feed     | Only `calendar.ics`. Meant to be pasted into a calendar app as a link.                    |
+| Assistant (MCP)   | Only `/api/mcp`, for voice and chat assistants. Reads, and suggests meals for a person to accept. See [Assistants](#assistants-mcp). |
 
 A token is shown once when it's made. Pickl stores only a SHA-256 fingerprint of
 it, so a lost token can't be recovered. Revoke it and make another. Each person
@@ -47,10 +48,11 @@ Authorization: Bearer pkl_…
 ```
 
 The API never accepts a browser session cookie, and the JSON endpoints never
-accept a token in the URL. Only the calendar feed does that (as `?key=`),
-because calendar apps can't send headers. A feed key opens the feed and
-nothing else, so a link that ends up somewhere it shouldn't exposes no more
-than the calendar.
+accept a token in the URL. Only the calendar feed and the assistant endpoint do
+that (as `?key=`), because calendar apps and Home Assistant's MCP client can't
+send headers. A feed key opens the feed and nothing else, and an assistant
+token opens `/api/mcp` and nothing else, so a link that ends up somewhere it
+shouldn't exposes no more than that.
 
 ### Errors and limits
 
@@ -307,6 +309,62 @@ send `POST`. Pass `?scope=private` for an item on the owner's own list.
 
 Removes an added item. A recipe's ingredient can't be deleted, only ticked off.
 To drop it, change the plan.
+
+## Assistants (MCP)
+
+`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server, so a conversation agent can look things up in Pickl and suggest meals:
+"I have chicken thighs, potatoes and bell peppers, what can I make for dinner?",
+then "put the first one on Sunday". It works with Home Assistant's Assist
+(whatever model is behind it, local or not), Claude, and any other client that
+supports remote MCP servers over Streamable HTTP.
+
+Make an **Assistant (MCP)** token. Pickl shows it as a link,
+`https://pickl.example/api/mcp?key=pkl_…`, which is all most clients need. A
+client that can send headers can use `/api/mcp` with
+`Authorization: Bearer pkl_…` instead, which keeps the token out of server logs.
+
+**It can't change the plan.** An assistant token reads recipes and the plan,
+and leaves suggestions. They wait on the plan page ("HA Assist suggested 3
+meals. Review") until someone who may edit that calendar accepts them, all or
+some, or turns them down. A suggestion for a day that already has a meal says
+what it would replace, and is not ticked to start with. Accepting is recorded in
+the audit log as the person who accepted, "suggested by" the token. Ten pending
+suggestions per calendar at most; an eleventh retires the oldest.
+
+| Tool            | What it does                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `find_recipes`  | Searches recipes. `ingredients` ranks by how many of the listed ingredients a recipe uses. Also `query`, `meal`, `favorites_only`, `max_minutes`, `limit`. |
+| `get_recipe`    | One recipe by id or name: ingredients, steps, times, servings.                                                                 |
+| `get_meal_plan` | The plan day by day from `start` for `days` (7 by default), with which meals are still empty, and today's date.                 |
+| `suggest_meals` | Suggests `meals: [{ date, meal, recipe }]`, with an optional `note`. Returns a link to the review page.                         |
+
+All four take `calendar`: `household` (the default) or `personal`. Dates can be
+`YYYY-MM-DD`, `today`, `tomorrow` or a weekday (`friday` is the next Friday,
+today included). A recipe can be named instead of given by id. Answers are short
+plain text, written for a small local model to read aloud, and every error
+says what to fix.
+
+The server is stateless: each `POST` is one JSON-RPC message and gets a JSON
+answer. There is no session and no server-sent stream (`GET` is `405`). It
+offers tools only, no prompts or resources.
+
+### Home Assistant
+
+1. In Pickl, make an **Assistant (MCP)** token and copy the link.
+2. In Home Assistant, **Settings → Devices & services → Add integration →
+   Model Context Protocol**, and paste the link as the server URL.
+3. Open your conversation agent's options (Ollama, OpenAI, Anthropic, …) and
+   tick Pickl among the tools it may use.
+
+The model has to support tool calling. Smaller local models do better when the
+agent's instructions mention Pickl, for example: "For meals and recipes, use the
+Pickl tools. Suggested meals have to be accepted in Pickl."
+
+If Pickl is reached through a reverse proxy, its access log records the full
+URL, token included. Leave query strings out of that log, or accept that
+whoever reads it could read your recipes and plan and leave suggestions, and
+nothing more. Revoke the token if it gets out.
 
 ## Home Assistant
 

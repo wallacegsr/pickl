@@ -624,7 +624,7 @@ export const shoppingListItems = sqliteTable(
 
 export type ShoppingListItem = typeof shoppingListItems.$inferSelect;
 
-export const API_TOKEN_SCOPES = ["read", "write", "feed"] as const;
+export const API_TOKEN_SCOPES = ["read", "write", "feed", "assistant"] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
 
 /**
@@ -639,7 +639,11 @@ export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
  * `feed` opens only the calendar feed. A feed key travels in a URL (Home
  * Assistant's Remote Calendar takes nothing else), where it can end up in
  * logs, so it is good for nothing beyond that feed.
-
+ *
+ * `assistant` opens only /api/mcp, the endpoint for conversation agents. It
+ * can read, and it can suggest meals that a person then accepts in Pickl, but
+ * it changes nothing itself. It may travel in a URL for the same reason as a
+ * feed key: Home Assistant's MCP client sends no custom headers.
  */
 export const apiTokens = sqliteTable(
   "api_tokens",
@@ -1107,3 +1111,49 @@ export type NewCalendarEventLink = typeof calendarEventLinks.$inferInsert;
 export type DashboardLayoutRow = typeof dashboardLayouts.$inferSelect;
 export type NewDashboardLayoutRow = typeof dashboardLayouts.$inferInsert;
 
+/**
+ * Meals an assistant suggested for a calendar, waiting for a person to accept
+ * them. An assistant token cannot write to the plan; this is as far as it
+ * gets. Accepting goes through setPlanEntry like any other change.
+ *
+ * `items` is JSON: [{ date, mealType, recipeId }]. Few, read and written
+ * whole, never queried into, so a table of its own would buy nothing.
+ */
+export const planSuggestions = sqliteTable(
+  "plan_suggestions",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    // The calendar it is for, keyed as in plan_entries: '' for shared.
+    scope: text("scope").notNull(),
+    userId: text("user_id").notNull().default(""),
+    items: text("items").notNull(),
+    note: text("note"),
+    // 'pending' | 'accepted' | 'dismissed'
+    status: text("status").notNull().default("pending"),
+    // The token's owner, and the token's name as it was then.
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    source: text("source").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    resolvedByUserId: text("resolved_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    resolvedAt: integer("resolved_at", { mode: "timestamp" }),
+  },
+  (table) => ({
+    calendarStatus: index("plan_suggestions_calendar_idx").on(
+      table.householdId,
+      table.scope,
+      table.userId,
+      table.status
+    ),
+  })
+);
+
+export type PlanSuggestion = typeof planSuggestions.$inferSelect;

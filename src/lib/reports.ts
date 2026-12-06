@@ -324,6 +324,7 @@ const PLAN_CHANGE_ACTIONS = new Set([
   "manual_set",
   "manual_clear",
   "plan_recurring",
+  "plan_suggested",
 ]);
 
 export function getAuditLogReport(

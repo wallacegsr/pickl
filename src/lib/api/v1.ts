@@ -45,7 +45,7 @@ function bearerToken(req: NextRequest): string | null {
 async function guarded(
   req: NextRequest,
   raw: string | null,
-  need: "read" | "write" | "feed",
+  need: "read" | "write" | "feed" | "assistant",
   handler: (principal: ApiPrincipal) => Response | Promise<Response>
 ): Promise<Response> {
   const ip = clientIp(req.headers);
@@ -62,13 +62,25 @@ async function guarded(
   const { principal } = auth;
   const scope = principal.token.scope;
 
-  if (need === "feed" ? scope !== "feed" : scope === "feed") {
-    return apiError(
-      403,
-      need === "feed"
-        ? "This endpoint needs a calendar feed key."
-        : "This is a calendar feed key. It only opens the calendar feed."
-    );
+  // Feed keys and assistant tokens each open one door and no other; and those
+  // doors open for nothing else. Both may arrive in a URL, which is why.
+  for (const single of ["feed", "assistant"] as const) {
+    if (need === single && scope !== single) {
+      return apiError(
+        403,
+        single === "feed"
+          ? "This endpoint needs a calendar feed key."
+          : "This endpoint needs an assistant token. Create one with \"Assistant (MCP)\"."
+      );
+    }
+    if (need !== single && scope === single) {
+      return apiError(
+        403,
+        single === "feed"
+          ? "This is a calendar feed key. It only opens the calendar feed."
+          : "This is an assistant token. It only opens /api/mcp."
+      );
+    }
   }
   if (need === "write" && scope !== "write") {
     return apiError(403, "This token is read-only. Create one with \"Read and change\" to make changes.");
@@ -104,6 +116,18 @@ export function withFeedKey(
   handler: (principal: ApiPrincipal) => Response | Promise<Response>
 ) {
   return guarded(req, req.nextUrl.searchParams.get("key"), "feed", handler);
+}
+
+/**
+ * For the MCP endpoint: an assistant token, as `Authorization: Bearer` or as
+ * `?key=` for clients that can send no headers (Home Assistant). The header
+ * wins when both are present.
+ */
+export function withAssistant(
+  req: NextRequest,
+  handler: (principal: ApiPrincipal) => Response | Promise<Response>
+) {
+  return guarded(req, bearerToken(req) ?? req.nextUrl.searchParams.get("key"), "assistant", handler);
 }
 
 /** What the audit log says about a change made through the API. */

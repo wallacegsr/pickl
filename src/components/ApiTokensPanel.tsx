@@ -6,7 +6,7 @@ import { Alert, Button, Form, InputGroup, Table } from "react-bootstrap";
 export interface ApiTokenRow {
   id: string;
   name: string;
-  scope: "read" | "write" | "feed";
+  scope: "read" | "write" | "feed" | "assistant";
   hint: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -17,6 +17,7 @@ const SCOPE_LABELS: Record<ApiTokenRow["scope"], string> = {
   read: "Read only",
   write: "Read and change",
   feed: "Calendar feed",
+  assistant: "Assistant (MCP)",
 };
 
 const SCOPE_HELP: Record<ApiTokenRow["scope"], string> = {
@@ -24,7 +25,16 @@ const SCOPE_HELP: Record<ApiTokenRow["scope"], string> = {
   write:
     "Also decides today's meal, fills the week, and ticks off or adds to the shopping list.",
   feed: "A link for Home Assistant's Remote Calendar or any calendar app. Opens the calendar feed and nothing else.",
+  assistant:
+    "A link for a voice or chat assistant (Home Assistant, Claude and others that support MCP). It can look up recipes and the plan, and suggest meals for you to accept here. It changes nothing on its own.",
 };
+
+/** The link a token is handed out as, for the scopes that travel in a URL. */
+function linkFor(scope: ApiTokenRow["scope"], baseUrl: string, token: string): string {
+  if (scope === "feed") return `${baseUrl}/api/v1/calendar.ics?key=${token}`;
+  if (scope === "assistant") return `${baseUrl}/api/mcp?key=${token}`;
+  return token;
+}
 
 const DOCS_URL = "https://github.com/wallacegsr/pickl/blob/main/docs/api.md";
 
@@ -75,9 +85,7 @@ export default function ApiTokensPanel({
       return;
     }
     setTokens((prev) => [data.summary as ApiTokenRow, ...prev]);
-    const value =
-      scope === "feed" ? `${baseUrl}/api/v1/calendar.ics?key=${data.token}` : (data.token as string);
-    setCreated({ value, scope, name });
+    setCreated({ value: linkFor(scope, baseUrl, data.token as string), scope, name });
   }
 
   async function revoke(token: ApiTokenRow) {
@@ -132,7 +140,13 @@ export default function ApiTokensPanel({
       {created && (
         <Alert variant="success">
           <p className="mb-2">
-            <strong>{created.scope === "feed" ? "Your calendar feed link" : `Your token for "${created.name}"`}</strong>
+            <strong>
+              {created.scope === "feed"
+                ? "Your calendar feed link"
+                : created.scope === "assistant"
+                  ? `Your assistant link for "${created.name}"`
+                  : `Your token for "${created.name}"`}
+            </strong>
             {" — "}copy it now. Pickl keeps only a fingerprint of it, so it
             can&rsquo;t be shown again.
           </p>
@@ -148,7 +162,15 @@ export default function ApiTokensPanel({
               {copied ? "Copied" : "Copy"}
             </Button>
           </InputGroup>
-          {created.scope !== "feed" && (
+          {created.scope === "assistant" && (
+            <p className="small mb-0 mt-2">
+              Add it as an MCP server: in Home Assistant, the Model Context Protocol
+              integration; elsewhere, a remote (Streamable HTTP) MCP server. A client that
+              can send headers may use <code>{baseUrl}/api/mcp</code> with{" "}
+              <code>Authorization: Bearer</code> and the part after <code>key=</code>.
+            </p>
+          )}
+          {(created.scope === "read" || created.scope === "write") && (
             <p className="small mb-0 mt-2">
               Send it as <code>Authorization: Bearer &lt;token&gt;</code> to{" "}
               <code>{baseUrl}/api/v1/…</code>
@@ -179,6 +201,7 @@ export default function ApiTokensPanel({
             <option value="read">{SCOPE_LABELS.read}</option>
             <option value="write">{SCOPE_LABELS.write}</option>
             <option value="feed">{SCOPE_LABELS.feed}</option>
+            <option value="assistant">{SCOPE_LABELS.assistant}</option>
           </Form.Select>
           <Form.Text>{SCOPE_HELP[scope]}</Form.Text>
         </Form.Group>

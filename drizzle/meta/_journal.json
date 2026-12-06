@@ -162,6 +162,13 @@
       "when": 1796528427537,
       "tag": "0022_recurring_meals",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796529261097,
+      "tag": "0023_plan_suggestions",
+      "breakpoints": true
     }
   ]
 }

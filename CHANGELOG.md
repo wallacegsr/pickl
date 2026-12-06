@@ -13,6 +13,22 @@ changes with it — the two must never disagree about what is running.
 
 ### Added
 
+- **Assistants.** A voice or chat assistant can now look things up in Pickl and
+  suggest meals, through an MCP server at `/api/mcp`. It works with Home
+  Assistant's Assist and whatever model is behind it, Claude, and other MCP
+  clients.
+  - A new **Assistant (MCP)** token opens `/api/mcp` and nothing else. Pickl
+    shows it as a link, since Home Assistant can't send headers. A Bearer header
+    works too.
+  - Four tools: find recipes (ranked by how many ingredients on hand they use,
+    as in "I have chicken thighs, potatoes and bell peppers"), get a recipe,
+    get the plan with what's still empty, and suggest meals.
+  - Suggestions don't change the plan. They wait on the plan page for someone
+    who may edit it to accept all or some of them, or turn them down. A
+    suggestion for a day that has a meal says what it would replace.
+  - The audit log records each suggestion, each one turned down, and each meal
+    accepted, as the person who accepted it.
+
 - **Repeating meals.** A night that is always the same, such as Pizza Friday or
   pancakes every other Sunday, is set up once under **Repeating meals** on the
   plan page, for the household plan or a private one.

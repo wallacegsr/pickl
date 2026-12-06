@@ -2,6 +2,7 @@ import { getRecipePool, getWeekPlan, lastPlannedByRecipe, MEAL_TYPE_LIST } from 
 import { favoriteRecipeIds } from "@/lib/favorites";
 import { getWeekDays } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
+import { listPendingSuggestions, parseItems } from "@/lib/suggestions";
 import { pickerChipsFor } from "@/lib/pickerChips";
 import { buildShoppingListWeek } from "@/lib/shoppingList";
 import { viewerToday } from "@/lib/viewerToday";
@@ -149,8 +150,29 @@ export default async function PlanPage(
   // widget registry, so a layout saved by an older release still renders.
   const dashboardLayout = getDashboardLayout(session.user.id);
 
+  // An assistant's suggestions for this calendar, waiting for someone to
+  // look. Shown to anyone who can see the plan; the review page says whether
+  // they may accept.
+  const suggestions = listPendingSuggestions(householdId, scope, effectiveUserId).map((sg) => ({
+    id: sg.id,
+    source: sg.source,
+    count: parseItems(sg.items).length,
+  }));
+
   return (
     <div>
+      {suggestions.length > 0 && (
+        <div className="alert alert-info d-flex flex-column gap-1 py-2" role="status">
+          {suggestions.map((sg) => (
+            <div key={sg.id}>
+              {sg.source} suggested {sg.count === 1 ? "a meal" : `${sg.count} meals`}.{" "}
+              <Link href={`/plan/suggestions/${sg.id}`} className="alert-link">
+                Review
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
       <PlanView
         week={week}
         // Today where the viewer is, decided once on the server and used by

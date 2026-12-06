@@ -42,8 +42,11 @@ dashboard and on its own screen.
 **Ask it from Home Assistant.** Personal API tokens give Home Assistant (or
 anything else) tonight's dinner, the week, recipes and the shopping list. Read
 and change tokens can also decide a meal, fill the week, and tick off or add
-shopping items. A calendar feed puts the plan on any calendar. A household
-admin turns it on; it's off by default. See [docs/api.md](docs/api.md).
+shopping items. A calendar feed puts the plan on any calendar. An assistant
+token lets a voice or chat assistant (Home Assistant's Assist, Claude, anything
+that speaks MCP) find recipes by what's in the fridge and suggest meals, which
+wait for you to accept them. A household admin turns it on; it's off by
+default. See [docs/api.md](docs/api.md).
 
 **Mirror it into your calendar.** Planned meals can be pushed to Google
 Calendar or any CalDAV server, and your own events can be drawn beside the

@@ -16,6 +16,12 @@ export type AuditAction =
   | "recurring_create"
   | "recurring_update"
   | "recurring_delete"
+  // Meals an assistant suggested (/api/mcp): the suggestion arriving, recorded
+  // as the token's owner with the token named in `notes`; a person turning it
+  // down; and each meal placed when a person accepts, recorded as them.
+  | "suggestion_create"
+  | "suggestion_dismiss"
+  | "plan_suggested"
   | "recipe_create"
   // A bulk import writes one row for the batch rather than one per recipe.
   // Forty recipe_create rows from a single action bury the log; each recipe
