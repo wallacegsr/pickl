@@ -11,6 +11,12 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Changed
+
+- The Android build attaches the signed APK to its release with the runner's
+  own `gh` instead of a third-party action, so the job that holds the signing
+  keystore runs one less outside action.
+
 ## [2.9.0] - 2026-12-05
 
 ### Added

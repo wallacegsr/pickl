@@ -124,8 +124,25 @@ jobs:
           PICKL_KEYSTORE_TYPE: ${{ vars.ANDROID_KEYSTORE_TYPE }}
         run: gradle --no-daemon assembleRelease "-PbuildSha=${GITHUB_SHA::7}"
 
+      # The runner's own gh rather than a release action: one less third-party
+      # action in the job that holds the keystore. The release page is usually
+      # written by hand from CHANGELOG.md; if the tag build gets there first it
+      # creates one with that version's section, which can be edited later.
+      # --clobber lets a re-run replace the APK on an existing page.
       - name: Attach release APK to the GitHub release
         if: steps.keystore.outputs.path != ''
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          files: android/app/build/outputs/apk/release/*.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            version="${GITHUB_REF_NAME#v}"
+            awk -v v="$version" '
+              index($0, "## [" v "]") == 1 { on = 1; next }
+              on && /^## \[/ { exit }
+              on { print }
+            ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "Pickl $version" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            android/app/build/outputs/apk/release/*.apk
