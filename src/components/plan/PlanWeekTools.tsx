@@ -223,19 +223,19 @@ export default function PlanWeekTools() {
         footerAction={Boolean(action)}
       >
         {sheetError && (
-          <Alert variant="danger" className="py-2">
+          <Alert variant="danger" className="py-2 mx-3 mt-3">
             {sheetError}
           </Alert>
         )}
 
         {confirming ? (
-          <p>
+          <p className="px-3 pt-3">
             This fills the <strong>empty</strong> slots of the week on screen, from today on, with{" "}
             {meals(confirming.mealCount)} from &ldquo;{confirming.name}&rdquo;. Anything already
             planned stays as it is, and recipes that have been deleted are skipped.
           </p>
         ) : deleting ? (
-          <p>
+          <p className="px-3 pt-3">
             &ldquo;{deleting.name}&rdquo; will be forgotten. Meals it already put on the plan stay
             there.
           </p>
@@ -243,7 +243,7 @@ export default function PlanWeekTools() {
           <>
             <ListSection>Save this week</ListSection>
             <Form
-              className="d-flex gap-2 mb-3"
+              className="d-flex gap-2 mb-3 px-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 void saveWeek();
@@ -266,7 +266,7 @@ export default function PlanWeekTools() {
             </p>
 
             <ListSection>Use a saved week</ListSection>
-            {loadError && <p className="text-danger small">{loadError}</p>}
+            {loadError && <p className="text-danger small px-3">{loadError}</p>}
             {!templates && !loadError && (
               <div className="py-3 text-center">
                 <Spinner size="sm" animation="border" role="status">

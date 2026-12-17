@@ -96,79 +96,81 @@ export default function RecipeShareSheet({
         Share
       </Button>
       <Sheet show={show} title="Share this recipe" subtitle={recipeName} onClose={() => setShow(false)}>
-        {error && <Alert variant="danger">{error}</Alert>}
+        <div className="p-3">
+          {error && <Alert variant="danger">{error}</Alert>}
 
-        {!enabled ? (
-          <>
-            <p>
-              Public recipe links are turned off for this household
-              {link ? ", so this recipe's link doesn't open for anyone right now." : "."}
-            </p>
-            {isAdmin ? (
+          {!enabled ? (
+            <>
               <p>
-                You can turn them on in{" "}
-                <Link href="/admin?section=household" onClick={() => setShow(false)}>
-                  Back of House → Household
-                </Link>
-                .
+                Public recipe links are turned off for this household
+                {link ? ", so this recipe's link doesn't open for anyone right now." : "."}
               </p>
-            ) : (
-              <p className="text-body-secondary">A household admin can turn them on.</p>
-            )}
-            {link && (
-              <Button variant="outline-danger" onClick={() => call("DELETE")} disabled={busy}>
-                Stop sharing for good
-              </Button>
-            )}
-          </>
-        ) : link ? (
-          <>
-            <p>
-              Anyone with this link can read the recipe — ingredients, method, notes and photos — without signing
-              in. They won&rsquo;t see who made it, your ratings or anything else in Pickl.
-            </p>
-            {replaced && <Alert variant="success">New link made. The old one no longer works.</Alert>}
-            <Form.Group controlId="recipe-share-link" className="mb-3">
-              <Form.Label className="small text-body-secondary">Link</Form.Label>
-              <InputGroup>
-                <Form.Control readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
-                <Button variant={copied ? "success" : "primary"} onClick={copy}>
-                  {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                  <span className="ms-1">{copied ? "Copied" : "Copy"}</span>
+              {isAdmin ? (
+                <p>
+                  You can turn them on in{" "}
+                  <Link href="/admin?section=household" onClick={() => setShow(false)}>
+                    Back of House → Household
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <p className="text-body-secondary">A household admin can turn them on.</p>
+              )}
+              {link && (
+                <Button variant="outline-danger" onClick={() => call("DELETE")} disabled={busy}>
+                  Stop sharing for good
                 </Button>
-              </InputGroup>
-            </Form.Group>
-            {nativeShare && (
-              <Button variant="outline-primary" className="w-100 mb-3" onClick={share}>
-                <Share2 size={16} className="me-1" aria-hidden="true" />
-                Send with…
+              )}
+            </>
+          ) : link ? (
+            <>
+              <p>
+                Anyone with this link can read the recipe — ingredients, method, notes and photos — without signing
+                in. They won&rsquo;t see who made it, your ratings or anything else in Pickl.
+              </p>
+              {replaced && <Alert variant="success">New link made. The old one no longer works.</Alert>}
+              <Form.Group controlId="recipe-share-link" className="mb-3">
+                <Form.Label className="small text-body-secondary">Link</Form.Label>
+                <InputGroup>
+                  <Form.Control readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+                  <Button variant={copied ? "success" : "primary"} onClick={copy}>
+                    {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                    <span className="ms-1">{copied ? "Copied" : "Copy"}</span>
+                  </Button>
+                </InputGroup>
+              </Form.Group>
+              {nativeShare && (
+                <Button variant="outline-primary" className="w-100 mb-3" onClick={share}>
+                  <Share2 size={16} className="me-1" aria-hidden="true" />
+                  Send with…
+                </Button>
+              )}
+              <div className="d-flex flex-wrap gap-2">
+                <Button variant="outline-secondary" onClick={() => call("POST")} disabled={busy}>
+                  Make a new link
+                </Button>
+                <Button variant="outline-danger" onClick={() => call("DELETE")} disabled={busy}>
+                  Stop sharing
+                </Button>
+              </div>
+              <p className="small text-body-secondary mt-2 mb-0">
+                If the link went further than you meant, make a new one: the old one stops working straight away.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                Make a link to send this recipe to someone who isn&rsquo;t in your household. Anyone with the link can
+                read it — ingredients, method, notes and photos — without signing in. They won&rsquo;t see who made it,
+                your ratings or anything else in Pickl.
+              </p>
+              <p className="text-body-secondary">You can stop sharing at any time, and the link stops working.</p>
+              <Button onClick={() => call("POST")} disabled={busy} className="w-100">
+                Make a link
               </Button>
-            )}
-            <div className="d-flex flex-wrap gap-2">
-              <Button variant="outline-secondary" onClick={() => call("POST")} disabled={busy}>
-                Make a new link
-              </Button>
-              <Button variant="outline-danger" onClick={() => call("DELETE")} disabled={busy}>
-                Stop sharing
-              </Button>
-            </div>
-            <p className="small text-body-secondary mt-2 mb-0">
-              If the link went further than you meant, make a new one: the old one stops working straight away.
-            </p>
-          </>
-        ) : (
-          <>
-            <p>
-              Make a link to send this recipe to someone who isn&rsquo;t in your household. Anyone with the link can
-              read it — ingredients, method, notes and photos — without signing in. They won&rsquo;t see who made it,
-              your ratings or anything else in Pickl.
-            </p>
-            <p className="text-body-secondary">You can stop sharing at any time, and the link stops working.</p>
-            <Button onClick={() => call("POST")} disabled={busy} className="w-100">
-              Make a link
-            </Button>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </Sheet>
     </>
   );

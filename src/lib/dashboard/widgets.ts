@@ -142,7 +142,9 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     // The overlay is opt-in and off by default, so the common first-run state
     // is a one-line notice (~123px). 5 rows = 264px leaves room for a few
     // events once it is switched on, without reserving 9 rows for a message.
-    defaultPlacement: { x: 0, y: 15, w: 12, h: 4 },
+    // h matches minH: a default below the minimum is clamped up on load, which
+    // made every board look "arranged" to isDefaultArrangement.
+    defaultPlacement: { x: 0, y: 15, w: 12, h: 5 },
     mobileOrder: 4,
   },
 };
@@ -328,8 +330,16 @@ export function visibleWidgetsInReadingOrder(
  */
 export function isDefaultArrangement(layout: DashboardLayout): boolean {
   return layout.items.every((item) => {
-    const d = WIDGET_REGISTRY[item.i].defaultPlacement;
-    return item.x === d.x && item.y === d.y && item.w === d.w && item.h === d.h;
+    const meta = WIDGET_REGISTRY[item.i];
+    const d = meta.defaultPlacement;
+    // Compared the way reconcileLayout stores it: a size is never below the
+    // widget's minimum, so neither is the default it is measured against.
+    return (
+      item.x === d.x &&
+      item.y === d.y &&
+      item.w === Math.max(meta.minW, d.w) &&
+      item.h === Math.max(meta.minH, d.h)
+    );
   });
 }
 

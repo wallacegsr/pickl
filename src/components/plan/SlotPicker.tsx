@@ -12,6 +12,8 @@ import { MAX_PLAN_NOTE_LENGTH, NOTE_PRESETS } from "@/lib/planSlots";
 import type { MealType } from "@/db/schema";
 import type { RecipeOption } from "@/components/PlanView";
 import PlanThumb from "./PlanThumb";
+import { formatPlanDate, useBrowserLocale } from "./PlanDate";
+import { todayDateString } from "@/lib/dates";
 
 const MEAL_OPTIONS: { value: MealType; label: string }[] = [
   { value: "breakfast", label: "Breakfast" },
@@ -108,6 +110,7 @@ export default function SlotPicker({
   moving?: boolean;
   onMove?: (entryId: string, toDate: string, toMealType: MealType) => void;
 }) {
+  const locale = useBrowserLocale();
   const [search, setSearch] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [quickOnly, setQuickOnly] = useState(false);
@@ -216,17 +219,13 @@ export default function SlotPicker({
   const row = (recipe: RecipeOption, selected: boolean) => (
     <ListRow
       key={recipe.id}
-      title={
+      title={recipe.name}
+      leading={
         recipe.coverPhotoId ? (
-          <span className="pickl-picker-titlewiththumb">
-            <PlanThumb recipeId={recipe.id} photoId={recipe.coverPhotoId} size={40} />
-            <span>{recipe.name}</span>
-          </span>
-        ) : (
-          recipe.name
-        )
+          <PlanThumb recipeId={recipe.id} photoId={recipe.coverPhotoId} size={40} />
+        ) : undefined
       }
-      meta={describe(recipe)}
+      meta={describe(recipe, locale)}
       selected={selected}
       onClick={() => toggle(recipe.id)}
     />
@@ -320,40 +319,42 @@ export default function SlotPicker({
           browsing the jar, not after. A note and recipes are exclusive: the
           page clears one when the other is chosen. */}
       {canNote && (!searching || noteText) && (
-        <div className="pickl-slot-note-editor">
+        <>
           <ListSection>Not cooking from a recipe</ListSection>
-          <ChipRow label="Quick notes">
-            {NOTE_PRESETS.map((preset) => (
-              <Chip
-                key={preset}
-                label={preset}
-                active={noteText === preset}
-                onClick={() => onNoteChange?.(noteText === preset ? "" : preset)}
+          <div className="pickl-slot-note-editor">
+            <ChipRow label="Quick notes">
+              {NOTE_PRESETS.map((preset) => (
+                <Chip
+                  key={preset}
+                  label={preset}
+                  active={noteText === preset}
+                  onClick={() => onNoteChange?.(noteText === preset ? "" : preset)}
+                />
+              ))}
+            </ChipRow>
+            <div className="d-flex gap-2 align-items-center mt-2">
+              <StickyNote size={16} aria-hidden="true" className="text-body-secondary flex-shrink-0" />
+              <Form.Control
+                size="sm"
+                value={note}
+                maxLength={MAX_PLAN_NOTE_LENGTH}
+                onChange={(e) => onNoteChange?.(e.target.value)}
+                placeholder="Something else — At Grandma's, say"
+                aria-label="Note instead of a recipe"
               />
-            ))}
-          </ChipRow>
-          <div className="d-flex gap-2 align-items-center mt-2">
-            <StickyNote size={16} aria-hidden="true" className="text-body-secondary flex-shrink-0" />
-            <Form.Control
-              size="sm"
-              value={note}
-              maxLength={MAX_PLAN_NOTE_LENGTH}
-              onChange={(e) => onNoteChange?.(e.target.value)}
-              placeholder="Something else — At Grandma's, say"
-              aria-label="Note instead of a recipe"
-            />
+              {noteText && (
+                <Button size="sm" variant="outline-secondary" onClick={() => onNoteChange?.("")}>
+                  Clear
+                </Button>
+              )}
+            </div>
             {noteText && (
-              <Button size="sm" variant="outline-secondary" onClick={() => onNoteChange?.("")}>
-                Clear
-              </Button>
+              <p className="pickl-sheet-note mb-0 mt-1">
+                This slot will say <em>{noteText}</em>. Tap a recipe instead to plan a meal.
+              </p>
             )}
           </div>
-          {noteText && (
-            <p className="pickl-sheet-note mb-0 mt-1">
-              This slot will say <em>{noteText}</em>. Tap a recipe instead to plan a meal.
-            </p>
-          )}
-        </div>
+        </>
       )}
 
       {showSuggestions && favorites.length > 0 && (
@@ -462,10 +463,15 @@ export default function SlotPicker({
  * takes, and its tags — whichever of those it actually has, in that order,
  * because the first two are what decides a weeknight.
  */
-function describe(recipe: RecipeOption): string {
+function describe(recipe: RecipeOption, locale: string | null): string {
   const parts: string[] = [];
-  if (recipe.lastPlanned === null) parts.push("Never cooked");
-  else if (recipe.lastPlanned) parts.push(`Last ${recipe.lastPlanned}`);
+  const last = recipe.lastPlanned;
+  if (last === null) parts.push("Never cooked");
+  else if (last) {
+    const shown = locale ? formatPlanDate(last, locale) : last;
+    // lastPlanned is the latest date it is on the plan, which can be ahead.
+    parts.push(last > todayDateString() ? `Planned ${shown}` : `Last ${shown}`);
+  }
   if (recipe.totalMinutes != null) parts.push(`${recipe.totalMinutes} min`);
   parts.push(...recipe.tags);
   return parts.join(" · ");

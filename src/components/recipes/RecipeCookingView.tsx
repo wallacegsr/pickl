@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Col, Form, Row } from "react-bootstrap";
 import { CookingPot } from "lucide-react";
@@ -32,6 +32,8 @@ import { useWakeLock } from "./useWakeLock";
  * back button leaves cook mode rather than the recipe.
  */
 
+const noSubscribe = () => () => {};
+
 /** The query parameter that opens cook mode. Linked to from outside this page. */
 export const COOK_PARAM = "cook";
 
@@ -57,6 +59,11 @@ export default function RecipeCookingView({
 
   const params = useSearchParams();
   const cookOpen = params.get(COOK_PARAM) === "1" && steps.length > 0;
+  // The dialog is drawn only after hydration. Arriving with ?cook=1 the server
+  // would otherwise render it open, but react-bootstrap's Modal draws nothing
+  // on the server, so the first browser render disagreed and React threw the
+  // page away. False on the server and while hydrating, true straight after.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   // Whether this page pushed the cook-mode history entry, so Exit can pop it.
   // Forgotten whenever cook mode closes some other way (the back button).
   const pushedCook = useRef(false);
@@ -258,7 +265,7 @@ export default function RecipeCookingView({
       {!cookOpen && <CookTimerTray timers={timers} />}
 
       <CookMode
-        show={cookOpen}
+        show={cookOpen && hydrated}
         recipeName={recipeName}
         steps={steps}
         step={currentStep ?? 0}

@@ -419,6 +419,22 @@ body.pickl-col-resizing {
     font-size: 0.875rem;
     color: var(--bs-secondary-color);
   }
+
+  /* Today's card. The row pins its text to dark ink on the mustard fill, but
+     the heading's tertiary surface and the labels' secondary grey both follow
+     the theme — in dark mode, dark ink on a dark heading and light grey on
+     cream. Inside today's card both come from the row's own colours. */
+  .pickl-plan-table tr.table-warning .pickl-plan-daycell {
+    background-color: var(--bs-table-bg);
+    background-image: linear-gradient(
+      color-mix(in srgb, currentColor 7%, transparent),
+      color-mix(in srgb, currentColor 7%, transparent)
+    );
+  }
+  .pickl-plan-table tr.table-warning .pickl-plan-slotcell::before {
+    color: inherit;
+    opacity: 0.7;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1333,6 +1349,13 @@ a.pickl-slot-chip:focus-visible {
   text-decoration: none;
 }
 
+.pickl-row-has-leading {
+  grid-template-columns: auto 1fr auto;
+}
+.pickl-row-leading {
+  display: flex;
+}
+
 .pickl-rows > .pickl-row:first-child {
   box-shadow: none;
 }
@@ -1901,12 +1924,6 @@ button.pickl-timer-chip:focus-visible {
   margin-right: 0.35rem;
 }
 
-.pickl-picker-titlewiththumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-}
-
 /* "How was it?" — quiet, so a week of past meals isn't a wall of buttons. */
 .pickl-slot-rate,
 .pickl-slot-rated {
@@ -1922,6 +1939,28 @@ button.pickl-timer-chip:focus-visible {
 .pickl-slot-rate {
   text-decoration: underline dotted;
   text-underline-offset: 0.15em;
+}
+/* Today's row is .table-warning: a light mustard in both themes, with its own
+   dark text. The theme's surfaces and secondary grey assume the page
+   background, so in dark mode a chip there was a dark box of dark text and
+   "How was it?" light grey on cream. Inside that row everything is drawn from
+   the row's own text colour instead. */
+.table-warning .pickl-slot-chip {
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+.table-warning .pickl-slot-rate,
+.table-warning .pickl-slot-rated {
+  color: inherit;
+  opacity: 0.75;
+}
+.table-warning .pickl-slot-rate:hover,
+.table-warning .pickl-slot-rated:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: inherit;
+  opacity: 1;
+}
+.table-warning .pickl-slot-note {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
 }
 .pickl-slot-rate:hover,
 .pickl-slot-rated:hover {
@@ -1978,10 +2017,17 @@ button.pickl-timer-chip:focus-visible {
 .pickl-week-template-row {
   display: flex;
   align-items: center;
+  padding-right: 0.5rem;
+  /* The divider belongs to the whole row, Delete included. */
+  box-shadow: inset 0 1px 0 var(--bs-border-color);
+}
+.pickl-rows > .pickl-week-template-row:first-child {
+  box-shadow: none;
 }
 .pickl-week-template-row > .pickl-row {
   flex: 1 1 auto;
   min-width: 0;
+  box-shadow: none;
 }
 
 @media (max-width: 767.98px) {
@@ -2014,6 +2060,8 @@ button.pickl-timer-chip:focus-visible {
   list-style: none;
   padding: 0;
   margin: 0;
+  /* The dashboard widget can be under 200px wide; see the query below. */
+  container-type: inline-size;
 }
 .pickl-shop-item {
   display: flex;
@@ -2038,7 +2086,7 @@ button.pickl-timer-chip:focus-visible {
 .pickl-shop-label {
   cursor: pointer;
   padding: 0.45rem 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .pickl-shop-item.is-on .pickl-shop-label,
 .pickl-shop-item.is-on .pickl-shop-text > span:first-child {
@@ -2090,6 +2138,17 @@ button.pickl-timer-chip:focus-visible {
 }
 .pickl-shop-menu {
   flex: none;
+}
+/* In a narrow column two full-size icon buttons left the item's name about
+   40px, so "4 carrots" broke mid-word. Slimmer buttons there; still easy to
+   hit with a mouse, which is what a column this narrow means. */
+@container (max-width: 260px) {
+  .pickl-shop-iconbtn {
+    min-width: 28px;
+  }
+  .pickl-shop-check {
+    margin-right: 0.25rem;
+  }
 }
 .pickl-shop-disclosure {
   display: inline-flex;

@@ -199,6 +199,10 @@ export function planFill(
  * applying a template report back.
  */
 export function describeFill(plan: Pick<FillPlan, "occupied" | "past" | "unavailable">, placed: number): string {
+  // Nothing placed and nothing skipped: the week being copied was empty.
+  if (placed === 0 && plan.occupied === 0 && plan.past === 0 && plan.unavailable === 0) {
+    return "There was nothing to copy — that week has no meals planned.";
+  }
   const parts = [
     placed === 0 ? "Nothing placed" : `Placed ${placed} meal${placed === 1 ? "" : "s"}`,
   ];

@@ -48,26 +48,28 @@ export default function AisleSheet({
       busy={busy}
       footerNote="For everyone in your household, every week."
     >
-      <fieldset>
-        <legend className="visually-hidden">Aisle for {itemLabel}</legend>
-        {AISLES.map((aisle) => (
-          <Form.Check
-            key={aisle.id}
-            type="radio"
-            id={`${groupId}-${aisle.id}`}
-            name={groupId}
-            className="pickl-shop-radio"
-            label={aisle.label}
-            checked={choice === aisle.id}
-            onChange={() => setChoice(aisle.id)}
-          />
-        ))}
-      </fieldset>
-      {corrected && (
-        <Button variant="link" className="px-0 mt-2" onClick={onReset} disabled={busy}>
-          Reset to default ({aisleLabel(guess)})
-        </Button>
-      )}
+      <div className="p-3">
+        <fieldset>
+          <legend className="visually-hidden">Aisle for {itemLabel}</legend>
+          {AISLES.map((aisle) => (
+            <Form.Check
+              key={aisle.id}
+              type="radio"
+              id={`${groupId}-${aisle.id}`}
+              name={groupId}
+              className="pickl-shop-radio"
+              label={aisle.label}
+              checked={choice === aisle.id}
+              onChange={() => setChoice(aisle.id)}
+            />
+          ))}
+        </fieldset>
+        {corrected && (
+          <Button variant="link" className="px-0 mt-2" onClick={onReset} disabled={busy}>
+            Reset to default ({aisleLabel(guess)})
+          </Button>
+        )}
+      </div>
     </Sheet>
   );
 }

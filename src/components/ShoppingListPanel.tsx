@@ -416,7 +416,9 @@ export default function ShoppingListPanel({
     setNotice(
       res.status === 201
         ? {
-            text: `${staple.name} is always in the cupboard now — for everyone in your household.`,
+            // "Eggs is" reads wrong and so does "olive oil are"; a colon
+            // needs neither.
+            text: `Always in the cupboard now: ${staple.name}. That's for everyone in your household.`,
             undo: () => void removeStaple(staple),
           }
         : { text: `${staple.name} is already one of your cupboard staples.` }

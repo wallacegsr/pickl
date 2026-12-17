@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 export default function ListRow({
   title,
   meta,
+  leading,
   selected = false,
   disabled = false,
   trailing,
@@ -23,6 +24,8 @@ export default function ListRow({
 }: {
   title: ReactNode;
   meta?: ReactNode;
+  /** A small picture before the text, beside both the title and the meta line. */
+  leading?: ReactNode;
   selected?: boolean;
   disabled?: boolean;
   /** Replaces the tick — a chevron, a count, nothing. */
@@ -32,9 +35,12 @@ export default function ListRow({
   as?: "button" | "a" | "div";
   href?: string;
 }) {
-  const className = `pickl-row${selected ? " pickl-row-selected" : ""}`;
+  const className = `pickl-row${selected ? " pickl-row-selected" : ""}${
+    leading ? " pickl-row-has-leading" : ""
+  }`;
   const inner = (
     <>
+      {leading && <span className="pickl-row-leading">{leading}</span>}
       <span className="pickl-row-text">
         <span className="pickl-row-title">{title}</span>
         {meta && <span className="pickl-row-meta">{meta}</span>}
