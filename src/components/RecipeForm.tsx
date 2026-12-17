@@ -8,6 +8,7 @@ import { formatTagInput } from "@/lib/tagNames";
 import TagAutocompleteField from "@/components/TagAutocompleteField";
 import RecipePhotoEditor, { photoKey, type PhotoItem } from "@/components/recipes/RecipePhotoEditor";
 import type { RecipePhoto } from "@/lib/recipeImages";
+import { uploadPhotoThumb } from "@/lib/photoPrepare";
 
 const MEAL_TYPE_OPTIONS = [
   { value: "breakfast", label: "Breakfast" },
@@ -251,6 +252,9 @@ export default function RecipeForm({
         failure = `a photo could not be uploaded: ${body.error ?? "something went wrong."}`;
         break;
       }
+      // The small copy for tiles and strips. Best-effort: without it the photo
+      // is served full size, so a failure here is not a failure to save.
+      await uploadPhotoThumb(id, body.photo.id, item.blob);
       URL.revokeObjectURL(item.previewUrl);
       items[i] = { kind: "saved", id: body.photo.id, width: item.width, height: item.height };
       stored.push(body.photo.id);

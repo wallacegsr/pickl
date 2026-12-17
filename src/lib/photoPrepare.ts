@@ -23,7 +23,54 @@ export interface PreparedPhoto {
 }
 
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
-  const url = URL.createObjectURL(file);
+  try {
+    return await shrinkImage(file, PHOTO_MAX_EDGE, JPEG_QUALITY);
+  } catch (err) {
+    if (err instanceof DecodeError) throw new Error(`Couldn't read "${file.name}". Try a JPEG or PNG photo.`);
+    if (err instanceof EncodeError) throw new Error(`Couldn't prepare "${file.name}".`);
+    throw err;
+  }
+}
+
+/** The long edge of a thumbnail: twice a 160 px tile, so it stays sharp on a phone. */
+export const THUMB_MAX_EDGE = 320;
+const THUMB_QUALITY = 0.8;
+
+/**
+ * The small copy of a photo, for tiles, strips and the plan grid: about
+ * 320 px on its long edge, a JPEG of a few tens of kilobytes. Made from the
+ * prepared photo (or a stored one, fetched back) the same way it was.
+ */
+export async function makeThumbnail(source: Blob): Promise<Blob> {
+  return (await shrinkImage(source, THUMB_MAX_EDGE, THUMB_QUALITY)).blob;
+}
+
+/**
+ * Makes a photo's thumbnail and stores it. Best-effort by design: true if it
+ * landed, false otherwise, and never throws. A photo with no thumbnail still
+ * shows everywhere (the URL falls back to the full image), so failing here
+ * must never fail the save that called it.
+ */
+export async function uploadPhotoThumb(recipeId: string, photoId: string, source: Blob): Promise<boolean> {
+  try {
+    const thumb = await makeThumbnail(source);
+    const res = await fetch(`${recipePhotoUrl(recipeId, photoId)}/thumb`, {
+      method: "PUT",
+      headers: { "Content-Type": thumb.type || "image/jpeg" },
+      body: thumb,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+class DecodeError extends Error {}
+class EncodeError extends Error {}
+
+/** Decodes an image, fits it inside `maxEdge` and re-encodes it as a JPEG. */
+async function shrinkImage(source: Blob, maxEdge: number, quality: number): Promise<PreparedPhoto> {
+  const url = URL.createObjectURL(source);
   try {
     const img = new Image();
     img.decoding = "async";
@@ -31,10 +78,10 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     try {
       await img.decode();
     } catch {
-      throw new Error(`Couldn't read "${file.name}". Try a JPEG or PNG photo.`);
+      throw new DecodeError();
     }
 
-    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -50,10 +97,8 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, width, height);
 
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY)
-    );
-    if (!blob) throw new Error(`Couldn't prepare "${file.name}".`);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (!blob) throw new EncodeError();
     return { blob, width, height };
   } finally {
     URL.revokeObjectURL(url);

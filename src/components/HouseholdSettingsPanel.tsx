@@ -26,6 +26,7 @@ export default function HouseholdSettingsPanel({
   initialTimeZone,
   serverTimeZone,
   initialApiAccess,
+  initialRecipeSharing = false,
 }: {
   initialName: string;
   suspended: boolean;
@@ -33,16 +34,18 @@ export default function HouseholdSettingsPanel({
   /** What "no zone set" means: the server's own. */
   serverTimeZone: string;
   initialApiAccess: boolean;
+  initialRecipeSharing?: boolean;
 }) {
   const [name, setName] = useState(initialName);
   const [timeZone, setTimeZone] = useState(initialTimeZone ?? "");
   const [apiAccess, setApiAccess] = useState(initialApiAccess);
+  const [recipeSharing, setRecipeSharing] = useState(initialRecipeSharing);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<"name" | "api" | null>(null);
+  const [saving, setSaving] = useState<"name" | "api" | "sharing" | null>(null);
   const zones = useMemo(() => timeZoneOptions(initialTimeZone), [initialTimeZone]);
 
-  async function patch(which: "name" | "api", body: object): Promise<Record<string, unknown> | null> {
+  async function patch(which: "name" | "api" | "sharing", body: object): Promise<Record<string, unknown> | null> {
     setSaving(which);
     setError(null);
     setSaved(null);
@@ -76,6 +79,18 @@ export default function HouseholdSettingsPanel({
       body.apiAccess
         ? "Saved. Everyone in the household can now create API tokens under Preferences."
         : "Saved. API tokens are turned off for this household."
+    );
+  }
+
+  async function saveSharing(e: React.FormEvent) {
+    e.preventDefault();
+    const body = await patch("sharing", { recipeSharing });
+    if (!body) return;
+    setRecipeSharing(Boolean(body.recipeSharing));
+    setSaved(
+      body.recipeSharing
+        ? "Saved. Anyone who can edit a recipe can now make a public link to it from the recipe's page."
+        : "Saved. Public recipe links are off, and every link already made has stopped working."
     );
   }
 
@@ -150,6 +165,34 @@ export default function HouseholdSettingsPanel({
         </Form.Group>
         <Button type="submit" disabled={saving !== null || suspended}>
           {saving === "api" ? "Saving…" : "Save"}
+        </Button>
+      </Form>
+
+      <h5 className="mt-5">Public recipe links</h5>
+      <p className="text-muted">
+        Let people who can edit a recipe make a link to it for someone outside
+        this household — a friend who asked for it, say. Anyone with the link can
+        read that one recipe (ingredients, method, notes and photos) without
+        signing in. They never see anyone&rsquo;s name, your ratings or your plan.
+      </p>
+      <p className="text-muted">
+        Turning this off stops every link at once. Links come back if you turn
+        it on again; to withdraw one for good, use &ldquo;Stop sharing&rdquo; on
+        its recipe.
+      </p>
+
+      <Form onSubmit={saveSharing} style={{ maxWidth: "28rem" }}>
+        <Form.Group className="mb-3" controlId="household-recipe-sharing">
+          <Form.Check
+            type="switch"
+            label="Allow public recipe links"
+            checked={recipeSharing}
+            onChange={(e) => setRecipeSharing(e.target.checked)}
+            disabled={suspended}
+          />
+        </Form.Group>
+        <Button type="submit" disabled={saving !== null || suspended}>
+          {saving === "sharing" ? "Saving…" : "Save"}
         </Button>
       </Form>
     </div>

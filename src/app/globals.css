@@ -1490,3 +1490,318 @@ a.pickl-slot-chip:focus-visible {
 .pickl-stars-off {
   color: var(--bs-border-color);
 }
+
+/* ---------------------------------------------------------------------------
+ * Recipe page: servings scaler, sticky ingredients, timers and cook mode
+ * (src/components/recipes/ServingsScaler.tsx, RecipeCookingView.tsx,
+ * CookTimers.tsx, CookMode.tsx). Also used by the public share page, /s/<token>.
+ * ------------------------------------------------------------------------ */
+
+.pickl-scaler-value {
+  display: inline-block;
+  min-width: 2.25rem;
+  text-align: center;
+}
+
+/* Touch targets: Bootstrap's small buttons are ~31px tall, under the 44px floor
+   a finger needs. Only grown where the pointer is a finger. */
+@media (pointer: coarse) {
+  .pickl-scaler .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* At a desk the ingredients stay in view while a long method scrolls past
+   them, tucked under the sticky top bar. Phones stack the two, so they keep
+   ordinary flow. Capped to the window and scrollable for a very long list. */
+@media (min-width: 992px) {
+  .pickl-recipe-ingredients {
+    position: sticky;
+    top: calc(var(--pickl-topbar-h) + env(safe-area-inset-top, 0px) + 1rem);
+    max-height: calc(100vh - var(--pickl-topbar-h) - env(safe-area-inset-top, 0px) - 2rem);
+    overflow-y: auto;
+    padding-right: 0.25rem;
+  }
+  /* The public share page has no top bar. */
+  .pickl-share-page .pickl-recipe-ingredients {
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+  }
+}
+
+/* Timer chips under a step, lined up with the step's text past its number. */
+.pickl-step-timers {
+  padding-left: calc(1.5rem + 0.5rem + 0.5rem);
+  margin-top: 0.375rem;
+}
+.pickl-step-timers:empty {
+  display: none;
+}
+
+.pickl-timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+button.pickl-timer-chip:hover {
+  border-color: var(--bs-primary);
+  color: var(--bs-primary);
+}
+button.pickl-timer-chip:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+.pickl-timer-chip.is-running {
+  border-color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  font-weight: 600;
+}
+.pickl-timer-chip.is-done {
+  border-color: var(--bs-danger);
+  background: var(--bs-danger-bg-subtle);
+  color: var(--bs-danger-text-emphasis);
+}
+.pickl-timer-chip-note {
+  font-weight: normal;
+  color: var(--bs-secondary-color);
+}
+.pickl-timer-chips.is-large .pickl-timer-chip {
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  font-size: 1.0625rem;
+}
+@media (pointer: coarse) {
+  .pickl-timer-chip {
+    min-height: 44px;
+  }
+}
+
+/* The floating tray of running timers. Bottom corner, clear of the phone's
+   bottom bar where there is one. */
+.pickl-timer-tray {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 1040;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.375rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow);
+}
+@media (max-width: 767.98px) {
+  body:has(.pickl-bottomnav) .pickl-timer-tray:not(.is-cook-mode) {
+    bottom: calc(var(--pickl-bottomnav-row) + var(--pickl-bottomnav-border) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  }
+}
+/* In cook mode it sits above the Previous / Next bar. */
+.pickl-timer-tray.is-cook-mode {
+  bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+}
+.pickl-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--bs-border-radius);
+}
+.pickl-timer-row + .pickl-timer-row {
+  margin-top: 0.125rem;
+}
+.pickl-timer-row.is-done {
+  background: var(--bs-danger);
+  color: #fff;
+}
+.pickl-timer-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.pickl-timer-label {
+  font-size: 0.75rem;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pickl-timer-time {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pickl-timer-paused {
+  font-size: 0.75rem;
+  font-weight: normal;
+  opacity: 0.8;
+}
+.pickl-timer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.pickl-timer-btn:hover {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.08);
+}
+.pickl-timer-btn:focus-visible {
+  outline: 2px solid var(--bs-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pickl-timer-row.is-done {
+    animation: pickl-timer-ring 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes pickl-timer-ring {
+  from { opacity: 1; }
+  to { opacity: 0.7; }
+}
+
+/* Cook mode: full screen, one step at a time. */
+.pickl-cook-mode .modal-content {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.pickl-cook-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 1rem 0.75rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.pickl-cook-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+.pickl-cook-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.pickl-cook-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 1.5rem clamp(1rem, 5vw, 3rem) 2rem;
+  /* Leaves a sideways swipe to the page's own handler, scrolling to the browser. */
+  touch-action: pan-y;
+}
+.pickl-cook-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bs-secondary-bg);
+  margin: 0 auto 1.5rem;
+  max-width: 48rem;
+  overflow: hidden;
+}
+.pickl-cook-progress > div {
+  height: 100%;
+  background: var(--bs-primary);
+}
+.pickl-cook-step {
+  max-width: 48rem;
+  margin: 0 auto 1.5rem;
+  font-size: clamp(1.375rem, 2.5vw + 0.75rem, 2.25rem);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.pickl-cook-body .pickl-timer-chips {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pickl-cook-step {
+    animation: pickl-cook-step-in 0.18s ease-out;
+  }
+  .pickl-cook-progress > div {
+    transition: width 0.2s ease;
+  }
+}
+@keyframes pickl-cook-step-in {
+  from { opacity: 0; transform: translateY(0.25rem); }
+  to { opacity: 1; transform: none; }
+}
+/* The skippable "We made it" / "How was it?" on the last step. */
+.pickl-cook-done {
+  max-width: 48rem;
+  margin: 2rem auto 0;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--bs-border-color);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pickl-cook-foot {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--bs-border-color);
+}
+.pickl-cook-nav {
+  flex: 1 1 0;
+  min-height: 3.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 1.125rem;
+}
+/* The ingredients drawer rises over the step from above the nav bar. */
+.pickl-cook-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  max-height: 65%;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--bs-body-bg);
+  border-top: 1px solid var(--bs-border-color);
+  box-shadow: 0 -0.5rem 1rem rgba(0, 0, 0, 0.15);
+  font-size: 1.0625rem;
+}
+@media (min-width: 768px) {
+  .pickl-cook-drawer {
+    left: auto;
+    top: 4.5rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    width: 24rem;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--bs-border-color);
+    box-shadow: -0.5rem 0 1rem rgba(0, 0, 0, 0.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pickl-cook-drawer {
+    animation: pickl-cook-drawer-in 0.18s ease-out;
+  }
+}
+@keyframes pickl-cook-drawer-in {
+  from { opacity: 0; transform: translateY(1rem); }
+  to { opacity: 1; transform: none; }
+}

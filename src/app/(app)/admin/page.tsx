@@ -110,6 +110,7 @@ export default async function AdminPage() {
           initialTimeZone={household?.timeZone ?? null}
           serverTimeZone={serverTimeZone()}
           initialApiAccess={household?.apiAccess ?? false}
+          initialRecipeSharing={household?.recipeSharing ?? false}
         />
       ),
     });

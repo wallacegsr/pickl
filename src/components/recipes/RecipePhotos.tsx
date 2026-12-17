@@ -12,19 +12,30 @@ import { recipePhotoUrl } from "@/lib/photoPrepare";
  *
  * The cover is shown cropped to a band rather than at its own height, so a
  * tall phone photo does not push the ingredients off the first screen. The
- * full-size view shows each photo whole.
+ * full-size view shows each photo whole. The strip draws the small copies
+ * (about 320 px), which fall back to full size for a photo that has none.
+ *
+ * `photoBase` points the images somewhere other than the signed-in photo
+ * route: the public share page passes its own, token-scoped one.
  */
 export default function RecipePhotos({
   recipeId,
   recipeName,
   photos,
+  photoBase,
 }: {
   recipeId: string;
   recipeName: string;
-  photos: RecipePhoto[];
+  photos: Pick<RecipePhoto, "id" | "width" | "height">[];
+  photoBase?: string;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   if (photos.length === 0) return null;
+
+  const urlOf = (photoId: string, opts: { thumb?: boolean } = {}) =>
+    photoBase
+      ? `${photoBase}/${encodeURIComponent(photoId)}${opts.thumb ? "?size=thumb" : ""}`
+      : recipePhotoUrl(recipeId, photoId, opts);
 
   const cover = photos[0];
   const shown = open === null ? null : photos[open];
@@ -41,7 +52,7 @@ export default function RecipePhotos({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- stored photos are served as they are; Next's optimiser is switched off */}
         <img
-          src={recipePhotoUrl(recipeId, cover.id)}
+          src={urlOf(cover.id)}
           alt={recipeName}
           width={cover.width}
           height={cover.height}
@@ -62,7 +73,7 @@ export default function RecipePhotos({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
                 <img
-                  src={recipePhotoUrl(recipeId, photo.id)}
+                  src={urlOf(photo.id, { thumb: true })}
                   alt=""
                   width={photo.width}
                   height={photo.height}
@@ -107,7 +118,7 @@ export default function RecipePhotos({
           {shown && (
             // eslint-disable-next-line @next/next/no-img-element -- as above
             <img
-              src={recipePhotoUrl(recipeId, shown.id)}
+              src={urlOf(shown.id)}
               alt={open === 0 ? recipeName : `${recipeName}, photo ${(open ?? 0) + 1}`}
               width={shown.width}
               height={shown.height}

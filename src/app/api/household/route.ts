@@ -31,10 +31,14 @@ const patchSchema = z
       .nullable()
       .optional(),
     apiAccess: z.boolean().optional(),
+    // Public recipe links (src/lib/recipeShare.ts). Off stops every link at once.
+    recipeSharing: z.boolean().optional(),
   })
-  .refine((v) => v.name !== undefined || v.timeZone !== undefined || v.apiAccess !== undefined, {
-    message: "Nothing to change.",
-  });
+  .refine(
+    (v) =>
+      v.name !== undefined || v.timeZone !== undefined || v.apiAccess !== undefined || v.recipeSharing !== undefined,
+    { message: "Nothing to change." }
+  );
 
 function view(household: Household) {
   return {
@@ -44,6 +48,7 @@ function view(household: Household) {
     timeZone: household.timeZone,
     serverTimeZone: serverTimeZone(),
     apiAccess: household.apiAccess,
+    recipeSharing: household.recipeSharing,
   };
 }
 
@@ -91,7 +96,7 @@ export async function PATCH(req: NextRequest) {
       { status: 400 }
     );
   }
-  const { name, timeZone, apiAccess } = parsed.data;
+  const { name, timeZone, apiAccess, recipeSharing } = parsed.data;
 
   const before = getHousehold(householdId);
   if (!before) return NextResponse.json({ error: "Household not found." }, { status: 404 });
@@ -115,10 +120,14 @@ export async function PATCH(req: NextRequest) {
   if (apiAccess !== undefined && apiAccess !== before.apiAccess) {
     changes.push(apiAccess ? "turned API access on" : "turned API access off");
   }
+  if (recipeSharing !== undefined && recipeSharing !== before.recipeSharing) {
+    changes.push(recipeSharing ? "turned public recipe links on" : "turned public recipe links off");
+  }
   if (changes.length > 0) {
     updateHouseholdSettings(householdId, {
       ...(timeZone !== undefined ? { timeZone } : {}),
       ...(apiAccess !== undefined ? { apiAccess } : {}),
+      ...(recipeSharing !== undefined ? { recipeSharing } : {}),
     });
     logAuditEntry({
       userId: session.user.id,
