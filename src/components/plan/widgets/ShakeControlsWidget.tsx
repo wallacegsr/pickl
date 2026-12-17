@@ -17,7 +17,7 @@ import { usePlanContext } from "../PlanContext";
 const CRUNCH_TIME_HINT =
   "Pick a random recipe for each meal ticked above, for today only. Prefers recipes not already used elsewhere this week, and asks before replacing a meal you've already planned.";
 const SHAKE_JAR_HINT =
-  "Fill each meal ticked above for every remaining day of this week — today through Saturday — with random recipes, without repeating a recipe within the same meal. Skips days that already have a pick unless you tip them out.";
+  "Fill each meal ticked above for every remaining day of this week — today through Saturday — with random recipes, without repeating a recipe within the same meal, and leaning towards the ones your household rates highly. Skips days that already have a pick unless you tip them out. Repeating meals and notes such as \"Eating out\" always stay.";
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
 const MEAL_LABELS: Record<MealType, string> = {

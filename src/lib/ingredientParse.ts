@@ -225,7 +225,8 @@ const PREP_WORDS = new Set(
     "finely roughly thinly thickly coarsely freshly fresh large small medium big " +
     "ripe whole trimmed rinsed drained softened melted beaten cooked uncooked raw " +
     "boneless skinless lean extra virgin optional heaped level generous good quality " +
-    "about approx approximately roughly few some of to taste for serving garnish"
+    "about approx approximately roughly few some of to taste for serving garnish " +
+    "frying greasing dusting drizzling brushing"
   ).split(" ")
 );
 
@@ -283,6 +284,15 @@ export function parseIngredient(text: string): ParsedIngredient {
     // Padded to the article's length, so positions in this line are still
     // positions in the text the caller has (scaleIngredientLine relies on it).
     line = "1".padEnd(article[1].length, " ") + line.slice(article[1].length);
+  }
+  // "Pinch of salt", "Handful of basil": a unit with no number is one of it.
+  // Read that way for combining, but marked so scaling leaves the line alone
+  // (quantityEnd stays 0 below) — a pinch doubled is still a pinch.
+  let impliedOne = false;
+  const bare = article ? null : leadingUnit(line);
+  if (bare && /^\s+of\s/i.test(line.slice(bare.length))) {
+    line = "1 " + line;
+    impliedOne = true;
   }
   const match = line.match(LEADING_QUANTITY);
 
@@ -351,6 +361,7 @@ export function parseIngredient(text: string): ParsedIngredient {
     preparation = [paren[1].trim(), preparation].filter(Boolean).join(", ") || null;
   }
   if (!food) food = rest || line;
+  if (impliedOne) quantityEnd = 0;
 
   return {
     text,
@@ -577,11 +588,20 @@ export function combineIngredients<T>(inputs: MergeInput<T>[]): CombinedIngredie
         item.parts.push({ quantity: entry.base / UNITS[unit].toBase!, unit });
       }
     }
-    // Plural food name when the total is more than one of something countable.
+    // The name to show: the plainest way any line wrote it ("onion" over
+    // "large onion"), preferring lines that had an amount, since "Sugar" on
+    // its own line is usually a capitalised afterthought. Then made to agree
+    // with the total: three single lemons are "3 lemons".
+    const quantified = item.lines.filter((l) => l.parsed.quantity !== null);
+    const pool = quantified.length > 0 ? quantified : item.lines;
+    const base = pool.reduce((best, l) =>
+      l.parsed.food.split(/\s+/).length < best.parsed.food.split(/\s+/).length ? l : best
+    );
+    let food = base.parsed.food;
     const countPart = item.parts.find((p) => p.unit === null);
-    const pluralLine = item.lines.find((l) => (l.parsed.quantity ?? 0) > 1 && l.parsed.unit === null);
-    const food =
-      countPart && countPart.quantity > 1 && pluralLine ? pluralLine.parsed.food : item.food;
+    if (countPart && base.parsed.unit === null && base.parsed.quantity !== null) {
+      food = renumberNoun(food, base.parsed.quantityMax ?? base.parsed.quantity, countPart.quantity);
+    }
     item.food = food;
     item.label = labelFor(item.parts, food, item.hasUnquantified);
   }
@@ -596,6 +616,9 @@ export function combineIngredients<T>(inputs: MergeInput<T>[]): CombinedIngredie
  */
 function pickDisplayUnit(units: Set<string>, base: number): string {
   const list = [...units];
+  // 2800 g reads better as 2.8 kg, and 1000 ml as 1 l.
+  if (base >= 1000 && list.every((u) => u === "g" || u === "kg")) return "kg";
+  if (base >= 1000 && list.every((u) => u === "ml" || u === "l" || u === "cl" || u === "dl")) return "l";
   if (list.length === 1) return list[0];
   const sorted = list.sort((a, b) => UNITS[b].toBase! - UNITS[a].toBase!);
   return sorted.find((u) => base / UNITS[u].toBase! >= 1) ?? sorted[sorted.length - 1];

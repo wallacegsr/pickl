@@ -24,7 +24,7 @@ import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 import PlanDashboard from "@/components/plan/PlanDashboard";
 import { RepeatIcon } from "@/components/nav/icons";
 import SlotPicker, { type SlotPickerChips } from "@/components/plan/SlotPicker";
-import CookRatingSheet, { type SavedCook } from "@/components/recipes/CookRatingSheet";
+import CookRatingSheet, { COOK_SAVED_EVENT, type SavedCook } from "@/components/recipes/CookRatingSheet";
 import { formatPlanDate, useBrowserLocale } from "@/components/plan/PlanDate";
 import {
   PlanContextProvider,
@@ -585,12 +585,19 @@ export default function PlanView({
     });
   }
 
-  /** Shows the new rating on the chip at once, without refetching the week. */
-  function ratingSaved(cook: SavedCook) {
-    const entryId = rating?.entryId;
-    setRating(null);
-    if (!entryId) return;
-    setDays((prev) =>
+  /**
+   * Shows a new rating on its chip at once, without refetching the week.
+   *
+   * Listens for every save on the page rather than only this view's own
+   * sheet, so a meal rated from the quick look's "How was it?" nudge gets its
+   * stars in the grid too.
+   */
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      const cook = (e as CustomEvent<SavedCook>).detail;
+      const entryId = cook?.planEntryId;
+      if (!entryId) return;
+      setDays((prev) =>
       prev.map((day) => ({
         ...day,
         meals: Object.fromEntries(
@@ -607,7 +614,14 @@ export default function PlanView({
           ])
         ) as PlanDayData["meals"],
       }))
-    );
+      );
+    };
+    window.addEventListener(COOK_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(COOK_SAVED_EVENT, onSaved);
+  }, []);
+
+  function ratingSaved() {
+    setRating(null);
   }
 
   /**

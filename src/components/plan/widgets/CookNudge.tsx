@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "react-bootstrap";
 import type { MealType, Scope } from "@/db/schema";
-import CookRatingSheet from "@/components/recipes/CookRatingSheet";
+import CookRatingSheet, { COOK_SAVED_EVENT, type SavedCook } from "@/components/recipes/CookRatingSheet";
 import { addDays } from "@/lib/mealTimes";
 import { parseDateString } from "@/lib/dates";
 
@@ -110,6 +110,18 @@ export default function CookNudge({
     return () => {
       cancelled = true;
     };
+  }, [scope, targetUserId]);
+
+  // A meal rated somewhere else on the page (the plan grid) stops being asked about here.
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      const entryId = (e as CustomEvent<SavedCook>).detail?.planEntryId;
+      if (!entryId) return;
+      setPending((list) => (list ? list.filter((p) => p.planEntryId !== entryId) : list));
+      requests.delete(`${scope}|${targetUserId}`);
+    };
+    window.addEventListener(COOK_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(COOK_SAVED_EVENT, onSaved);
   }, [scope, targetUserId]);
 
   function drop(entryId: string) {

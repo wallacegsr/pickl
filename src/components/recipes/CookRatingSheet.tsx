@@ -17,6 +17,9 @@ import Sheet from "@/components/ui/Sheet";
  * server returned, so it can update whatever it was showing.
  */
 
+/** Fired on window with the saved record (detail: SavedCook) whenever a cook is saved. */
+export const COOK_SAVED_EVENT = "pickl:cook-saved";
+
 export interface SavedCook {
   id: string;
   recipeId: string;
@@ -78,7 +81,12 @@ export default function CookRatingSheet({
         setError(data.error ?? "Couldn't save that. Try again.");
         return;
       }
-      onSaved(data.cook as SavedCook);
+      const cook = data.cook as SavedCook;
+      // Announced as well as passed back: the same meal can be on screen in
+      // more than one place (the plan grid and the quick look's "How was
+      // it?" nudge), and each should stop asking once it is rated anywhere.
+      window.dispatchEvent(new CustomEvent<SavedCook>(COOK_SAVED_EVENT, { detail: cook }));
+      onSaved(cook);
     } catch {
       setError("Couldn't reach Pickl. Check your connection and try again.");
     } finally {
@@ -97,6 +105,7 @@ export default function CookRatingSheet({
       busy={busy}
       footerNote="Everyone who can see this recipe can see your rating and note."
     >
+      <div className="p-3">
       {error && <Alert variant="danger">{error}</Alert>}
       <fieldset className="mb-3">
         <legend className="form-label fs-6">Rating (optional)</legend>
@@ -133,6 +142,7 @@ export default function CookRatingSheet({
           onChange={(e) => setNote(e.target.value)}
         />
       </Form.Group>
+      </div>
     </Sheet>
   );
 }
