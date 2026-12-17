@@ -677,9 +677,12 @@ export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
  * logs, so it is good for nothing beyond that feed.
  *
  * `assistant` opens only /api/mcp, the endpoint for conversation agents. It
- * can read, and it can suggest meals that a person then accepts in Pickl, but
- * it changes nothing itself. It may travel in a URL for the same reason as a
- * feed key: Home Assistant's MCP client sends no custom headers.
+ * can read, and it can suggest meals that a person then accepts in Pickl; the
+ * plan itself it never changes. The one thing it writes directly is the
+ * shopping list, and only by adding to it ("we're out of milk"): an addition
+ * is visible, harmless and undone with one tap, where a meal changed behind
+ * someone's back is none of those. It may travel in a URL for the same reason
+ * as a feed key: Home Assistant's MCP client sends no custom headers.
  */
 export const apiTokens = sqliteTable(
   "api_tokens",
