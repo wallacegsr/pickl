@@ -242,6 +242,41 @@ export const shoppingListStatusSchema = z.object({
   userId: z.string().nullable().optional(),
 });
 
+/** Lines named the way shoppingListStatusSchema names one; see setOnHandMany. */
+const shoppingLineRefSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
+  mealType: mealTypeSchema,
+  recipeId: z.string().min(1, "Recipe is required"),
+  ingredientText: z.string().trim().min(1, "Ingredient text is required").max(1000),
+});
+
+/**
+ * Ticks many lines and extras in one go: one combined item of the shopping
+ * list. Capped well above a real week (21 meals of a long recipe) so a
+ * runaway client is refused rather than holding the database.
+ */
+export const shoppingListBulkSchema = z
+  .object({
+    lines: z.array(shoppingLineRefSchema).max(500).default([]),
+    extraIds: z.array(z.string().min(1).max(100)).max(200).default([]),
+    onHand: z.boolean(),
+    scope: scopeSchema.default("shared"),
+    userId: z.string().nullable().optional(),
+  })
+  .refine((v) => v.lines.length + v.extraIds.length > 0, { message: "Nothing to update." });
+
+/** A food key as src/lib/ingredientParse.ts makes them: lower-case words. */
+export const foodKeySchema = z
+  .string()
+  .trim()
+  .min(1, "Which food?")
+  .max(200)
+  .regex(/^[a-z]+(?: [a-z]+)*$/, "Invalid food key");
+
+export const pantryStapleSchema = z.object({
+  name: z.string().trim().min(1, "Enter something you always have.").max(80, "Keep it under 80 characters."),
+});
+
 // Admin SMTP settings form. All fields optional/blank-able: a blank
 // smtpHost means "no DB override, fall back to env vars" (see
 // src/lib/mail.ts); a blank smtpPassword on PUT means "leave the

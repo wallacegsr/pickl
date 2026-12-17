@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { viewerToday } from "@/lib/viewerToday";
 import { shoppingListStatusSchema } from "@/lib/validators";
-import { buildShoppingListWeek, setOnHand } from "@/lib/shoppingList";
+import { buildShoppingListWeek, setOnHand, shoppingListSupport } from "@/lib/shoppingList";
 import { listExtras } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
 import { suspensionError } from "@/lib/households";
@@ -35,6 +35,10 @@ export async function GET(req: NextRequest) {
     userId: resolved.context.userId || null,
     days,
     extras: listExtras(resolved.context, week),
+    // For the Combined view and the cupboard group, which the browser works
+    // out itself (src/lib/shoppingCombine.ts): household-wide, so the same
+    // for every calendar's list.
+    ...shoppingListSupport(resolved.context.householdId),
   });
 }
 

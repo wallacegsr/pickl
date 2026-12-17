@@ -4,6 +4,10 @@ import { db } from "@/db";
 import { shoppingListStatus, type MealType, type Scope } from "@/db/schema";
 import { getWeekPlan, MEAL_TYPE_LIST, ownerKey } from "@/lib/plan";
 import { splitIngredients } from "@/lib/ingredients";
+import { aisleCorrections } from "@/lib/aisleCorrections";
+import { listStaples, type PantryStapleView } from "@/lib/pantryStaples";
+import type { PlanContext } from "@/lib/planContext";
+import { setExtraOnHand } from "@/lib/shoppingExtras";
 
 export interface IngredientLine {
   ingredientText: string;
@@ -189,4 +193,64 @@ export function setOnHand(input: SetOnHandInput) {
   }
 
   return { onHand: input.onHand };
+}
+
+/** One ingredient line, by the same identity setOnHand writes under. */
+export interface OnHandLine {
+  date: string;
+  mealType: MealType;
+  recipeId: string;
+  ingredientText: string;
+}
+
+/**
+ * Ticks (or unticks) many lines and extras at once: what ticking one item of
+ * the Combined view does, since "3 onions" is two recipes' lines and maybe
+ * something added by hand.
+ *
+ * One transaction, so the item never ends half-ticked — two of its three
+ * lines saved and the third not — if something fails partway. Each line is
+ * written by setOnHand, the single write path, so a combined tick leaves
+ * exactly the rows the By meal view would have.
+ *
+ * An extra that is no longer on this calendar (removed on another phone a
+ * moment ago) is skipped rather than failing the rest: there is nothing left
+ * to tick. The counts say what was written.
+ */
+export function setOnHandMany(
+  context: PlanContext,
+  lines: OnHandLine[],
+  extraIds: string[],
+  onHand: boolean,
+  actingUserId: string
+): { lines: number; extras: number } {
+  return db.transaction(() => {
+    for (const line of lines) {
+      setOnHand({
+        householdId: context.householdId,
+        scope: context.scope,
+        userId: context.userId,
+        ...line,
+        onHand,
+        actingUserId,
+      });
+    }
+    let extras = 0;
+    for (const id of new Set(extraIds)) {
+      if (setExtraOnHand(context, id, onHand)) extras++;
+    }
+    return { lines: lines.length, extras };
+  });
+}
+
+/**
+ * What the browser needs besides the lines to combine and sort them itself:
+ * the household's staples and its aisle corrections. Both are household-wide,
+ * so they come with every calendar's list, private ones included.
+ */
+export function shoppingListSupport(householdId: string): {
+  staples: PantryStapleView[];
+  aisleCorrections: Record<string, string>;
+} {
+  return { staples: listStaples(householdId), aisleCorrections: aisleCorrections(householdId) };
 }

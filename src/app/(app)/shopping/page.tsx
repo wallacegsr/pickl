@@ -3,7 +3,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { householdScope } from "@/lib/permissions";
 import { resolvePlanContext } from "@/lib/planContext";
-import { buildShoppingListWeek } from "@/lib/shoppingList";
+import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
 import { listExtras } from "@/lib/shoppingExtras";
 import { viewerToday } from "@/lib/viewerToday";
 import ShoppingListPanel from "@/components/ShoppingListPanel";
@@ -65,14 +65,16 @@ export default async function ShoppingPage(
 
   const { householdId, scope, userId } = resolved.context;
   const days = buildShoppingListWeek(householdId, week, scope, userId);
+  const { staples, aisleCorrections } = shoppingListSupport(householdId);
 
   return (
     <div>
       <h2 className="mb-1">Shopping List</h2>
       <p className="text-muted mb-4">
         What this week&rsquo;s meals need, plus anything you add yourself. Tick
-        things off as you find them — that is remembered per recipe, so two
-        dishes sharing an ingredient keep their own lines.
+        things off as you find them. <strong>By meal</strong> keeps each
+        recipe&rsquo;s lines apart; <strong>Combined</strong> adds them up and
+        sorts them by aisle for the shop.
       </p>
       {/* Which plan's list: the same choice the Plan page offers, carried
           between the two by the sidebar links. */}
@@ -103,6 +105,9 @@ export default async function ShoppingPage(
         requestedUserId={searchParams.userId || session.user.id}
         initialDays={days}
         initialExtras={listExtras(resolved.context, week)}
+        initialStaples={staples}
+        initialAisleCorrections={aisleCorrections}
+        showStaplesManager
         bare
       />
     </div>

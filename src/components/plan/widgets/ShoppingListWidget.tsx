@@ -4,7 +4,10 @@ import ShoppingListPanel from "@/components/ShoppingListPanel";
 import { usePlanContext } from "../PlanContext";
 
 /**
- * The Today / Full Week ingredient checklist, unchanged.
+ * The Today / Full Week ingredient checklist, with the same By meal |
+ * Combined switch as the Shopping page (remembered per device, shared between
+ * the two). Staples and aisle corrections arrive with the panel's own fetch;
+ * the staples themselves are managed on the Shopping page, which has the room.
  *
  * `shoppingListDays` is handed straight through from the server component by
  * reference — see the note on PlanContextValue.shoppingListDays. That prop
