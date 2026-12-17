@@ -13,6 +13,8 @@ import {
   StackedRow,
   StackedTable,
 } from "@/components/reports/StackedTable";
+import RatingsReport from "@/components/reports/RatingsReport";
+import type { RatingsReport as RatingsReportData } from "@/lib/reports";
 
 // Client-only, like the dashboard grid: Chart.js measures and paints a canvas,
 // so there is nothing for the server to render and no point shipping it into
@@ -31,7 +33,7 @@ const RecipeFrequencyChart = dynamic(
   { ssr: false }
 );
 
-type Tab = "history" | "frequency" | "patterns" | "audit";
+type Tab = "history" | "frequency" | "patterns" | "ratings" | "audit";
 
 interface MealHistoryRow {
   date: string;
@@ -153,6 +155,10 @@ export default function ReportsView({
   const [frequencyRows, setFrequencyRows] = useState<RecipeFrequencyRow[] | null>(null);
   const [auditRows, setAuditRows] = useState<AuditLogRow[] | null>(null);
   const [patterns, setPatterns] = useState<PatternsReport | null>(null);
+  const [ratings, setRatings] = useState<RatingsReportData | null>(null);
+  // Scope and meal type describe a plan slot; a cook has neither, so the
+  // Ratings tab hides them (and its route would ignore them anyway).
+  const slotFilters = tab !== "audit" && tab !== "ratings";
 
   /**
    * Local midnight of a YYYY-MM-DD, in epoch milliseconds, optionally N days
@@ -169,8 +175,8 @@ export default function ReportsView({
     if (startDate) params.set("startDate", startDate);
     if (endDate) params.set("endDate", endDate);
     if (tab !== "audit") {
-      if (scope) params.set("scope", scope);
-      if (mealType) params.set("mealType", mealType);
+      if (slotFilters && scope) params.set("scope", scope);
+      if (slotFilters && mealType) params.set("mealType", mealType);
       if (tag) params.set("tag", tag);
     } else {
       if (action) params.set("action", action);
@@ -194,6 +200,7 @@ export default function ReportsView({
     history: "/api/reports/meal-history",
     frequency: "/api/reports/recipe-frequency",
     patterns: "/api/reports/patterns",
+    ratings: "/api/reports/ratings",
     audit: "/api/reports/audit-log",
   };
 
@@ -212,6 +219,7 @@ export default function ReportsView({
       if (tab === "history") setHistoryRows(data);
       else if (tab === "frequency") setFrequencyRows(data);
       else if (tab === "patterns") setPatterns(data);
+      else if (tab === "ratings") setRatings(data);
       else setAuditRows(data);
     } finally {
       setLoading(false);
@@ -287,7 +295,7 @@ export default function ReportsView({
             />
           </Col>
 
-          {tab !== "audit" && (
+          {slotFilters && (
             <>
               <Col xs={6} md={2}>
                 <Form.Label className="small">Scope</Form.Label>
@@ -306,6 +314,10 @@ export default function ReportsView({
                   <option value="dinner">Dinner</option>
                 </Form.Select>
               </Col>
+            </>
+          )}
+          {tab !== "audit" && (
+            <>
               <Col xs={6} md={2}>
                 <Form.Label className="small">Tag</Form.Label>
                 <Form.Select value={tag} onChange={(e) => setTag(e.target.value)}>
@@ -381,15 +393,31 @@ export default function ReportsView({
   );
 
   const runAndExport = (
-    <div className="d-flex gap-2 mb-3">
+    <div className="d-flex flex-wrap gap-2 mb-3">
       <Button onClick={runReport} disabled={loading}>
         {loading ? <Spinner animation="border" size="sm" /> : "Run report"}
       </Button>
       {/* Patterns has no CSV: it is five different shapes at once, and
           flattening them into one file would produce something unusable. */}
       {tab !== "patterns" && (
-        <Button variant="outline-secondary" href={csvUrl()} target="_blank">
+        <Button
+          variant="outline-secondary"
+          href={csvUrl()}
+          target="_blank"
+          title={tab === "ratings" ? "One row per recipe: average, ratings, times cooked" : undefined}
+        >
           Export CSV
+        </Button>
+      )}
+      {/* Ratings has a second export: every record, notes included — the
+          lossless version the ranked lists are views of. */}
+      {tab === "ratings" && (
+        <Button
+          variant="outline-secondary"
+          href={`${ENDPOINTS.ratings}?${buildParams({ format: "csv", rows: "cooks" }).toString()}`}
+          target="_blank"
+        >
+          Export every cook
         </Button>
       )}
     </div>
@@ -413,6 +441,9 @@ export default function ReportsView({
           <Nav.Link eventKey="patterns">Patterns</Nav.Link>
         </Nav.Item>
         <Nav.Item>
+          <Nav.Link eventKey="ratings">Ratings</Nav.Link>
+        </Nav.Item>
+        <Nav.Item>
           <Nav.Link eventKey="audit">Audit Log</Nav.Link>
         </Nav.Item>
       </Nav>
@@ -426,7 +457,7 @@ export default function ReportsView({
       {/* Inline at a desk; on a phone the same controls live in a sheet behind
           a Filters button, so the report itself is what fills the screen. */}
       {isPhone ? (
-        <div className="d-flex gap-2 mb-3">
+        <div className="d-flex flex-wrap gap-2 mb-3">
           <Button variant="outline-secondary" onClick={() => setFiltersOpen(true)}>
             Filters
           </Button>
@@ -713,6 +744,8 @@ export default function ReportsView({
           </Row>
         </div>
       )}
+
+      {tab === "ratings" && ratings && <RatingsReport report={ratings} />}
 
       {tab === "audit" && auditRows && (
         <StackedTable hover>

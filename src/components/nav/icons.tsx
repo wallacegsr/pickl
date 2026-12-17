@@ -21,6 +21,7 @@
 import {
   BookOpen,
   CakeSlice,
+  ChefHat,
   Repeat,
   CalendarDays,
   ChartColumn,
@@ -75,6 +76,8 @@ export const CalendarIcon = icon(CalendarDays, "CalendarIcon");
 export const BookIcon = icon(BookOpen, "BookIcon");
 /** Tags. */
 export const TagIcon = icon(Tag, "TagIcon");
+/** Cook — the phone bar's "what am I making next?" shortcut. */
+export const CookIcon = icon(ChefHat, "CookIcon");
 
 export const BasketIcon = icon(ShoppingBasket, "BasketIcon");
 /**

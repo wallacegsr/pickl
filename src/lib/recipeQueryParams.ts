@@ -59,6 +59,8 @@ export interface RecipeListRow {
   isFavorite: boolean;
   lastPlanned: string | null;
   timesPlanned: number;
+  /** The cover photo's id, for a thumbnail — null when the recipe has no photos. */
+  coverPhotoId: string | null;
 }
 
 export interface RecipeFacets {

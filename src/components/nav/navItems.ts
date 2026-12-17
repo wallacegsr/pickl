@@ -3,6 +3,7 @@ import {
   BasketIcon,
   BookIcon,
   CalendarIcon,
+  CookIcon,
   JarIcon,
   TagIcon,
   type IconProps,
@@ -33,6 +34,17 @@ export interface SidebarItem {
   description?: string;
   /** Highlight on any descendant route, not just an exact URL match. */
   matchPrefix?: boolean;
+  /**
+   * Where the item appears, when not everywhere. A phone bar has room for
+   * five; the desktop sidebar has room for everything. Unset means both.
+   */
+  only?: "sidebar" | "bottom";
+  /**
+   * Skip Next's link prefetch. For a destination that only computes a
+   * redirect from the clock, where prefetching would run that work on every
+   * page view for a tap that may never come.
+   */
+  noPrefetch?: boolean;
 }
 
 export const SIDEBAR_ITEMS: SidebarItem[] = [
@@ -64,6 +76,19 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     description:
       "Rename, merge, delete or add the words you file recipes under.",
     matchPrefix: true,
+    // Tag housekeeping is a desk job. On a phone its slot goes to Cook, and
+    // Tags is a button in the Recipes page header instead.
+    only: "sidebar",
+  },
+  {
+    // Not a page of its own: /cook finds the next planned meal and opens that
+    // recipe in cook mode, or says there is nothing planned.
+    href: "/cook",
+    label: "Cook",
+    Icon: CookIcon,
+    description: "Open the next planned meal, ready to cook.",
+    only: "bottom",
+    noPrefetch: true,
   },
   {
     href: "/reports",
@@ -73,18 +98,23 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     shortLabel: "Preserves",
     Icon: JarIcon,
     description:
-      "Meal history, how often each recipe gets planned, and the full change log.",
+      "Meal history, how often each recipe gets planned, what you rated, and the full change log.",
     matchPrefix: true,
   },
 ];
 
-/** Whether `pathname` should highlight `item`. */
 /**
  * Pages that show one plan — which week, household or private, whose. Moving
  * between them keeps that choice, so the shopping list you open from your
  * private plan is your private plan's list, not the household's.
  */
 const PLAN_CONTEXT_PATHS = ["/plan", "/shopping"];
+/**
+ * Destinations that take the plan context but do not give it: Cook from your
+ * private plan should cook from your private plan. /cook only ever
+ * redirects, so it has no context of its own to pass on.
+ */
+const PLAN_CONTEXT_TARGETS = [...PLAN_CONTEXT_PATHS, "/cook"];
 const PLAN_CONTEXT_PARAMS = ["week", "scope", "userId"];
 
 /** An item's link, carrying the plan context across when both ends have one. */
@@ -94,7 +124,7 @@ export function itemHref(
   search: URLSearchParams | null
 ): string {
   if (!pathname || !search) return item.href;
-  if (!PLAN_CONTEXT_PATHS.includes(item.href) || !PLAN_CONTEXT_PATHS.includes(pathname)) {
+  if (!PLAN_CONTEXT_TARGETS.includes(item.href) || !PLAN_CONTEXT_PATHS.includes(pathname)) {
     return item.href;
   }
   const carried = new URLSearchParams();
@@ -106,6 +136,12 @@ export function itemHref(
   return qs ? `${item.href}?${qs}` : item.href;
 }
 
+/** The items for one of the two navs, in order. */
+export function itemsFor(nav: "sidebar" | "bottom"): SidebarItem[] {
+  return SIDEBAR_ITEMS.filter((item) => !item.only || item.only === nav);
+}
+
+/** Whether `pathname` should highlight `item`. */
 export function isItemActive(item: SidebarItem, pathname: string | null) {
   if (!pathname) return false;
   return item.matchPrefix ? pathname.startsWith(item.href) : pathname === item.href;
