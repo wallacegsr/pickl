@@ -27,18 +27,18 @@ full week of ingredients would otherwise push everything else off screen, so
 it scrolls instead.
 
 **Export lives in the Meal plan widget**, as a footer pinned below its
-scrolling body. The buttons export whatever week and scope the grid is
-showing, so they belong to it. One consequence worth knowing: hide that
-widget and the export buttons go with it.
+scrolling body, beside **Copy last week** and **Saved weeks**. All of them act
+on whatever week and scope the grid is showing, so they belong to it. One
+consequence worth knowing: hide that widget and those buttons go with it.
 
 ### The widgets
 
 | Widget | What it is |
 | --- | --- |
-| **Meal plan** | The Sunday–Saturday grid, including the "On your calendar" overlay column. Tap a slot to open the picker sheet; tap a recipe's name to open the recipe. Past days are dimmed and read-only. Columns are resizable — see below. |
-| **Shake things up** | The meal checkboxes plus 🥒 Crunch Time and 🫙 Weekly Picks, with their animations, and the "Only from" filters — favourites and a tag search. |
-| **Shopping list** | The Today / Full Week ingredient checklist, with download and copy. |
-| **Recipe quick look** | The next planned meal — the rest of today, then the coming days — with its tags and ingredients, and its name linking to the recipe. Deliberately compact: it is a glance, not a second `/recipes`. |
+| **Meal plan** | The Sunday–Saturday grid, including the "On your calendar" overlay column. Tap a slot to open the picker sheet, which also sets a note instead of a recipe ("Eating out") and has **Move to…** for what is already there; tap a recipe's name to open the recipe. On a desk a recipe can be dragged to another slot from today on. Past days are dimmed and read-only, and each of their meals offers "How was it?" or shows the stars you gave it. Columns are resizable — see below. |
+| **Shake things up** | The meal checkboxes plus 🥒 Crunch Time and 🫙 Weekly Picks, with their animations, and the "Only from" filters — favourites and a tag search. Both picks are weighted by the household's ratings (an average of 1 star is a quarter as likely as an unrated recipe, 5 stars three times as likely), and Weekly Picks never replaces a note or a repeating meal, even when told to replace the week. On a phone the filters fold behind an **Options** line that says what is chosen. |
+| **Shopping list** | The Today / Full Week ingredient checklist, **By meal** or **Combined** by aisle, with download and copy. |
+| **Recipe quick look** | The next planned meal — the rest of today, then the coming days — with its cover, tags and ingredients, and its name linking to the recipe. Above it, "How was … last night?" for the latest meal nobody has rated, with Rate and Dismiss. Deliberately compact: it is a glance, not a second `/recipes`. |
 | **Calendar events** | This week's external calendar events as a list. Same opt-in and privacy rules as the grid's overlay column (see below). |
 
 The registry that defines them lives in `src/lib/dashboard/widgets.ts`
@@ -122,12 +122,25 @@ reset button — which is a different thing from a blank screen.
 ### On a phone
 
 Below the `md` breakpoint (768px) the board **stops being a grid**. Widgets
-render as a plain stacked list in reading order, full width, with nothing
-draggable — a 12-column drag-and-drop grid at 375px is a way to bury one
-widget under another, not a feature. The ↑ ↓ and Add/Hide controls still
-work, so the board is still configurable there. Reading order comes from
-the saved desktop geometry, so a board you arranged on a laptop reads the
-same way on your phone.
+render as a plain stacked list, full width, with nothing draggable — a
+12-column drag-and-drop grid at 375px is a way to bury one widget under
+another, not a feature. The Edit layout toolbar is hidden there too; a board
+is arranged at a desk.
+
+The order depends on whether you ever arranged the board:
+
+- **On the default arrangement the week comes first**: Meal plan, Shake
+  things up, Recipe quick look, Shopping list, Calendar events. Read
+  top-to-bottom, the desktop default would put two widgets of controls above
+  the week and push the plan below the fold. Each widget's phone position is
+  `mobileOrder` in the registry.
+- **On a board you arranged**, the reading order of the saved desktop
+  geometry, so a board arranged on a laptop reads the same way on your phone.
+
+`phoneReadingOrder()` decides, and `isDefaultArrangement()` compares each item
+with its default the way `reconcileLayout()` stores it, minimums applied, so a
+default that is clamped on load still counts as the default. The page then
+scrolls to today's card.
 
 ### No flash on load
 
@@ -138,7 +151,10 @@ saved geometry using plain CSS `calc()` — transcribing react-grid-layout's
 own width formula, so no measurement is needed and the grid swaps in on top
 of an already-correct picture. The same markup collapses to the stacked
 list at narrow widths via a media query, so the phone rendering is correct
-before hydration too.
+before hydration too. The server markup stays in desktop reading order and
+carries each widget's phone position as a `--pickl-phone-order` custom
+property, which a phone-only `order` rule applies; once hydrated, the stacked
+list renders in phone order itself.
 
 The grid's chunk is about **17.6 kB gzipped** and is fetched only after the
 dashboard mounts, and only at desktop widths — it is not part of `/plan`'s
@@ -195,6 +211,10 @@ src/
                               crypto.ts (AES-256-GCM encrypt/decrypt for the stored SMTP
                               password), date helpers (Sunday-start week math), plan/shake logic,
                               shoppingList.ts (ingredient aggregation + on-hand status),
+                              ingredientParse.ts (quantity, unit and food from a line; scaling;
+                              combining), shoppingCombine.ts + aisles.ts (the Combined view),
+                              cookLog.ts (cooks and ratings, the shake's rating weights),
+                              recipeSchemaOrg.ts (reading a recipe from a web page),
                               permissions.ts (role/scope checks), tags.ts + tagNames.ts (tag
                               vocabulary, lookups and the permission-scoped tag edits),
                               planContext.ts (per-request

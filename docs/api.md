@@ -35,7 +35,7 @@ its expiry date stops the token.
 | Read only         | Every `GET` below except the calendar feed.                                               |
 | Read and change   | All of that, plus deciding meals, filling the week, and ticking or adding shopping items. |
 | Calendar feed     | Only `calendar.ics`. Meant to be pasted into a calendar app as a link.                    |
-| Assistant (MCP)   | Only `/api/mcp`, for voice and chat assistants. Reads, and suggests meals for a person to accept. See [Assistants](#assistants-mcp). |
+| Assistant (MCP)   | Only `/api/mcp`, for voice and chat assistants. Reads, suggests meals for a person to accept, and adds to the shopping list. See [Assistants](#assistants-mcp). |
 
 A token is shown once when it's made. Pickl stores only a SHA-256 fingerprint of
 it, so a lost token can't be recovered. Revoke it and make another. Each person
@@ -103,6 +103,11 @@ One day. `breakfast`, `lunch` and `dinner` are display strings: several recipes
 in a slot are joined with " & ", and `null` means nothing is planned. They are
 what a sensor's state wants. `meals` has the detail.
 
+A slot can hold a note instead of recipes, such as "Eating out". Its `meals`
+list is then empty, its display string is the note, and `notes` has the words
+again, with `null` for a slot without one. `meals` only ever holds recipes, so
+a client iterating it never meets an item without an `id`.
+
 ```json
 {
   "date": "2026-10-28",
@@ -116,16 +121,18 @@ what a sensor's state wants. `meals` has the detail.
     "breakfast": [],
     "lunch": [{ "id": "…", "name": "Pork Stew", "is_dessert": false, "prep_minutes": 18, "cook_minutes": 23, "total_minutes": 41, "servings": 4, "url": "https://pickl.example/recipes/…", "repeating": false }],
     "dinner": [{ "id": "r-soup", "name": "Tomato Soup", "…": "…" }]
-  }
+  },
+  "notes": { "breakfast": null, "lunch": null, "dinner": null }
 }
 ```
 
 ### `GET /api/v1/plan/week?date=&scope=`
 
 The Sunday–Saturday week containing `date`. Each entry in `days` has the same
-shape as `/meals`, plus `is_past`. `unplanned_remaining` counts the empty slots
-from today to the end of the week, per meal, which is handy for an "nothing
-planned for Thursday" automation.
+shape as `/meals`, `notes` included, plus `is_past`. `unplanned_remaining`
+counts the empty slots from today to the end of the week, per meal, which is
+handy for an "nothing planned for Thursday" automation. A slot with a note
+counts as planned.
 
 A meal placed by a repeating-meal rule (set up under **Repeating meals** on the
 plan page) carries `"repeating": true` in `meals`; any other has `false`. The
@@ -186,6 +193,7 @@ same way the recipe page shows them.
   "ingredients": ["1kg tomatoes", "1 onion"],
   "steps": ["Roast.", "Blend."],
   "source_url": null,
+  "nutrition": { "calories": 320, "protein_g": 9, "carbs_g": 41, "fat_g": 12 },
   "photos": [
     { "id": "…", "width": 1600, "height": 1067, "content_type": "image/jpeg", "url": "…" }
   ],
@@ -196,20 +204,35 @@ same way the recipe page shows them.
 `photos` is in display order, the cover first, and empty when the recipe has
 none. Each `url` is the photo below.
 
+`nutrition` is per serving, as the recipe states it. Any of its four values
+can be `null`, and `nutrition` itself is `null` when the recipe gives none.
+The recipe list doesn't include it.
+
 ### `GET /api/v1/recipes/{id}/images/{imageId}`
 
 The photo itself, as JPEG, PNG or WebP, with the token in the header like any
 other call. A photo never changes once stored (a new one gets a new id), so
 it is sent with a year-long private cache lifetime and its SHA-256 as the
 `ETag`. A photo on a recipe the token's owner cannot see is a `404`, the same as
-the recipe.
+the recipe. Add `?size=thumb` for a small copy, about 320 pixels, for a
+dashboard tile; a photo without one comes back full size.
 
 ### `GET /api/v1/shopping-list?date=&scope=`
 
 The week's shopping list. It has the ingredients of every planned recipe, then
-anything added by hand. `to_buy` counts what isn't ticked off yet. Item ids
-are stable for as long as the plan doesn't change. A recipe line's id starts
-`r_`, an added item's `x_`.
+anything added by hand. Item ids are stable for as long as the plan doesn't
+change. A recipe line's id starts `r_`, an added item's `x_`.
+
+An item the household marked as always in the cupboard (salt, olive oil) has
+`staple: true`. It stays in `items`, so nothing an automation reads
+disappears, but `to_buy`, the count of what isn't ticked off yet, leaves
+staples out: a sensor counting salt would never reach zero.
+
+`combined` is the app's **Combined** view: the same lines added up by food
+("2 onions" and "1 onion, sliced" become "3 onions") and grouped by aisle in
+the order a shop is usually walked, staples last. Its `sources` are the ids
+in `items` behind each line. To tick a combined line off, `PATCH` each of
+them.
 
 ```json
 {
@@ -218,8 +241,11 @@ are stable for as long as the plan doesn't change. A recipe line's id starts
   "to_buy": 15,
   "total": 18,
   "items": [
-    { "id": "r_2026-10-26_FlOKXTvuMLTAt_wL", "text": "1kg tomatoes", "on_hand": false, "source": "recipe", "date": "2026-10-26", "meal_type": "dinner", "recipe": { "id": "r-soup", "name": "Tomato Soup" } },
-    { "id": "x_2bdbd505-…", "text": "Bin bags", "on_hand": false, "source": "extra", "date": null, "meal_type": null, "recipe": null }
+    { "id": "r_2026-10-26_FlOKXTvuMLTAt_wL", "text": "1kg tomatoes", "on_hand": false, "staple": false, "source": "recipe", "date": "2026-10-26", "meal_type": "dinner", "recipe": { "id": "r-soup", "name": "Tomato Soup" } },
+    { "id": "x_2bdbd505-…", "text": "Bin bags", "on_hand": false, "staple": false, "source": "extra", "date": null, "meal_type": null, "recipe": null }
+  ],
+  "combined": [
+    { "label": "1 kg tomatoes", "aisle": "produce", "aisle_name": "Fruit & veg", "food_key": "tomato", "on_hand": false, "staple": false, "sources": ["r_2026-10-26_FlOKXTvuMLTAt_wL"] }
   ]
 }
 ```
@@ -230,6 +256,8 @@ An iCalendar feed of the plan from a week ago to three weeks ahead, for Home
 Assistant's **Remote Calendar** integration or any calendar app that subscribes
 to a link. It needs a **Calendar feed** key. Each meal is an hour long, at
 08:00, 12:00 or 18:00 in the household's time zone, and links to its recipe.
+A note ("Eating out") is an event too, titled with its words, so the evening
+shows as spoken for.
 
 The **Calendar feed** option in Preferences gives the whole link, ready to
 paste.
@@ -256,11 +284,11 @@ Picks today's meal, like 🥒 Crunch Time. The body is optional:
 ```
 
 `meal_type` defaults to `dinner`. Send `meal_types` (a list) to decide several
-at once. If any of them is already planned, nothing changes unless `overwrite`
-is `true`:
+at once. If any of them is already planned, with recipes or a note, nothing
+changes unless `overwrite` is `true`:
 
 ```json
-{ "error": "Already planned (dinner: Tomato Soup). Send \"overwrite\": true to replace it.", "planned": [{ "meal_type": "dinner", "recipes": ["Tomato Soup"] }] }
+{ "error": "Already planned (dinner: Tomato Soup). Send \"overwrite\": true to replace it.", "planned": [{ "meal_type": "dinner", "recipes": ["Tomato Soup"], "note": null }] }
 ```
 
 The answer to a successful call has a one-line `message` meant for speaking or
@@ -332,14 +360,21 @@ what it would replace, and is not ticked to start with. Accepting is recorded in
 the audit log as the person who accepted, "suggested by" the token. Ten pending
 suggestions per calendar at most; an eleventh retires the oldest.
 
+**It can add to the shopping list.** That is the one thing it changes
+directly, because "we're out of milk" is no use as a suggestion someone has to
+go and accept. It only adds: nothing is removed, ticked or reworded, and a
+wrong addition is one line anyone can remove with a tap. Each addition is in
+the audit log as the token's owner, with the token named.
+
 | Tool            | What it does                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `find_recipes`  | Searches recipes. `ingredients` ranks by how many of the listed ingredients a recipe uses. Also `query`, `meal`, `favorites_only`, `max_minutes`, `limit`. |
 | `get_recipe`    | One recipe by id or name: ingredients, steps, times, servings.                                                                 |
-| `get_meal_plan` | The plan day by day from `start` for `days` (7 by default), with which meals are still empty, and today's date.                 |
+| `get_meal_plan` | The plan day by day from `start` for `days` (7 by default), with which meals are still empty, notes such as "Eating out", and today's date. |
 | `suggest_meals` | Suggests `meals: [{ date, meal, recipe }]`, with an optional `note`. Returns a link to the review page.                         |
+| `add_to_shopping_list` | Adds `items` (up to 20, such as `["milk", "2 lemons"]`) to this week's list. Anything already on the list and not yet bought is skipped. |
 
-All four take `calendar`: `household` (the default) or `personal`. Dates can be
+All five take `calendar`: `household` (the default) or `personal`. Dates can be
 `YYYY-MM-DD`, `today`, `tomorrow` or a weekday (`friday` is the next Friday,
 today included). A recipe can be named instead of given by id. Answers are short
 plain text, written for a small local model to read aloud, and every error

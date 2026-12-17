@@ -11,11 +11,117 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Added
+
+- **Import a recipe from a link.** Paste a recipe page's address under
+  **Import → From a link** and Pickl reads the recipe the page publishes for
+  search engines: name, times, servings, ingredients, steps, tags, nutrition
+  and its photo. You check the draft and save it as with a pasted recipe, and
+  Pickl says if the household already has a recipe from that address.
+  - **Share to Pickl.** On Android, share a page from the browser to the Pickl
+    app; with Pickl installed as a web app, it appears in the share sheet too.
+    Either way the page opens as an import. A shared link survives signing in.
+  - The server fetches only public web addresses, with a size and time limit,
+    and each person may import a limited number of links in ten minutes.
+
+- **Nutrition per serving.** Calories, protein, carbs and fat, all optional,
+  on the recipe form and the recipe page, and in `/api/v1/recipes/{id}`.
+
+- **Scaling.** The recipe page has a **Serves** control, with ×½ and ×2, that
+  rescales the ingredients ("1½ onions", "750g chicken thighs"). The amount
+  is kept in the address (`?serves=6`), so a scaled recipe can be shared. A
+  pinch stays a pinch.
+
+- **Cook mode.** **Start cooking** shows the method one step at a time in large
+  type, with Previous and Next (or the arrow keys), the ingredients a tap
+  away, and the screen kept on. **Keep screen on** does the same on the normal
+  page. `?cook=1` opens it directly.
+  - **Timers.** A step that says "simmer for 20 minutes" gets a **Start 20 min**
+    button. Several can run at once in a tray, and they chime and vibrate when
+    done.
+  - **The Cook tab.** On a phone the bottom bar's **Cook** opens whatever is
+    planned next, in cook mode. Tags moves to a button on the Recipes page.
+
+- **Ratings and a cook log.** **We made it** records a cook with 1–5 stars and
+  a note. Each person rates a planned meal once.
+  - Past meals on the plan offer "How was it?", or show your stars. Recipe
+    quick look asks about the latest meal nobody has rated, with Rate and
+    Dismiss.
+  - The recipe page shows the average and everyone's cooks, notes included.
+  - 🥒 Crunch Time and 🫙 Weekly Picks favour what the household rated well:
+    an average of 1 star is a quarter as likely as an unrated recipe, 5 stars
+    three times as likely.
+  - Past Preserves has a **Ratings** tab: best rated, least liked, most
+    cooked and recent notes, with CSV exports of the summary and of every
+    cook.
+
+- **Notes instead of a recipe.** A slot can say "Eating out", "Leftovers",
+  "Takeaway", "Skip" or anything you type. A note shows on the plan, in the
+  iCal feed, in calendar sync, through the API and to assistants. Weekly Picks
+  never replaces one.
+
+- **Moving meals.** Drag a recipe to another slot on a desk, or use **Move
+  to…** in the slot picker. A meal moves onto an empty slot or alongside other
+  recipes, but not onto a note.
+
+- **Copy last week and saved weeks.** **Copy last week** fills this week's
+  empty slots from last week's, notes included. **Saved weeks** keeps a week
+  under a name ("School week") to apply to any later week. Both fill only
+  empty slots from today on, and skip deleted recipes.
+
+- **A combined shopping list.** **Combined** adds up the same ingredient
+  across recipes ("2 onions" and "1 onion, sliced" become "3 onions", big
+  metric sums turn into kg and l) and sorts the list by aisle. Each line shows
+  which meals need it. **By meal** is the list as before.
+  - **Aisles.** Pickl guesses each food's aisle. **Move to aisle…** corrects it
+    for the household, from then on.
+  - **Always in the cupboard.** Mark a staple such as salt or olive oil and it
+    stays off the list, under "Already in the cupboard", for every recipe that
+    uses it. Manage them under the list.
+  - Download and copy follow the view, and `/api/v1/shopping-list` gains
+    `staple` on each item and a `combined` list.
+
+- **Assistants can add to the shopping list.** A new `add_to_shopping_list`
+  tool adds things straight to the week's list ("we're out of milk"). It only
+  adds; the plan stays suggest-only. Each addition is in the audit log.
+
+- **Public recipe links.** A household admin can turn on recipe sharing in
+  Back of House. Then **Share** on a recipe makes a read-only link that works
+  without an account: ingredients, method, notes and photos, but not who made
+  it, ratings or anything else in Pickl. A link can be replaced or stopped at
+  any time. It doesn't open while sharing is off or the household is
+  suspended, and the page asks search engines not to index it.
+
+- **Recipe thumbnails.** Covers show as small thumbnails on recipe tiles, in
+  the list, in the slot picker and in Recipe quick look. Pickl makes them in
+  the browser when a photo is added; photos added before this get one the next
+  time their recipe's edit form is opened.
+
 ### Changed
+
+- **The week comes first on a phone.** On the default arrangement the stacked
+  dashboard now reads Meal plan, Shake things up, Recipe quick look, Shopping
+  list, Calendar events, and the page opens on today. A board you arranged
+  keeps your order. Shake things up shows its two buttons up front, with the
+  filters behind an **Options** line that says what is chosen.
+
+- **Dates read the way you write them.** The plan and the slot picker show
+  "Dec 13" or "13 Dec", from your browser's language, instead of 2026-12-13.
+
+- **The recipe page at a desk** puts the ingredients in a column beside the
+  method, kept in view while you scroll.
+
+- The audit log filter lists the new actions.
 
 - The Android build attaches the signed APK to its release with the runner's
   own `gh` instead of a third-party action, so the job that holds the signing
   keystore runs one less outside action.
+
+### Fixed
+
+- In dark mode, a slot in today's row of the plan holding two recipes showed
+  them as dark boxes of dark text. On a phone, today's day heading and meal
+  labels were just as hard to read.
 
 ## [2.9.0] - 2026-12-05
 
