@@ -45,7 +45,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // and fetches a draft — saving still takes a press of Save. Android
     // browsers mostly put the link in `text`; the page looks in all three.
     share_target: {
-      action: "/recipes/import",
+      action: "/share",
       method: "GET",
       params: { title: "title", text: "text", url: "url" },
     },

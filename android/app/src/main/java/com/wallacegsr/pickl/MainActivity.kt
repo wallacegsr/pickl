@@ -139,9 +139,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * For "Share -> Pickl": the import page on the saved server with the
-     * shared link filled in, or null if the intent is not a share or carries
-     * no http(s) link.
+     * For "Share -> Pickl": the saved server's /share page with the shared
+     * link, or null if the intent is not a share or carries no http(s) link.
+     * /share goes on to the import page, by way of the login page if the
+     * session has expired, so the link survives signing in.
      *
      * Browsers put the link in EXTRA_TEXT, often after the page title
      * ("Easy chicken curry https://..."); a few put it in EXTRA_SUBJECT. Only
@@ -159,7 +160,7 @@ class MainActivity : AppCompatActivity() {
         } ?: return null
         val scheme = Uri.parse(link).scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return null
-        return "$origin/recipes/import?url=${Uri.encode(link)}"
+        return "$origin/share?url=${Uri.encode(link)}"
     }
 
     private fun configureWebView() = with(binding.webView.settings) {

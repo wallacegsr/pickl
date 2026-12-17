@@ -36,6 +36,23 @@ function errorMessageFor(code: string | null): string | null {
   }
 }
 
+/**
+ * Where to go after signing in, from `?next=` (set by /share, so a recipe
+ * shared while signed out still gets imported). Only a path on this site is
+ * accepted: "//evil.example" and "/\evil.example" are other sites to a
+ * browser, and anything with a scheme is too, so following them would make
+ * the login page an open redirect.
+ */
+function safeNext(next: string | null): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
+  try {
+    const resolved = new URL(next, "http://pickl.invalid");
+    return resolved.origin === "http://pickl.invalid" ? resolved.pathname + resolved.search : null;
+  } catch {
+    return null;
+  }
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -85,7 +102,7 @@ function LoginForm() {
       return;
     }
 
-    router.push("/plan");
+    router.push(safeNext(searchParams.get("next")) ?? "/plan");
     router.refresh();
   }
 
