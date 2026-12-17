@@ -16,12 +16,23 @@ import { inspectImage } from "@/lib/imageFile";
 /** How many photos one recipe may hold. */
 export const MAX_PHOTOS_PER_RECIPE = 12;
 
+/** The longest edge a thumbnail may have. The browser makes them at about 320 px. */
+export const MAX_THUMB_EDGE = 640;
+/** The largest thumbnail, in bytes. A 320 px JPEG is usually 15–40 KB. */
+export const MAX_THUMB_BYTES = 300 * 1024;
+
 /** A photo as pages and the API see it: everything but the bytes. */
 export interface RecipePhoto {
   id: string;
   width: number;
   height: number;
   contentType: string;
+  /**
+   * Whether the small copy exists. Photos from before thumbnails, and ones an
+   * import or the scraper added (the server cannot make one), have none until
+   * someone who may edit the recipe opens its form, which makes them.
+   */
+  hasThumb: boolean;
 }
 
 const PHOTO_COLUMNS = {
@@ -29,6 +40,7 @@ const PHOTO_COLUMNS = {
   width: recipeImages.width,
   height: recipeImages.height,
   contentType: recipeImages.contentType,
+  hasThumb: sql<boolean>`(${recipeImages.thumb} IS NOT NULL)`.mapWith(Boolean),
 };
 
 /** A recipe's photos, cover first. */
@@ -74,9 +86,57 @@ export function coverPhotoIds(recipeIds: string[]): Map<string, string> {
   return covers;
 }
 
-/** One photo with its bytes, if it belongs to this recipe. */
-export function getRecipePhotoFile(recipeId: string, photoId: string) {
-  return db
+/** The bytes of one stored photo, ready for photoResponse. */
+export interface PhotoFile {
+  id: string;
+  contentType: string;
+  byteSize: number;
+  /** What the ETag is made from: the image's own hash, or the thumbnail's. */
+  sha256: string;
+  data: Buffer;
+  /**
+   * True when a thumbnail was asked for and there is none yet, so this is the
+   * full image standing in. It must not be cached as immutable: once the
+   * thumbnail is made, the same URL should start serving it.
+   */
+  fallback: boolean;
+}
+
+/**
+ * One photo with its bytes, if it belongs to this recipe. With `thumb`, the
+ * small copy when there is one, otherwise the full image (marked `fallback`).
+ *
+ * Each query loads only the blob it will serve: a thumbnail request does not
+ * drag the 300 KB original out of SQLite alongside it.
+ */
+export function getRecipePhotoFile(
+  recipeId: string,
+  photoId: string,
+  opts: { thumb?: boolean } = {}
+): PhotoFile | undefined {
+  const where = and(eq(recipeImages.id, photoId), eq(recipeImages.recipeId, recipeId));
+  if (opts.thumb) {
+    const small = db
+      .select({ id: recipeImages.id, thumb: recipeImages.thumb, thumbContentType: recipeImages.thumbContentType })
+      .from(recipeImages)
+      .where(where)
+      .get();
+    if (!small) return undefined;
+    if (small.thumb && small.thumbContentType) {
+      return {
+        id: small.id,
+        contentType: small.thumbContentType,
+        byteSize: small.thumb.length,
+        // Hashed here rather than stored: a thumbnail is tens of kilobytes,
+        // and a distinct ETag is what keeps it from answering a revalidation
+        // of the full image, or the other way round.
+        sha256: createHash("sha256").update(small.thumb).digest("hex"),
+        data: small.thumb,
+        fallback: false,
+      };
+    }
+  }
+  const full = db
     .select({
       id: recipeImages.id,
       contentType: recipeImages.contentType,
@@ -85,8 +145,39 @@ export function getRecipePhotoFile(recipeId: string, photoId: string) {
       data: recipeImages.data,
     })
     .from(recipeImages)
-    .where(and(eq(recipeImages.id, photoId), eq(recipeImages.recipeId, recipeId)))
+    .where(where)
     .get();
+  return full ? { ...full, fallback: Boolean(opts.thumb) } : undefined;
+}
+
+/**
+ * Stores the small copy of a photo, replacing any it had.
+ *
+ * The browser makes thumbnails (see makeThumbnail in src/lib/photoPrepare.ts),
+ * so like every other upload it is checked here rather than trusted: a real
+ * JPEG, PNG or WebP by its bytes, metadata stripped, and actually small. A
+ * "thumbnail" that is the full photo would quietly undo the point of having
+ * one.
+ */
+export function setRecipePhotoThumb(
+  recipeId: string,
+  photoId: string,
+  bytes: Buffer
+): { ok: true } | { ok: false; error: string; status: number } {
+  if (bytes.length > MAX_THUMB_BYTES) {
+    return { ok: false, error: `Thumbnails are limited to ${MAX_THUMB_BYTES / 1024} KB.`, status: 413 };
+  }
+  const inspected = inspectImage(bytes);
+  if (!inspected.ok) return { ok: false, error: inspected.error, status: 400 };
+  if (inspected.width > MAX_THUMB_EDGE || inspected.height > MAX_THUMB_EDGE) {
+    return { ok: false, error: `Thumbnails are limited to ${MAX_THUMB_EDGE} pixels on a side.`, status: 400 };
+  }
+  const result = db
+    .update(recipeImages)
+    .set({ thumb: inspected.data, thumbContentType: inspected.type })
+    .where(and(eq(recipeImages.id, photoId), eq(recipeImages.recipeId, recipeId)))
+    .run();
+  return result.changes > 0 ? { ok: true } : { ok: false, error: "Not found", status: 404 };
 }
 
 export type AddPhotoResult = { ok: true; photo: RecipePhoto } | { ok: false; error: string; status: number };
@@ -134,7 +225,7 @@ export function addRecipePhoto(recipeId: string, bytes: Buffer, actingUserId: st
 
     return {
       ok: true as const,
-      photo: { id, width: inspected.width, height: inspected.height, contentType: inspected.type },
+      photo: { id, width: inspected.width, height: inspected.height, contentType: inspected.type, hasThumb: false },
     };
   });
 }
@@ -183,7 +274,8 @@ export function reorderRecipePhotos(recipeId: string, order: string[]): { ok: tr
  *
  * One INSERT … SELECT, so the bytes never pass through JavaScript. Used when a
  * recipe is copied between the House Jar and a Secret Stash: a copy that lost
- * its photos would not be a copy.
+ * its photos would not be a copy. Thumbnails come along too, so the copy does
+ * not need its own backfill.
  */
 export function copyRecipePhotos(fromRecipeId: string, toRecipeId: string, actingUserId: string): void {
   const rows = db
@@ -194,9 +286,10 @@ export function copyRecipePhotos(fromRecipeId: string, toRecipeId: string, actin
   for (const { id } of rows) {
     db.run(sql`
       INSERT INTO recipe_images
-        (id, recipe_id, position, content_type, width, height, byte_size, sha256, data, created_by_user_id, created_at)
+        (id, recipe_id, position, content_type, width, height, byte_size, sha256, data,
+         thumb, thumb_content_type, created_by_user_id, created_at)
       SELECT ${randomUUID()}, ${toRecipeId}, position, content_type, width, height, byte_size, sha256, data,
-             ${actingUserId}, ${Math.floor(Date.now() / 1000)}
+             thumb, thumb_content_type, ${actingUserId}, ${Math.floor(Date.now() / 1000)}
       FROM recipe_images WHERE id = ${id}
     `);
   }

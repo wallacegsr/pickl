@@ -34,7 +34,12 @@ const nextConfig = {
       // ever opened as a page rather than an image, it is sandboxed, with no
       // scripts, forms or same-origin access. The bytes are already checked to
       // be JPEG, PNG or WebP (src/lib/imageFile.ts); this is the second fence.
-      ...["/api/recipes/:id/images/:imageId", "/api/v1/recipes/:id/images/:imageId"].map((source) => ({
+      ...[
+        "/api/recipes/:id/images/:imageId",
+        "/api/v1/recipes/:id/images/:imageId",
+        // The public share link's photos (src/app/api/share), same fence.
+        "/api/share/:token/images/:imageId",
+      ].map((source) => ({
         source,
         headers: [
           { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'; sandbox" },

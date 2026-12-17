@@ -10,7 +10,9 @@ import { logAuditEntry } from "@/lib/audit";
 /**
  * One photo.
  *
- *   GET     the image itself, for an <img> on the recipe page.
+ *   GET     the image itself, for an <img> on the recipe page. `?size=thumb`
+ *           asks for the small copy, and gets the full image if there is
+ *           none yet (see photoResponse for how that is cached).
  *   DELETE  removes it; needs the same permission as editing the recipe.
  */
 
@@ -24,7 +26,8 @@ export async function GET(req: NextRequest, props: Params) {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const householdId = householdScope(session.user);
   const recipe = householdId ? findReadableRecipe(householdId, session.user.id, id) : undefined;
-  const file = recipe ? getRecipePhotoFile(recipe.id, imageId) : undefined;
+  const thumb = req.nextUrl.searchParams.get("size") === "thumb";
+  const file = recipe ? getRecipePhotoFile(recipe.id, imageId, { thumb }) : undefined;
   if (!file) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   return photoResponse(req, file);

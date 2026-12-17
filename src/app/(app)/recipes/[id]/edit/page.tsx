@@ -8,6 +8,7 @@ import RecipeForm from "@/components/RecipeForm";
 import RecipeCopyButton from "@/components/recipes/RecipeCopyButton";
 import { attachTagsToRecipe, listVisibleTags } from "@/lib/tags";
 import { listRecipePhotos } from "@/lib/recipeImages";
+import PhotoThumbBackfill from "@/components/recipes/PhotoThumbBackfill";
 
 export default async function EditRecipePage(
   props: {
@@ -54,8 +55,12 @@ export default async function EditRecipePage(
         ? ("shared" as const)
         : null;
 
+  const photos = listRecipePhotos(recipe.id);
+
   return (
     <div>
+      {/* Older and imported photos have no small copy; this makes them, out of sight. */}
+      <PhotoThumbBackfill recipeId={recipe.id} photoIds={photos.filter((p) => !p.hasThumb).map((p) => p.id)} />
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h2 className="mb-0">Edit Recipe</h2>
         {copyTarget && <RecipeCopyButton recipeId={params.id} target={copyTarget} />}
@@ -65,7 +70,7 @@ export default async function EditRecipePage(
         recipeId={params.id}
         isAdmin={admin}
         existingTags={existingTags}
-        photos={listRecipePhotos(recipe.id)}
+        photos={photos}
       />
     </div>
   );
