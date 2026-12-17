@@ -32,6 +32,12 @@ export function useBrowserLocale(): string | null {
   );
 }
 
+/**
+ * With the year, for reports and logs, which span more than one: "13 Sep
+ * 2026" / "Sep 13, 2026".
+ */
+export const DATE_WITH_YEAR: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+
 /** "13 Sep" / "Sep 13" for a YYYY-MM-DD string, in the given locale. */
 export function formatPlanDate(
   date: string,

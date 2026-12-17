@@ -14,6 +14,7 @@ import {
   StackedTable,
 } from "@/components/reports/StackedTable";
 import RatingsReport from "@/components/reports/RatingsReport";
+import PlanDate, { DATE_WITH_YEAR, formatPlanDate, useBrowserLocale } from "@/components/plan/PlanDate";
 import type { RatingsReport as RatingsReportData } from "@/lib/reports";
 
 // Client-only, like the dashboard grid: Chart.js measures and paints a canvas,
@@ -150,6 +151,9 @@ export default function ReportsView({
 }) {
   const [tab, setTab] = useState<Tab>("history");
 
+  const locale = useBrowserLocale();
+  /** For text, where <PlanDate> can't go; ISO until the locale is known. */
+  const showDate = (date: string) => (locale ? formatPlanDate(date, locale, DATE_WITH_YEAR) : date);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [scope, setScope] = useState("");
@@ -488,7 +492,7 @@ export default function ReportsView({
         title="Filters"
         subtitle={
           startDate || endDate
-            ? `${startDate || "the beginning"} to ${endDate || "today"}`
+            ? `${startDate ? showDate(startDate) : "the beginning"} to ${endDate ? showDate(endDate) : "today"}`
             : "All dates"
         }
         onClose={() => setFiltersOpen(false)}
@@ -556,7 +560,9 @@ export default function ReportsView({
           <StackedBody>
             {historyRows.map((r, i) => (
               <StackedRow key={i}>
-                <StackedCell label="Date">{r.date}</StackedCell>
+                <StackedCell label="Date">
+                  <PlanDate date={r.date} options={DATE_WITH_YEAR} />
+                </StackedCell>
                 <StackedCell label="Meal">{r.mealType}</StackedCell>
                 <StackedCell label="Scope">{r.scope}</StackedCell>
                 <StackedCell label="Recipe">{r.recipeName}</StackedCell>
@@ -602,7 +608,9 @@ export default function ReportsView({
                 <StackedCell label="Per month">
                   {r.perMonth === null ? "—" : r.perMonth.toFixed(1)}
                 </StackedCell>
-                <StackedCell label="Last planned">{r.lastPlanned ?? <em>Never</em>}</StackedCell>
+                <StackedCell label="Last planned">
+                  {r.lastPlanned ? <PlanDate date={r.lastPlanned} options={DATE_WITH_YEAR} /> : <em>Never</em>}
+                </StackedCell>
                 <StackedCell label="Days since">
                   {r.daysSince === null ? "—" : r.daysSince}
                 </StackedCell>
@@ -786,7 +794,7 @@ export default function ReportsView({
                 <StackedCell label="Action">{r.action}</StackedCell>
                 <StackedCell label="Scope">{r.scope ?? "-"}</StackedCell>
                 <StackedCell label="Calendar owner">{r.targetUserName ?? "-"}</StackedCell>
-                <StackedCell label="Date">{r.date ?? "-"}</StackedCell>
+                <StackedCell label="Date">{r.date ? <PlanDate date={r.date} options={DATE_WITH_YEAR} /> : "-"}</StackedCell>
                 <StackedCell label="Meal">{r.mealType ?? "-"}</StackedCell>
                 <StackedCell label="Old recipe">{r.oldRecipeName ?? "-"}</StackedCell>
                 <StackedCell label="New recipe">{r.newRecipeName ?? "-"}</StackedCell>

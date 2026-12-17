@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Col, Row } from "react-bootstrap";
 import { Stars } from "@/components/recipes/CookRatingSheet";
+import PlanDate, { DATE_WITH_YEAR } from "@/components/plan/PlanDate";
 import type { RatingRecipeRow, RatingsReport as Report } from "@/lib/reports";
 import {
   StackedBody,
@@ -98,7 +99,15 @@ export default function RatingsReport({ report }: { report: Report }) {
       <p className="text-body-secondary small">
         {plural(report.totalCooks, "meal")} recorded as cooked,{" "}
         {plural(report.totalRatings, "rating")}
-        {report.spanStart && report.spanEnd ? `, from ${report.spanStart} to ${report.spanEnd}` : ""}.
+        {report.spanStart && report.spanEnd ? (
+          <>
+            , from <PlanDate date={report.spanStart} options={DATE_WITH_YEAR} /> to{" "}
+            <PlanDate date={report.spanEnd} options={DATE_WITH_YEAR} />
+          </>
+        ) : (
+          ""
+        )}
+        .
       </p>
 
       <Row className="g-3">
@@ -142,7 +151,7 @@ export default function RatingsReport({ report }: { report: Report }) {
                     <RecipeLink id={n.recipeId} name={n.recipeName} />
                     {n.rating !== null && <Stars value={n.rating} label={`${n.rating} out of 5`} />}
                     <span className="text-body-secondary">
-                      {n.userName}, {n.date}
+                      {n.userName}, <PlanDate date={n.date} options={DATE_WITH_YEAR} />
                     </span>
                   </div>
                   <div className="mt-1" style={{ whiteSpace: "pre-wrap" }}>
