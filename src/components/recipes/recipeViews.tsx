@@ -141,10 +141,8 @@ function Actions({
   return (
     <div className="d-flex flex-wrap gap-2">
       {canEdit && (
-        <Link href={`/recipes/${recipe.id}/edit`} passHref legacyBehavior>
-          <Button as="a" size="sm" variant="outline-primary">
-            Edit
-          </Button>
+        <Link href={`/recipes/${recipe.id}/edit`} className="btn btn-sm btn-outline-primary">
+          Edit
         </Link>
       )}
       {copyTarget && (

@@ -399,16 +399,12 @@ export default function RecipeList({
                     </Dropdown.Item>
                   </Dropdown.Menu>
                 </Dropdown>
-                <Link href="/recipes/import" passHref legacyBehavior>
-                  <Button as="a" variant="outline-secondary">
-                    Import
-                  </Button>
+                <Link href="/recipes/import" className="btn btn-outline-secondary">
+                  Import
                 </Link>
                 {(query.tab === "mine" || isAdmin) && (
-                  <Link href="/recipes/new" passHref legacyBehavior>
-                    <Button as="a" variant="primary">
-                      + Add Recipe
-                    </Button>
+                  <Link href="/recipes/new" className="btn btn-primary">
+                    + Add Recipe
                   </Link>
                 )}
               </div>
