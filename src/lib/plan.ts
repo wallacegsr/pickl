@@ -14,6 +14,8 @@ import { getWeekDays } from "@/lib/dates";
 import { logAuditEntry, type AuditAction } from "@/lib/audit";
 import { getTagsForRecipes } from "@/lib/tags";
 import { tagKey } from "@/lib/tagNames";
+import { coverPhotoIds } from "@/lib/recipeImages";
+import { MAX_PLAN_NOTE_LENGTH, normalizePlanNote } from "@/lib/planSlots";
 
 export const MEAL_TYPE_LIST: MealType[] = ["breakfast", "lunch", "dinner"];
 
@@ -35,6 +37,33 @@ export interface PlannedRecipe {
   isDessert: boolean;
   /** Placed by a repeating-meal rule (src/lib/recurring.ts), and still where it put it. */
   recurring: boolean;
+  /**
+   * The recipe's first photo, for the small thumbnail beside its name on the
+   * grid. Null when it has none; the grid then shows nothing in its place.
+   */
+  coverPhotoId: string | null;
+}
+
+/**
+ * Words instead of a recipe: "Eating out", "Leftovers", "At Grandma's".
+ *
+ * Stored as a plan_entries row with no recipe (see the schema). A slot holds
+ * EITHER recipes OR one note, never both — setPlanEntry keeps it so — because
+ * "Leftovers + Lasagne" has no sensible meaning for the shopping list, the
+ * shake or a calendar event, and the two would each have to guess.
+ */
+export interface PlanSlotNote {
+  entryId: string;
+  text: string;
+}
+
+// The note rules live in a client-safe module so the slot picker applies the
+// same length and trimming as this file does.
+export { MAX_PLAN_NOTE_LENGTH, normalizePlanNote };
+
+/** A row that is a note rather than a recipe. */
+export function isNoteEntry(entry: { recipeId: string | null; note: string | null }): boolean {
+  return !entry.recipeId && entry.note !== null && entry.note !== "";
 }
 
 export interface PlanMealSlot {
@@ -49,6 +78,12 @@ export interface PlanMealSlot {
    * `null` used to represent.
    */
   recipes: PlannedRecipe[];
+  /**
+   * Set when the slot holds words instead of recipes; `recipes` is then
+   * empty. A slot with a note is planned, not empty: Weekly Picks, repeating
+   * meals, copy-week and templates all leave it alone.
+   */
+  note: PlanSlotNote | null;
 }
 
 export interface PlanDay {
@@ -200,9 +235,9 @@ function applyPoolFilter(
 
 function emptyMeals(): Record<MealType, PlanMealSlot> {
   return {
-    breakfast: { mealType: "breakfast", recipes: [] },
-    lunch: { mealType: "lunch", recipes: [] },
-    dinner: { mealType: "dinner", recipes: [] },
+    breakfast: { mealType: "breakfast", recipes: [], note: null },
+    lunch: { mealType: "lunch", recipes: [], note: null },
+    dinner: { mealType: "dinner", recipes: [], note: null },
   };
 }
 
@@ -248,6 +283,10 @@ export function getWeekPlan(
       .all();
     for (const r of foundRecipes) recipeMap.set(r.id, r);
   }
+  // One query for the week's thumbnails. The shopping list and the shake read
+  // this too and ignore it; a week is a couple of dozen ids at most, so the
+  // cost of not having a second variant of this function is one small lookup.
+  const covers = coverPhotoIds([...recipeMap.keys()]);
 
   const byDate = new Map<string, typeof entries>();
   for (const e of entries) {
@@ -261,6 +300,13 @@ export function getWeekPlan(
     for (const e of byDate.get(day.date) ?? []) {
       const mealType = e.mealType as MealType;
       if (!(mealType in meals)) continue;
+      if (isNoteEntry(e)) {
+        // setPlanEntry keeps a slot to one note and no recipes alongside it;
+        // if an older or hand-edited row breaks that, the first note wins and
+        // any recipes still show, rather than anything silently vanishing.
+        meals[mealType].note ??= { entryId: e.id, text: e.note! };
+        continue;
+      }
       // A row whose recipe has been deleted is skipped rather than shown as a
       // blank. It cannot normally exist — recipeId cascades — but a row
       // written before that cascade existed still can.
@@ -272,6 +318,7 @@ export function getWeekPlan(
         position: e.position,
         isDessert: isDessertRecipe(recipe),
         recurring: Boolean(e.recurringId),
+        coverPhotoId: covers.get(recipe.id) ?? null,
       });
     }
     // Stable order within each slot. SQLite makes no promise about row order
@@ -339,8 +386,17 @@ export interface SetPlanEntryInput {
    * fan-out, and the two could drift.
    */
   recipeIds: string[];
+  /**
+   * Words instead of recipes ("Eating out"). A non-empty note makes the slot
+   * that note and nothing else: `recipeIds` is ignored and every recipe in
+   * the slot is removed. Absent, null or blank, the slot is reconciled to
+   * `recipeIds` as always — which also removes any note, so setting recipes
+   * on a noted slot replaces the note.
+   */
+  note?: string | null;
   actingUserId: string; // who is making this change, for audit + createdByUserId
   action: AuditAction;
+  /** Extra context for the audit rows. Not to be confused with `note`. */
   notes?: string | null;
 }
 
@@ -387,6 +443,11 @@ export function lastPlannedByRecipe(
   return map;
 }
 
+/**
+ * (See the comment above lastPlannedByRecipe for the reconciling design.) A
+ * slot ends up holding either `recipeIds` or, when `note` is given, that one
+ * note — never both.
+ */
 export function setPlanEntry(input: SetPlanEntryInput) {
   // Every write path checks this before calling; this is the backstop, so a
   // new caller can't quietly rewrite a day the reports already count.
@@ -402,51 +463,6 @@ export function setPlanEntry(input: SetPlanEntryInput) {
     input.mealType
   );
 
-  // Duplicates would violate the unique index; the last one wins, which
-  // matches what picking the same recipe twice in the editor should mean.
-  const wanted = [...new Set(input.recipeIds)];
-  const existingByRecipe = new Map(
-    existing.filter((e) => e.recipeId).map((e) => [e.recipeId as string, e])
-  );
-
-  const removed = existing.filter(
-    (e) => !e.recipeId || !wanted.includes(e.recipeId)
-  );
-  for (const row of removed) {
-    db.delete(planEntries).where(eq(planEntries.id, row.id)).run();
-  }
-
-  wanted.forEach((recipeId, index) => {
-    const current = existingByRecipe.get(recipeId);
-    if (current) {
-      // Already here — only its place in the order can have changed.
-      if (current.position !== index) {
-        db.update(planEntries)
-          .set({ position: index, updatedAt: new Date() })
-          .where(eq(planEntries.id, current.id))
-          .run();
-      }
-      return;
-    }
-    db.insert(planEntries)
-      .values({
-        id: randomUUID(),
-        householdId: input.householdId,
-        date: input.date,
-        scope: input.scope,
-        userId: owner,
-        mealType: input.mealType,
-        recipeId,
-        position: index,
-        createdByUserId: input.actingUserId,
-      })
-      .run();
-  });
-
-  // One audit row per recipe that actually entered or left the slot, so the
-  // log still reads as a sequence of changes rather than one opaque "slot was
-  // rewritten". A reorder alone is not a change worth logging.
-  const added = wanted.filter((id) => !existingByRecipe.has(id));
   const auditBase = {
     userId: input.actingUserId,
     action: input.action,
@@ -456,22 +472,147 @@ export function setPlanEntry(input: SetPlanEntryInput) {
     mealType: input.mealType,
     notes: input.notes ?? null,
   };
+  /** The caller's context, then what happened to the note. */
+  const withNoteText = (text: string) => (input.notes ? `${input.notes} — ${text}` : text);
 
-  // A one-out-one-in slot is the common case and reads best as a replacement,
-  // which is also exactly what the log recorded before slots could hold more
-  // than one recipe.
-  if (removed.length === 1 && added.length === 1) {
-    logAuditEntry({
-      ...auditBase,
-      oldRecipeId: removed[0]!.recipeId ?? null,
-      newRecipeId: added[0]!,
-    });
-  } else {
+  const note = normalizePlanNote(input.note);
+  if (note !== null) {
+    // The slot becomes this note and nothing else. An existing note row is
+    // reused rather than replaced, for the same reason recipe rows are
+    // reconciled below: its calendar event link hangs off the row id, and
+    // rewording "Eating out" to "Eating out (Thai)" should update that event,
+    // not delete it and make another.
+    const keep = existing.find(isNoteEntry);
+    const removed = existing.filter((e) => e !== keep);
     for (const row of removed) {
-      logAuditEntry({ ...auditBase, oldRecipeId: row.recipeId ?? null, newRecipeId: null });
+      db.delete(planEntries).where(eq(planEntries.id, row.id)).run();
     }
-    for (const recipeId of added) {
-      logAuditEntry({ ...auditBase, oldRecipeId: null, newRecipeId: recipeId });
+    if (keep) {
+      if (keep.note !== note || keep.position !== 0) {
+        db.update(planEntries)
+          .set({ note, position: 0, createdByUserId: input.actingUserId, updatedAt: new Date() })
+          .where(eq(planEntries.id, keep.id))
+          .run();
+      }
+    } else {
+      db.insert(planEntries)
+        .values({
+          id: randomUUID(),
+          householdId: input.householdId,
+          date: input.date,
+          scope: input.scope,
+          userId: owner,
+          mealType: input.mealType,
+          recipeId: null,
+          note,
+          position: 0,
+          createdByUserId: input.actingUserId,
+        })
+        .run();
+    }
+
+    // One row per recipe that left, then one for the note itself. A note
+    // replacing a single recipe reads best as one row, so that pair is
+    // folded together the way a one-for-one recipe swap is below.
+    const removedRecipes = removed.filter((e) => e.recipeId);
+    const noteChanged = !keep || keep.note !== note;
+    if (noteChanged && removedRecipes.length === 1) {
+      logAuditEntry({
+        ...auditBase,
+        oldRecipeId: removedRecipes[0]!.recipeId,
+        newRecipeId: null,
+        notes: withNoteText(`Note: ${note}`),
+      });
+    } else {
+      for (const row of removedRecipes) {
+        logAuditEntry({ ...auditBase, oldRecipeId: row.recipeId, newRecipeId: null });
+      }
+      if (noteChanged) {
+        logAuditEntry({
+          ...auditBase,
+          oldRecipeId: null,
+          newRecipeId: null,
+          notes: withNoteText(`Note: ${note}`),
+        });
+      }
+    }
+  } else {
+    // Duplicates would violate the unique index; the last one wins, which
+    // matches what picking the same recipe twice in the editor should mean.
+    const wanted = [...new Set(input.recipeIds)];
+    const existingByRecipe = new Map(
+      existing.filter((e) => e.recipeId).map((e) => [e.recipeId as string, e])
+    );
+
+    // Everything not wanted goes, including a note: a slot holds recipes or
+    // a note, never both, so planning a recipe over "Eating out" replaces it.
+    const removed = existing.filter(
+      (e) => !e.recipeId || !wanted.includes(e.recipeId)
+    );
+    for (const row of removed) {
+      db.delete(planEntries).where(eq(planEntries.id, row.id)).run();
+    }
+
+    wanted.forEach((recipeId, index) => {
+      const current = existingByRecipe.get(recipeId);
+      if (current) {
+        // Already here — only its place in the order can have changed.
+        if (current.position !== index) {
+          db.update(planEntries)
+            .set({ position: index, updatedAt: new Date() })
+            .where(eq(planEntries.id, current.id))
+            .run();
+        }
+        return;
+      }
+      db.insert(planEntries)
+        .values({
+          id: randomUUID(),
+          householdId: input.householdId,
+          date: input.date,
+          scope: input.scope,
+          userId: owner,
+          mealType: input.mealType,
+          recipeId,
+          position: index,
+          createdByUserId: input.actingUserId,
+        })
+        .run();
+    });
+
+    // One audit row per recipe that actually entered or left the slot, so the
+    // log still reads as a sequence of changes rather than one opaque "slot was
+    // rewritten". A reorder alone is not a change worth logging.
+    const added = wanted.filter((id) => !existingByRecipe.has(id));
+    const removedRecipes = removed.filter((e) => e.recipeId);
+    // A note that left is logged with its words, since it has no recipe to
+    // name. A row with neither (written before recipes cascaded) goes quietly:
+    // there is nothing to say about it.
+    for (const row of removed.filter(isNoteEntry)) {
+      logAuditEntry({
+        ...auditBase,
+        oldRecipeId: null,
+        newRecipeId: null,
+        notes: withNoteText(`Note removed: ${row.note}`),
+      });
+    }
+
+    // A one-out-one-in slot is the common case and reads best as a replacement,
+    // which is also exactly what the log recorded before slots could hold more
+    // than one recipe.
+    if (removedRecipes.length === 1 && added.length === 1) {
+      logAuditEntry({
+        ...auditBase,
+        oldRecipeId: removedRecipes[0]!.recipeId ?? null,
+        newRecipeId: added[0]!,
+      });
+    } else {
+      for (const row of removedRecipes) {
+        logAuditEntry({ ...auditBase, oldRecipeId: row.recipeId ?? null, newRecipeId: null });
+      }
+      for (const recipeId of added) {
+        logAuditEntry({ ...auditBase, oldRecipeId: null, newRecipeId: recipeId });
+      }
     }
   }
 

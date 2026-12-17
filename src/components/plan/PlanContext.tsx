@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { MealType, Scope } from "@/db/schema";
-import type { PlanDayData, RecipeOption } from "@/components/PlanView";
+import type { PlanDayData, PlannedRecipeData, RecipeOption } from "@/components/PlanView";
 import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 
 /**
@@ -106,6 +106,22 @@ export interface PlanContextValue {
   expandedOverlayDates: string[];
   expandOverlayDate: (date: string) => void;
   collapseOverlayDate: (date: string) => void;
+
+  // --- Moving meals, ratings, week tools ---
+  /**
+   * Moves one recipe, or a slot's note, to another slot (today onwards). Used
+   * by drag-and-drop on the grid; resolves true when it moved. PlanView owns
+   * the request and refreshes the grid and shopping list afterwards.
+   */
+  moveEntry: (entryId: string, toDate: string, toMealType: MealType) => Promise<boolean>;
+  /** A move is in flight. */
+  moving: boolean;
+  /** Opens "How was it?" for a meal from today or before. */
+  openRating: (day: PlanDayData, planned: PlannedRecipeData) => void;
+  /** Refetches the week and rebuilds the shopping list, as after any edit. */
+  refreshPlan: () => Promise<void>;
+  /** Shows a message above the board: what copy-week or a template placed, say. */
+  showMessage: (kind: "success" | "info" | "error", text: string) => void;
 }
 
 const PlanContext = createContext<PlanContextValue | null>(null);

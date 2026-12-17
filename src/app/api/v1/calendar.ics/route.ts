@@ -61,6 +61,20 @@ export function GET(req: NextRequest) {
               status: ICalEventStatus.CONFIRMED,
             });
           }
+          // A note ("Eating out") is an event too, titled with its words and
+          // keyed on its own entry like any recipe, so a calendar shows the
+          // evening as spoken for rather than free.
+          const note = day.meals[mealType].note;
+          if (note) {
+            const start = zonedTime(day.date, MEAL_DEFAULT_HOUR[mealType] ?? 18, zone);
+            calendar.createEvent({
+              id: `${note.entryId}@pickl`,
+              start,
+              end: new Date(start.getTime() + 60 * 60 * 1000),
+              summary: `${MEAL_LABELS[mealType]}: ${note.text}`,
+              status: ICalEventStatus.CONFIRMED,
+            });
+          }
         }
       }
     }

@@ -1,12 +1,18 @@
 "use client";
 
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { Badge, Button, Table } from "react-bootstrap";
+import { StickyNote } from "lucide-react";
 import { useResizableColumns, type ColumnSpec } from "@/components/plan/useResizableColumns";
 import type { MealType } from "@/db/schema";
 import { CakeIcon, RepeatIcon } from "@/components/nav/icons";
+import { Stars } from "@/components/recipes/CookRatingSheet";
+import type { PlanDayData } from "@/components/PlanView";
 import { usePlanContext } from "../PlanContext";
 import ExternalEventItem from "../ExternalEventItem";
+import PlanDate from "../PlanDate";
+import PlanThumb from "../PlanThumb";
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
 const MEAL_LABELS: Record<MealType, string> = {
@@ -18,6 +24,27 @@ const MEAL_LABELS: Record<MealType, string> = {
 /** How many events a day shows before collapsing the rest behind a count. */
 const OVERLAY_VISIBLE_LIMIT = 3;
 
+/** The drag payload's type, so a drop from anywhere else is ignored. */
+const DRAG_TYPE = "application/x-pickl-plan-entry";
+
+/** Matches the phone breakpoint in globals.css, where the grid becomes day cards. */
+const PHONE_QUERY = "(max-width: 767.98px)";
+
+/**
+ * Whether this page load has already scrolled to today. Module-level rather
+ * than a ref because the dashboard can remount the grid (static board to
+ * live board), and a second jump after the person has started reading is
+ * exactly the "fighting the user" this must not do.
+ */
+let scrolledToToday = false;
+
+interface DragInfo {
+  entryId: string;
+  date: string;
+  mealType: MealType;
+  isNote: boolean;
+}
+
 
 /**
  * The Sunday–Saturday meal grid, including the external-calendar column.
@@ -27,6 +54,12 @@ const OVERLAY_VISIBLE_LIMIT = 3;
  * `overlayByDate` currently holds, which is an empty map until the
  * post-paint fetch resolves — the grid is complete on first paint whether or
  * not a calendar is reachable, and a hung provider changes nothing here.
+ *
+ * A slot shows its recipes (with a cover thumbnail when there is one), or a
+ * note ("Eating out") in italics with a note mark, or "Empty jar". Meals from
+ * today on can be dragged to another slot; meals from today back carry the
+ * viewer's own rating, or a "How was it?". The requests behind both live in
+ * PlanView — this component only says what was dropped or tapped.
  */
 export default function PlanGridWidget() {
   const {
@@ -40,7 +73,92 @@ export default function PlanGridWidget() {
     expandedOverlayDates,
     expandOverlayDate,
     collapseOverlayDate,
+    moveEntry,
+    openRating,
   } = usePlanContext();
+
+  // --- Drag a meal to another slot (desktop) ---------------------------------
+  // HTML5 drag-and-drop, so a mouse can move a recipe or a note in one
+  // gesture. It is only a shortcut: the slot picker's "Move to…" does the
+  // same from a keyboard or a phone, where HTML5 drag does not exist.
+  const [drag, setDrag] = useState<DragInfo | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+
+  /** Whether the meal being dragged may land in this slot. */
+  function canDropOn(day: PlanDayData, mealType: MealType): boolean {
+    if (!drag || !isEditable || day.date < today) return false;
+    if (drag.date === day.date && drag.mealType === mealType) return false;
+    // A note never lands on recipes (the server refuses it too; see
+    // moveEntry in src/lib/planWeek.ts), so say so before the drop.
+    if (drag.isNote && day.meals[mealType].recipes.length > 0) return false;
+    return true;
+  }
+
+  function dragProps(info: DragInfo, label: string) {
+    return {
+      draggable: true,
+      onDragStart: (e: DragEvent) => {
+        e.dataTransfer.setData(DRAG_TYPE, info.entryId);
+        // Something a text field or another app can take, too.
+        e.dataTransfer.setData("text/plain", label);
+        e.dataTransfer.effectAllowed = "move";
+        setDrag(info);
+      },
+      onDragEnd: () => {
+        setDrag(null);
+        setOverKey(null);
+      },
+    };
+  }
+
+  function dropProps(day: PlanDayData, mealType: MealType) {
+    const key = `${day.date}|${mealType}`;
+    const allowed = canDropOn(day, mealType);
+    return {
+      onDragOver: (e: DragEvent) => {
+        // Not calling preventDefault is what makes the browser show "no drop".
+        if (!allowed || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (overKey !== key) setOverKey(key);
+      },
+      onDragLeave: (e: DragEvent<HTMLElement>) => {
+        // Moving onto a chip inside the cell is not leaving it.
+        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+        if (overKey === key) setOverKey(null);
+      },
+      onDrop: (e: DragEvent) => {
+        const entryId = e.dataTransfer.getData(DRAG_TYPE);
+        setOverKey(null);
+        setDrag(null);
+        if (!allowed || !entryId) return;
+        e.preventDefault();
+        void moveEntry(entryId, day.date, mealType);
+      },
+      dropClass: drag ? (allowed ? (overKey === key ? " pickl-drop-over" : " pickl-drop-ok") : " pickl-drop-no") : "",
+    };
+  }
+
+  // --- Phone: today's card into view, once --------------------------------
+  // A week of cards is a long scroll, and on a Friday the useful one is
+  // sixth. Done once per page load, only on the phone layout, only if the
+  // person has not already started scrolling and the card is not already in
+  // view — and without animation for anyone who asked for reduced motion.
+  const todayRowRef = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (scrolledToToday) return;
+    const row = todayRowRef.current;
+    if (!row || !window.matchMedia(PHONE_QUERY).matches) return;
+    const frame = window.requestAnimationFrame(() => {
+      scrolledToToday = true;
+      if (window.scrollY > 80) return;
+      const box = row.getBoundingClientRect();
+      if (box.top >= 0 && box.bottom <= window.innerHeight) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      row.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   // Day is deliberately the narrowest: it holds "Wednesday" and a date, and
   // every pixel it does not need is a pixel a recipe name can use.
@@ -145,6 +263,8 @@ export default function PlanGridWidget() {
             return (
               <tr
                 key={day.date}
+                ref={isToday ? todayRowRef : undefined}
+                data-today={isToday ? "true" : undefined}
                 className={isToday ? "table-warning" : isPast ? "pickl-plan-past" : undefined}
                 title={isPast ? "This day has passed, so its meals can't be changed." : undefined}
               >
@@ -157,50 +277,121 @@ export default function PlanGridWidget() {
                       </Badge>
                     )}
                   </div>
-                  <div className="small text-muted">{day.date}</div>
+                  <PlanDate date={day.date} className="d-block small text-muted" />
                 </td>
                 {MEAL_TYPES.map((mt) => {
                   const slot = day.meals[mt];
+                  const drop = dropProps(day, mt);
                   return (
                     <td
                       key={mt}
                       // Supplies the row label once the header row is hidden
                       // and each cell becomes its own line on a phone.
                       data-label={MEAL_LABELS[mt]}
-                      className="pickl-plan-slotcell"
+                      className={`pickl-plan-slotcell${drop.dropClass}`}
                       role={slotEditable ? "button" : undefined}
+                      // Focusable, so the slot picker — and its "Move to…" —
+                      // can be reached without a mouse.
+                      tabIndex={slotEditable ? 0 : undefined}
+                      aria-label={slotEditable ? `Edit ${day.dayOfWeek} ${MEAL_LABELS[mt].toLowerCase()}` : undefined}
                       onClick={() => openSlotEditor(day, mt)}
+                      onKeyDown={(e) => {
+                        if (!slotEditable || e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openSlotEditor(day, mt);
+                        }
+                      }}
+                      onDragOver={drop.onDragOver}
+                      onDragLeave={drop.onDragLeave}
+                      onDrop={drop.onDrop}
                       style={{ cursor: slotEditable ? "pointer" : "default" }}
                     >
-                      {slot.recipes.length > 0 ? (
+                      {slot.note ? (
+                        // Words instead of a recipe: italic with a note mark,
+                        // so it never reads as a recipe name or as the
+                        // muted "Empty jar".
+                        <span
+                          className="pickl-slot-note"
+                          {...(slotEditable
+                            ? dragProps(
+                                { entryId: slot.note.entryId, date: day.date, mealType: mt, isNote: true },
+                                slot.note.text
+                              )
+                            : {})}
+                          title={slotEditable ? "A note, not a recipe. Drag it to another slot to move it." : "A note, not a recipe"}
+                        >
+                          <StickyNote size={13} aria-hidden="true" className="pickl-slot-chip-icon" />
+                          <span className="visually-hidden">Note: </span>
+                          {slot.note.text}
+                        </span>
+                      ) : slot.recipes.length > 0 ? (
                         <div className="pickl-slot-chips">
                           {slot.recipes.map((planned) => (
-                            // The recipe opens its page; the rest of the cell
-                            // still opens the slot editor, so the click stops
-                            // here rather than doing both.
-                            <Link
-                              key={planned.entryId}
-                              href={`/recipes/${planned.recipe.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className={`pickl-slot-chip${planned.isDessert ? " pickl-slot-chip-dessert" : ""}`}
-                              title={`Open ${planned.recipe.name}${planned.isDessert ? " (dessert)" : ""}${planned.recurring ? " (repeating meal)" : ""}`}
-                            >
-                              {planned.isDessert && (
-                                // Colour is never the only signal: the glyph
-                                // says "dessert" to a reader who cannot tell
-                                // these tints apart.
-                                <CakeIcon size={13} className="pickl-slot-chip-icon" />
-                              )}
-                              {planned.recurring && (
-                                // Decorative like the cake; the words are for
-                                // screen readers, the link's title for a hover.
-                                <>
-                                  <RepeatIcon size={13} className="pickl-slot-chip-icon" />
-                                  <span className="visually-hidden">Repeating meal: </span>
-                                </>
-                              )}
-                              {planned.recipe.name}
-                            </Link>
+                            <span key={planned.entryId} className="pickl-slot-item">
+                              {/* The recipe opens its page; the rest of the cell
+                                  still opens the slot editor, so the click stops
+                                  here rather than doing both. */}
+                              <Link
+                                href={`/recipes/${planned.recipe.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className={`pickl-slot-chip${planned.isDessert ? " pickl-slot-chip-dessert" : ""}`}
+                                title={`Open ${planned.recipe.name}${planned.isDessert ? " (dessert)" : ""}${planned.recurring ? " (repeating meal)" : ""}`}
+                                {...(slotEditable
+                                  ? dragProps(
+                                      { entryId: planned.entryId, date: day.date, mealType: mt, isNote: false },
+                                      planned.recipe.name
+                                    )
+                                  : { draggable: false })}
+                              >
+                                <PlanThumb recipeId={planned.recipe.id} photoId={planned.coverPhotoId} />
+                                {planned.isDessert && (
+                                  // Colour is never the only signal: the glyph
+                                  // says "dessert" to a reader who cannot tell
+                                  // these tints apart.
+                                  <CakeIcon size={13} className="pickl-slot-chip-icon" />
+                                )}
+                                {planned.recurring && (
+                                  // Decorative like the cake; the words are for
+                                  // screen readers, the link's title for a hover.
+                                  <>
+                                    <RepeatIcon size={13} className="pickl-slot-chip-icon" />
+                                    <span className="visually-hidden">Repeating meal: </span>
+                                  </>
+                                )}
+                                {planned.recipe.name}
+                              </Link>
+                              {/* Today and before: the viewer's own stars, or an
+                                  offer to rate. Past days stay closed for
+                                  planning, but saying how dinner went is fine. */}
+                              {planned.myCook !== undefined &&
+                                (planned.myCook?.rating ? (
+                                  <button
+                                    type="button"
+                                    className="pickl-slot-rated"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRating(day, planned);
+                                    }}
+                                    aria-label={`You rated ${planned.recipe.name} ${planned.myCook.rating} out of 5. Change it`}
+                                    title="Your rating — tap to change it"
+                                  >
+                                    <Stars value={planned.myCook.rating} label="" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="pickl-slot-rate"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRating(day, planned);
+                                    }}
+                                    aria-label={`How was ${planned.recipe.name}?`}
+                                  >
+                                    How was it?
+                                  </button>
+                                ))}
+                            </span>
                           ))}
                         </div>
                       ) : (

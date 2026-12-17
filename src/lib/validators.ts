@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MEAL_TYPES, RECIPE_MEAL_TYPES } from "@/db/schema";
+import { MAX_PLAN_NOTE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from "@/lib/planSlots";
 
 export const signupSchema = z
   .object({
@@ -199,6 +200,17 @@ export const planEntrySchema = z.object({
    */
   recipeIds: z.array(z.string()).optional(),
   recipeId: z.string().nullable().optional(),
+  /**
+   * Words instead of recipes ("Eating out"). When non-blank the slot becomes
+   * this note and `recipeIds` is ignored; blank or absent, the slot holds
+   * `recipeIds` and any note is removed. See setPlanEntry.
+   */
+  note: z
+    .string()
+    .trim()
+    .max(MAX_PLAN_NOTE_LENGTH, `Keep a note to ${MAX_PLAN_NOTE_LENGTH} characters.`)
+    .nullable()
+    .optional(),
   scope: scopeSchema.default("shared"),
   mealType: mealTypeSchema,
   userId: z.string().nullable().optional(),
@@ -410,3 +422,55 @@ export const recurringRuleSchema = z
   .refine((value) => !value.endDate || value.endDate >= value.startDate, {
     message: "The end date is before the start date.",
   });
+
+// ---------------------------------------------------------------------------
+// Moving meals, copying a week, and saved weeks (src/lib/planWeek.ts).
+//
+// Which calendar is named the way every other plan route names it — `scope`
+// plus `userId` for a private plan — with `targetUserId` accepted as the same
+// thing. Either way it is only a request: resolvePlanContext decides whether
+// the session may see or change that calendar.
+// ---------------------------------------------------------------------------
+
+const planDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date as YYYY-MM-DD.");
+
+const planCalendarFields = {
+  scope: scopeSchema.default("shared"),
+  userId: z.string().nullable().optional(),
+  targetUserId: z.string().nullable().optional(),
+};
+
+/** The private calendar's owner, from whichever of the two names was sent. */
+export function calendarOwnerParam(value: { userId?: string | null; targetUserId?: string | null }) {
+  return value.userId || value.targetUserId || null;
+}
+
+export const planMoveSchema = z.object({
+  ...planCalendarFields,
+  /** The plan entry to move: one recipe in a slot, or a slot's note. */
+  entryId: z.string().min(1).max(100),
+  toDate: planDateSchema,
+  toMealType: mealTypeSchema,
+});
+
+export const planCopyWeekSchema = z.object({
+  ...planCalendarFields,
+  /** Any day of the week to fill; the week before it is the one copied. */
+  weekOf: planDateSchema,
+});
+
+export const planTemplateCreateSchema = z.object({
+  ...planCalendarFields,
+  name: z
+    .string()
+    .trim()
+    .min(1, "Give the week a name.")
+    .max(MAX_TEMPLATE_NAME_LENGTH, `Keep the name to ${MAX_TEMPLATE_NAME_LENGTH} characters.`),
+  /** Any day of the week to save. */
+  weekOf: planDateSchema,
+});
+
+/** The template's own calendar is the target; only the week is chosen. */
+export const planTemplateApplySchema = z.object({
+  weekOf: planDateSchema,
+});

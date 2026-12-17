@@ -24,6 +24,8 @@ import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 import PlanDashboard from "@/components/plan/PlanDashboard";
 import { RepeatIcon } from "@/components/nav/icons";
 import SlotPicker, { type SlotPickerChips } from "@/components/plan/SlotPicker";
+import CookRatingSheet, { type SavedCook } from "@/components/recipes/CookRatingSheet";
+import { formatPlanDate, useBrowserLocale } from "@/components/plan/PlanDate";
 import {
   PlanContextProvider,
   type OverlayResponse,
@@ -45,12 +47,22 @@ export interface PlannedRecipeData {
   isDessert: boolean;
   /** Placed by a repeating-meal rule; the chip shows a repeat mark. */
   recurring?: boolean;
+  /** The recipe's first photo, for the small thumbnail; null when it has none. */
+  coverPhotoId?: string | null;
+  /**
+   * The viewer's own "How was it?" record, on meals from today back (see
+   * src/lib/planRatings.ts): null when they haven't recorded one, absent on
+   * a future day.
+   */
+  myCook?: { id: string; rating: number | null; note: string | null } | null;
 }
 
 export interface PlanMealSlotData {
   mealType: MealType;
   /** Every recipe in this slot, in order. Empty is the "Empty jar" case. */
   recipes: PlannedRecipeData[];
+  /** Words instead of recipes ("Eating out"); `recipes` is then empty. */
+  note?: { entryId: string; text: string } | null;
 }
 
 export interface PlanDayData {
@@ -77,6 +89,8 @@ export interface RecipeOption {
   totalMinutes: number | null;
   /** Which meals' pools this recipe is in — the picker for a lunch slot offers the lunch pool. */
   pools: MealType[];
+  /** First photo, for the picker's thumbnail. */
+  coverPhotoId?: string | null;
 }
 
 /**
@@ -283,8 +297,10 @@ export default function PlanView({
   const [shakingWeek, setShakingWeek] = useState(false);
   const [reveal, setReveal] = useState<string | null>(null);
 
+  // What Crunch Time would replace. A slot holds recipes or a note, so each
+  // conflict names one or the other.
   const [conflicts, setConflicts] = useState<
-    { mealType: MealType; currentRecipe: { name: string } | null }[]
+    { mealType: MealType; currentRecipes?: { name: string }[]; note?: string | null }[]
   >([]);
   const [confirmReplaceToday, setConfirmReplaceToday] = useState(false);
 
@@ -294,8 +310,45 @@ export default function PlanView({
     mealType: MealType;
     /** Ordered: an id's index here becomes the slot's display order. */
     recipeIds: string[];
+    /**
+     * Words instead of recipes, as typed; "" for none. Exclusive with
+     * `recipeIds`: the picker clears one when the other is chosen, and the
+     * server treats a non-blank note as the whole slot.
+     */
+    note: string;
   } | null>(null);
   const [savingSlot, setSavingSlot] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const locale = useBrowserLocale();
+
+  // The "How was it?" sheet for a meal already eaten. Owned here rather than
+  // by the grid for the same reason as the slot editor: a dialog must not
+  // disappear because the widget that opened it was hidden.
+  const [rating, setRating] = useState<{
+    entryId: string;
+    recipeId: string;
+    recipeName: string;
+    date: string;
+    existing: { id: string; rating: number | null; note: string | null } | null;
+  } | null>(null);
+
+  // What "Move to…" in the slot picker offers: what is saved in the slot
+  // being edited (not the unsaved picks), and the days of this week from
+  // today on.
+  const editingSaved = editingSlot
+    ? days.find((d) => d.date === editingSlot.date)?.meals[editingSlot.mealType]
+    : undefined;
+  const editingSlotSources = editingSaved
+    ? editingSaved.note
+      ? [{ entryId: editingSaved.note.entryId, label: `“${editingSaved.note.text}”` }]
+      : editingSaved.recipes.map((p) => ({ entryId: p.entryId, label: p.recipe.name }))
+    : [];
+  const moveTargets = days
+    .filter((d) => d.date >= today)
+    .map((d) => ({
+      date: d.date,
+      label: `${d.dayOfWeek}${locale ? ` ${formatPlanDate(d.date, locale)}` : ""}${d.date === today ? " (today)" : ""}`,
+    }));
 
   function navScope(nextScope: Scope, userId?: string) {
     const params = new URLSearchParams({ week, scope: nextScope });
@@ -455,7 +508,106 @@ export default function PlanView({
       dayOfWeek: day.dayOfWeek,
       mealType,
       recipeIds: (day.meals[mealType]?.recipes ?? []).map((p) => p.recipe.id),
+      note: day.meals[mealType]?.note?.text ?? "",
     });
+  }
+
+  /** Pulls the week again and rebuilds the server half (the shopping list). */
+  async function refreshPlan() {
+    await fetchLatestDays();
+    // Rebuilds the server component, which is what hands the shopping-list
+    // widget a fresh `shoppingListDays` array — the same as after any edit.
+    router.refresh();
+  }
+
+  /** "Thursday dinner" / "Thu 18 Dec dinner" for messages about a slot. */
+  function slotLabel(date: string, mealType: MealType): string {
+    const day = days.find((d) => d.date === date);
+    const when = day
+      ? day.dayOfWeek
+      : locale
+        ? formatPlanDate(date, locale, { weekday: "short", day: "numeric", month: "short" })
+        : date;
+    return `${when} ${MEAL_LABELS[mealType].toLowerCase()}`;
+  }
+
+  /**
+   * Moves one recipe, or a slot's note, to another slot — from a drag on the
+   * grid or "Move to…" in the slot picker. The server decides what the
+   * target ends up holding (see moveEntry in src/lib/planWeek.ts).
+   */
+  async function moveEntry(entryId: string, toDate: string, toMealType: MealType): Promise<boolean> {
+    if (!isEditable || toDate < today) return false;
+    setError(null);
+    setInfo(null);
+    setMoving(true);
+    try {
+      const res = await fetch("/api/plan/move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entryId,
+          toDate,
+          toMealType,
+          scope,
+          userId: scope === "private" ? requestedUserId : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Couldn't move that meal.");
+        // The plan may have changed under us (that's usually why a move
+        // fails), so show what is actually there now.
+        await refreshPlan();
+        return false;
+      }
+      if (data.moved) setInfo(`Moved ${data.label} to ${slotLabel(toDate, toMealType)}.`);
+      await refreshPlan();
+      return true;
+    } catch {
+      setError("Could not reach the server. Please try again.");
+      return false;
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  function openRating(day: PlanDayData, planned: PlannedRecipeData) {
+    // Today and before only — a meal that hasn't happened can't be rated yet,
+    // and the server refuses it too.
+    if (day.date > today) return;
+    setRating({
+      entryId: planned.entryId,
+      recipeId: planned.recipe.id,
+      recipeName: planned.recipe.name,
+      date: day.date,
+      existing: planned.myCook ?? null,
+    });
+  }
+
+  /** Shows the new rating on the chip at once, without refetching the week. */
+  function ratingSaved(cook: SavedCook) {
+    const entryId = rating?.entryId;
+    setRating(null);
+    if (!entryId) return;
+    setDays((prev) =>
+      prev.map((day) => ({
+        ...day,
+        meals: Object.fromEntries(
+          Object.entries(day.meals).map(([meal, slot]) => [
+            meal,
+            {
+              ...slot,
+              recipes: slot.recipes.map((p) =>
+                p.entryId === entryId
+                  ? { ...p, myCook: { id: cook.id, rating: cook.rating, note: cook.note } }
+                  : p
+              ),
+            },
+          ])
+        ) as PlanDayData["meals"],
+      }))
+    );
   }
 
   /**
@@ -466,6 +618,8 @@ export default function PlanView({
   async function saveSlot(recipeIdsOverride?: string[]) {
     if (!editingSlot) return;
     const recipeIds = recipeIdsOverride ?? editingSlot.recipeIds;
+    // Picking a recipe by double-click means recipes, whatever was typed.
+    const note = recipeIdsOverride ? "" : editingSlot.note.trim();
     setSavingSlot(true);
     const res = await fetch("/api/plan", {
       method: "PUT",
@@ -473,7 +627,8 @@ export default function PlanView({
       body: JSON.stringify({
         date: editingSlot.date,
         mealType: editingSlot.mealType,
-        recipeIds,
+        recipeIds: note ? [] : recipeIds,
+        note: note || null,
         scope,
         userId: scope === "private" ? requestedUserId : undefined,
       }),
@@ -481,8 +636,7 @@ export default function PlanView({
     setSavingSlot(false);
     if (res.ok) {
       setEditingSlot(null);
-      await fetchLatestDays();
-      router.refresh();
+      await refreshPlan();
     } else {
       const data = await res.json().catch(() => ({}));
       setError(data.error || "Could not update this slot.");
@@ -595,6 +749,15 @@ export default function PlanView({
             setExpandedOverlayDates((prev) => [...prev, date]),
           collapseOverlayDate: (date) =>
             setExpandedOverlayDates((prev) => prev.filter((d) => d !== date)),
+          moveEntry,
+          moving,
+          openRating,
+          refreshPlan,
+          showMessage: (kind, text) => {
+            if (kind === "error") setError(text);
+            else if (kind === "success") setReveal(text);
+            else setInfo(text);
+          },
         }}
       >
         <PlanDashboard initialLayout={dashboardLayout} />
@@ -606,11 +769,19 @@ export default function PlanView({
           <Modal.Title>Replace today&apos;s picks?</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p>The following meals today already have a recipe planned:</p>
+          <p>These meals today already have something planned:</p>
           <ul>
             {conflicts.map((c) => (
               <li key={c.mealType}>
-                {MEAL_LABELS[c.mealType]}: {c.currentRecipe?.name ?? "a recipe"}
+                {MEAL_LABELS[c.mealType]}:{" "}
+                {c.note ? (
+                  // A note reads as what it is, not as a recipe name.
+                  <em>{c.note}</em>
+                ) : c.currentRecipes?.length ? (
+                  c.currentRecipes.map((r) => r.name).join(" + ")
+                ) : (
+                  "a recipe"
+                )}
               </li>
             ))}
           </ul>
@@ -632,8 +803,12 @@ export default function PlanView({
         title={editingSlot ? `${editingSlot.dayOfWeek} ${MEAL_LABELS[editingSlot.mealType].toLowerCase()}` : ""}
         subtitle={
           editingSlot
-            ? `${editingSlot.date}${
-                editingSlot.recipeIds.length ? ` · ${editingSlot.recipeIds.length} chosen` : ""
+            ? `${locale ? formatPlanDate(editingSlot.date, locale) : editingSlot.date}${
+                editingSlot.note.trim()
+                  ? " · note"
+                  : editingSlot.recipeIds.length
+                    ? ` · ${editingSlot.recipeIds.length} chosen`
+                    : ""
               }`
             : ""
         }
@@ -641,10 +816,48 @@ export default function PlanView({
         selectedIds={editingSlot?.recipeIds ?? []}
         chips={pickerChips}
         saving={savingSlot}
-        onChange={(ids) => setEditingSlot((prev) => (prev ? { ...prev, recipeIds: ids } : prev))}
+        // A slot holds recipes or a note: choosing a recipe drops the note,
+        // and choosing a note drops the recipes, so what is on screen is
+        // always what Save will store.
+        onChange={(ids) =>
+          setEditingSlot((prev) =>
+            prev ? { ...prev, recipeIds: ids, note: ids.length > 0 ? "" : prev.note } : prev
+          )
+        }
+        note={editingSlot?.note ?? ""}
+        onNoteChange={(note) =>
+          setEditingSlot((prev) =>
+            prev ? { ...prev, note, recipeIds: note.trim() ? [] : prev.recipeIds } : prev
+          )
+        }
         onSave={() => void saveSlot()}
         onCancel={() => setEditingSlot(null)}
+        slotDate={editingSlot?.date}
+        slotMealType={editingSlot?.mealType}
+        moveSources={editingSlotSources}
+        moveTargets={moveTargets}
+        moving={moving}
+        onMove={(entryId, toDate, toMealType) => {
+          setEditingSlot(null);
+          void moveEntry(entryId, toDate, toMealType);
+        }}
       />
+
+      {/* "How was it?" for a meal from today or before. Keyed per meal so the
+          sheet starts from that meal's own rating and note. */}
+      {rating && (
+        <CookRatingSheet
+          key={rating.entryId}
+          show
+          recipeId={rating.recipeId}
+          recipeName={rating.recipeName}
+          planEntryId={rating.entryId}
+          date={rating.date}
+          existing={rating.existing}
+          onClose={() => setRating(null)}
+          onSaved={ratingSaved}
+        />
+      )}
     </div>
   );
 }

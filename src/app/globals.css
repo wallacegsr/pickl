@@ -1490,3 +1490,133 @@ a.pickl-slot-chip:focus-visible {
 .pickl-stars-off {
   color: var(--bs-border-color);
 }
+
+/* ---------------------------------------------------------------------------
+ * Meal plan: notes, moving meals, thumbnails, ratings and saved weeks
+ * (src/components/plan/widgets/PlanGridWidget.tsx, SlotPicker.tsx,
+ * PlanWeekTools.tsx).
+ *
+ * A note ("Eating out") must read as neither a recipe nor an empty slot:
+ * italic like "Empty jar" but in the body colour, with a dashed outline and a
+ * note glyph, so the difference never rests on colour alone.
+ * ------------------------------------------------------------------------- */
+.pickl-slot-note {
+  display: inline-block;
+  font-style: italic;
+  padding: 0.1rem 0.45rem;
+  border: 1px dashed var(--bs-border-color);
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* One recipe in a slot: its chip, then its rating (today and before). */
+.pickl-slot-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+}
+
+/* The cover thumbnail. Fixed size so the row is laid out before it loads. */
+.pickl-plan-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 0.375rem;
+  background-color: var(--bs-tertiary-bg);
+  vertical-align: middle;
+  margin-right: 0.35rem;
+}
+
+.pickl-picker-titlewiththumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* "How was it?" — quiet, so a week of past meals isn't a wall of buttons. */
+.pickl-slot-rate,
+.pickl-slot-rated {
+  border: 0;
+  background: none;
+  padding: 0.1rem 0.3rem;
+  min-height: 1.75rem;
+  border-radius: var(--bs-border-radius-sm);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--bs-secondary-color);
+}
+.pickl-slot-rate {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}
+.pickl-slot-rate:hover,
+.pickl-slot-rated:hover {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
+.pickl-slot-rate:focus-visible,
+.pickl-slot-rated:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 1px;
+}
+/* Dragging a meal: every slot it may land in is outlined, the one under the
+   pointer filled, and days that have passed say no. The outline, not only
+   the tint, carries it. */
+@media (hover: hover) and (pointer: fine) {
+  .pickl-plan-slotcell [draggable="true"] {
+    cursor: grab;
+  }
+}
+.pickl-plan-slotcell.pickl-drop-ok {
+  outline: 2px dashed var(--bs-primary-border-subtle);
+  outline-offset: -3px;
+}
+.pickl-plan-slotcell.pickl-drop-over {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -3px;
+  background-color: var(--bs-primary-bg-subtle);
+}
+.pickl-plan-slotcell.pickl-drop-no {
+  cursor: no-drop;
+}
+.pickl-plan-slotcell:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+
+/* Today's card scrolled into view on a phone lands below the top bar. */
+.pickl-plan-table tr[data-today] {
+  scroll-margin-top: calc(var(--pickl-topbar-h, 3.25rem) + 0.75rem);
+}
+
+/* The slot picker's note and "Move to…" sections sit among list rows, so
+   they take the rows' side padding. */
+.pickl-slot-note-editor,
+.pickl-slot-move-row {
+  padding: 0 1rem 0.75rem;
+}
+.pickl-slot-move-row + .pickl-slot-move-row {
+  border-top: 1px solid var(--bs-border-color);
+  padding-top: 0.75rem;
+}
+
+/* Saved weeks: the row applies, the button beside it deletes. */
+.pickl-week-template-row {
+  display: flex;
+  align-items: center;
+}
+.pickl-week-template-row > .pickl-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+  /* Thumb-sized on a phone, where these are tapped rather than clicked. */
+  .pickl-slot-rate,
+  .pickl-slot-rated {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

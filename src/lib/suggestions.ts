@@ -8,7 +8,7 @@ import {
   type PlanSuggestion,
   type Scope,
 } from "@/db/schema";
-import { getSlotEntries, ownerKey, setPlanEntry, MEAL_TYPE_LIST } from "@/lib/plan";
+import { getSlotEntries, isNoteEntry, ownerKey, setPlanEntry, MEAL_TYPE_LIST } from "@/lib/plan";
 
 /**
  * Meals an assistant suggested, waiting for a person.
@@ -130,7 +130,8 @@ export function listPendingSuggestions(
 /**
  * Where one suggested meal stands now, since the plan may have moved on:
  *   empty     — nothing planned there; accepting adds it
- *   occupied  — something else is planned; accepting replaces it
+ *   occupied  — something else is planned (recipes, or a note such as
+ *               "Eating out"); accepting replaces it, or joins the recipes
  *   same      — already planned there; nothing to do
  *   past      — the day has gone
  *   gone      — the recipe was deleted, or this calendar can no longer use it
@@ -148,6 +149,12 @@ export interface SuggestionItemView extends SuggestionItem {
    * also names for the slot, which stays (see acceptSuggestion).
    */
   replaces: string[];
+  /**
+   * The slot's note ("Eating out"), when it holds words instead of recipes.
+   * Accepting always replaces a note — a slot holds one or the other — so
+   * the review page says so before anyone ticks it.
+   */
+  currentNote: string | null;
 }
 
 export interface SuggestionView {
@@ -210,6 +217,7 @@ export function viewSuggestion(s: PlanSuggestion, today: string): SuggestionView
       .map((item, index) => {
       const entries = getSlotEntries(s.householdId, item.date, s.scope as Scope, s.userId, item.mealType);
       const planned = entries.filter((e) => e.recipeId);
+      const currentNote = entries.find(isNoteEntry)?.note ?? null;
       const current = planned.map((e) => nameOf(e.recipeId!));
       const alsoSuggested = new Set(
         items.filter((i) => i.date === item.date && i.mealType === item.mealType).map((i) => i.recipeId)
@@ -223,7 +231,7 @@ export function viewSuggestion(s: PlanSuggestion, today: string): SuggestionView
       else if (!recipeName) state = "gone";
       else if (entries.some((e) => e.recipeId === item.recipeId)) state = "same";
       else state = entries.length === 0 ? "empty" : "occupied";
-      return { ...item, index, recipeName, state, current, replaces };
+      return { ...item, index, recipeName, state, current, replaces, currentNote };
       })
       .sort(
         (a, b) =>

@@ -65,6 +65,12 @@ export async function GET(req: NextRequest) {
         ];
       })
     ),
+    // Words planned instead of recipes ("Eating out"), per meal, null where
+    // there are none. Beside `meals` rather than in it, so every item in a
+    // meal's array is still a recipe.
+    notes: Object.fromEntries(
+      MEAL_TYPE_LIST.map((mealType) => [mealType, day.meals[mealType].note?.text ?? null])
+    ),
   }));
 
   return NextResponse.json(payload, {

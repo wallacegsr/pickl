@@ -184,7 +184,9 @@ function applyRule(rule: RecurringMeal, today: string, through: string): number 
     if (!occursOn(rule, date)) continue;
     const mealType = rule.mealType as MealType;
     const scope = rule.scope as Scope;
-    // Only an empty slot. A meal already there was someone's choice.
+    // Only an empty slot. A meal already there was someone's choice, and so
+    // is a note: "Eating out" on a Friday means no Pizza Friday this week.
+    // Any row counts, which is what makes a note block the rule.
     if (getSlotEntries(rule.householdId, date, scope, rule.userId, mealType).length > 0) continue;
     const recipeId = chooseRecipe(rule);
     if (!recipeId) continue;
