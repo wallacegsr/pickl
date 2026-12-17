@@ -45,10 +45,12 @@ export const ADD_TO_SHOPPING_LIST_TOOL = {
         items: { type: "string", maxLength: MAX_EXTRA_LENGTH },
         description: 'What to add, one thing each, e.g. ["milk", "2 lemons", "bin bags"].',
       },
-      plan: {
+      // `calendar`, as the other four tools call it, so a model that has
+      // learned one tool's argument gets this one right too.
+      calendar: {
         type: "string",
-        enum: ["household", "private"],
-        description: 'Whose list: "household" (the shared family list, the default) or "private" (your own).',
+        enum: ["household", "personal"],
+        description: 'Whose list: "household" (the shared family list, the default) or "personal" (your own).',
       },
     },
     required: ["items"],
@@ -82,19 +84,19 @@ export function addToShoppingList(principal: ApiPrincipal, input: Record<string,
   const tooLong = items.find((i) => i.length > MAX_EXTRA_LENGTH);
   if (tooLong) return fail(`"${tooLong.slice(0, 40)}…" is too long. Keep each item under ${MAX_EXTRA_LENGTH} characters.`);
 
-  const planText = (typeof input.plan === "string" ? input.plan : "household").trim().toLowerCase();
+  const planText = (typeof input.calendar === "string" ? input.calendar : "household").trim().toLowerCase();
   const scope =
     planText === "household" || planText === "shared" || planText === ""
       ? "shared"
       : planText === "private" || planText === "personal" || planText === "mine"
         ? "private"
         : null;
-  if (!scope) return fail('plan must be "household" or "private".');
+  if (!scope) return fail('calendar must be "household" or "personal".');
 
   const resolved = apiPlanContext(principal, scope, "read");
   if (!resolved.ok) {
     return fail(
-      scope === "shared" ? "This account can't see the household's list. Try plan \"private\"." : resolved.error
+      scope === "shared" ? "This account can't see the household's list. Try calendar \"personal\"." : resolved.error
     );
   }
   const context = resolved.context;
