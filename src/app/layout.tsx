@@ -120,6 +120,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      // Bootstrap's reboot turns on smooth scrolling for the whole page.
+      // This asks Next.js to suspend it for a route change, so a new page
+      // starts at the top at once instead of gliding there; anchors and
+      // scrollIntoView within a page stay smooth.
+      data-scroll-behavior="smooth"
       // The three inline scripts below stamp data-bs-theme,
       // data-pickl-sidebar and data-pickl-palette onto this element before
       // React hydrates, so the
