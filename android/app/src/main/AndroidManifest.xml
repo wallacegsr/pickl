@@ -59,11 +59,30 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Exported only so "Share -> Pickl" can reach it: a link shared from a
+          browser opens the web app's import page with that link filled in
+          (see MainActivity.sharedImportUrl). Being exported means any app can
+          start it, so it no longer trusts anything in the intent except the
+          shared text -- the server it loads always comes from ServerStore,
+          never from an extra.
+
+          singleTask so a share while Pickl is already open lands in that
+          WebView (onNewIntent) rather than stacking a second copy of the app
+          on top of the sharing app.
+        -->
         <activity
             android:name=".MainActivity"
-            android:exported="false"
+            android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
 
         <!--
           Lets the camera app write a photo into this app's cache for the

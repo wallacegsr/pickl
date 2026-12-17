@@ -37,6 +37,10 @@ export function createRecipe({ householdId, actingUserId, data }: CreateRecipeOp
       prepTimeMinutes: data.prepTimeMinutes ?? null,
       cookTimeMinutes: data.cookTimeMinutes ?? null,
       servings: data.servings ?? null,
+      caloriesPerServing: data.caloriesPerServing ?? null,
+      proteinGrams: data.proteinGrams ?? null,
+      carbsGrams: data.carbsGrams ?? null,
+      fatGrams: data.fatGrams ?? null,
       sourceUrl: data.sourceUrl || null,
       notes: data.notes || null,
       visibility: data.visibility,
@@ -147,4 +151,42 @@ export function existingSourceUrls(
     .all();
 
   return new Set(rows.map((r) => r.sourceUrl).filter((u): u is string => Boolean(u)));
+}
+
+/**
+ * Whether the household already has a recipe from any of these source URLs,
+ * and, if this user can read one of them, which — for link import's "you
+ * already have this one" warning.
+ *
+ * `exists` follows existingSourceUrls (any recipe in the household counts,
+ * whoever's stash it is in), but only a recipe the user may read is ever
+ * named or linked, so the warning never reveals what is in someone else's
+ * Secret Stash beyond the fact the household has it — which the file
+ * importer's "already in the jar" already says.
+ */
+export function findSourceUrlDuplicate(
+  householdId: string,
+  userId: string,
+  urls: string[]
+): { exists: boolean; recipe: { id: string; name: string } | null } {
+  const wanted = [...new Set(urls.filter(Boolean))];
+  if (wanted.length === 0) return { exists: false, recipe: null };
+
+  const rows = db
+    .select({
+      id: recipes.id,
+      name: recipes.name,
+      visibility: recipes.visibility,
+      ownerUserId: recipes.ownerUserId,
+    })
+    .from(recipes)
+    .where(and(eq(recipes.householdId, householdId), inArray(recipes.sourceUrl, wanted)))
+    .orderBy(recipes.createdAt)
+    .all();
+
+  const readable = rows.find((r) => r.visibility === "shared" || r.ownerUserId === userId);
+  return {
+    exists: rows.length > 0,
+    recipe: readable ? { id: readable.id, name: readable.name } : null,
+  };
 }

@@ -108,6 +108,17 @@ export const themePreferenceSchema = z.object({
  */
 export const recipeMealTypeSchema = z.enum(RECIPE_MEAL_TYPES);
 
+/** Grams of one macronutrient per serving: a whole number, 0–2,000. */
+function nutritionGrams(label: string) {
+  return z.coerce
+    .number()
+    .int(`${label} must be a whole number of grams`)
+    .min(0, `${label} can't be negative`)
+    .max(2000, `${label} per serving can be at most 2,000 g`)
+    .nullable()
+    .optional();
+}
+
 export const recipeSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(300),
   // Optional on purpose. A recipe you can shake for is often just a name -
@@ -122,6 +133,21 @@ export const recipeSchema = z.object({
   prepTimeMinutes: z.coerce.number().int().min(0).nullable().optional(),
   cookTimeMinutes: z.coerce.number().int().min(0).nullable().optional(),
   servings: z.coerce.number().int().min(0).nullable().optional(),
+  // Nutrition PER SERVING, all optional. Upper bounds are "no real serving is
+  // this", there to catch a typo (or a site's per-recipe total) rather than to
+  // judge anyone's dinner. Absent (undefined) and null differ on update: see
+  // PUT /api/recipes/[id], which keeps the stored value for a client that
+  // does not know these fields exist.
+  caloriesPerServing: z.coerce
+    .number()
+    .int("Calories must be a whole number")
+    .min(0, "Calories can't be negative")
+    .max(20000, "Calories per serving can be at most 20,000")
+    .nullable()
+    .optional(),
+  proteinGrams: nutritionGrams("Protein"),
+  carbsGrams: nutritionGrams("Carbs"),
+  fatGrams: nutritionGrams("Fat"),
   // Still typed as one comma-separated string: the recipe form is
   // deliberately unchanged, and parseTagInput (src/lib/tags.ts) splits it
   // into rows. An array is accepted too, for API clients.

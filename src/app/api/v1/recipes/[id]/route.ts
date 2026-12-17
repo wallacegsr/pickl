@@ -7,6 +7,23 @@ import { recipePhotoApiUrl, recipeUrl, totalMinutes } from "@/lib/api/serialize"
 import { listRecipePhotos } from "@/lib/recipeImages";
 import { splitIngredients, splitSteps } from "@/lib/ingredients";
 import { attachTagsToRecipe } from "@/lib/tags";
+import type { Recipe } from "@/db/schema";
+
+/**
+ * `{ calories, protein_g, carbs_g, fat_g }` per serving, each null when
+ * unknown — or null altogether when the recipe has none of them, so a
+ * template can test `recipe.nutrition` rather than four fields. Additive:
+ * no existing field changed shape.
+ */
+function nutritionOf(recipe: Recipe) {
+  const n = {
+    calories: recipe.caloriesPerServing,
+    protein_g: recipe.proteinGrams,
+    carbs_g: recipe.carbsGrams,
+    fat_g: recipe.fatGrams,
+  };
+  return Object.values(n).every((v) => v == null) ? null : n;
+}
 
 /**
  * One recipe, laid out to cook from: ingredients one per line and the method
@@ -38,6 +55,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       cook_minutes: recipe.cookTimeMinutes,
       total_minutes: totalMinutes(recipe),
       servings: recipe.servings,
+      // Per serving, as the recipe states it; null when it states none.
+      nutrition: nutritionOf(recipe),
       ingredients: splitIngredients(recipe.ingredients),
       steps: splitSteps(recipe.instructions),
       source_url: recipe.sourceUrl || null,

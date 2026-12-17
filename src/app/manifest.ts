@@ -39,6 +39,16 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
     ],
+    // "Share → Pickl" from a phone's browser, once Pickl is installed as an
+    // app. GET, so the share is just a navigation to the import page with the
+    // link in the query string: nothing is posted, and the page only prefills
+    // and fetches a draft — saving still takes a press of Save. Android
+    // browsers mostly put the link in `text`; the page looks in all three.
+    share_target: {
+      action: "/recipes/import",
+      method: "GET",
+      params: { title: "title", text: "text", url: "url" },
+    },
     shortcuts: [
       {
         name: "This week's plan",

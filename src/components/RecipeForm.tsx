@@ -8,6 +8,7 @@ import { formatTagInput } from "@/lib/tagNames";
 import TagAutocompleteField from "@/components/TagAutocompleteField";
 import RecipePhotoEditor, { photoKey, type PhotoItem } from "@/components/recipes/RecipePhotoEditor";
 import type { RecipePhoto } from "@/lib/recipeImages";
+import type { PreparedPhoto } from "@/lib/photoPrepare";
 
 const MEAL_TYPE_OPTIONS = [
   { value: "breakfast", label: "Breakfast" },
@@ -31,7 +32,19 @@ export interface RecipeFormValues {
   notes: string;
   visibility: "shared" | "private";
   mealType: string[];
+  /** Per serving; all optional. */
+  caloriesPerServing: string;
+  proteinGrams: string;
+  carbsGrams: string;
+  fatGrams: string;
 }
+
+const NUTRITION_FIELDS = [
+  { key: "caloriesPerServing", label: "Calories", unit: "kcal", max: 20000 },
+  { key: "proteinGrams", label: "Protein", unit: "g", max: 2000 },
+  { key: "carbsGrams", label: "Carbs", unit: "g", max: 2000 },
+  { key: "fatGrams", label: "Fat", unit: "g", max: 2000 },
+] as const;
 
 function recipeToFormValues(recipe?: RecipeWithTags | null, isAdmin?: boolean): RecipeFormValues {
   return {
@@ -54,6 +67,10 @@ function recipeToFormValues(recipe?: RecipeWithTags | null, isAdmin?: boolean): 
     mealType: recipe?.mealType
       ? recipe.mealType.split(",").map((t) => t.trim()).filter(Boolean)
       : ["any"],
+    caloriesPerServing: recipe?.caloriesPerServing?.toString() ?? "",
+    proteinGrams: recipe?.proteinGrams?.toString() ?? "",
+    carbsGrams: recipe?.carbsGrams?.toString() ?? "",
+    fatGrams: recipe?.fatGrams?.toString() ?? "",
   };
 }
 
@@ -64,6 +81,7 @@ export default function RecipeForm({
   isAdmin = false,
   existingTags = [],
   photos = [],
+  draftPhotos = [],
 }: {
   recipe?: RecipeWithTags | null;
   recipeId?: string;
@@ -80,6 +98,14 @@ export default function RecipeForm({
    * the form would otherwise have shown.
    */
   draft?: Partial<RecipeFormValues>;
+  /**
+   * Photos that come with a draft — today, the one link import found on the
+   * recipe's page. Already through preparePhoto, so they are sized like any
+   * photo picked here. They join the list as unsaved photos and upload with
+   * everything else on Save, so removing one before saving means it never
+   * reaches the server.
+   */
+  draftPhotos?: PreparedPhoto[];
   isAdmin?: boolean;
   /**
    * Tag names this user may see, for the autocomplete. Passed in from the page
@@ -95,12 +121,25 @@ export default function RecipeForm({
   }));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Folded away unless the recipe already has some, so the form stays as
+  // short as it was for the many people who never count anything.
+  const [showNutrition, setShowNutrition] = useState(() =>
+    NUTRITION_FIELDS.some((f) => values[f.key] !== "")
+  );
 
   // The photos as edited here, and the ids the server holds. They differ
   // until Save: see syncPhotos.
-  const [photoItems, setPhotoItems] = useState<PhotoItem[]>(() =>
-    photos.map((p) => ({ kind: "saved" as const, id: p.id, width: p.width, height: p.height }))
-  );
+  const [photoItems, setPhotoItems] = useState<PhotoItem[]>(() => [
+    ...photos.map((p) => ({ kind: "saved" as const, id: p.id, width: p.width, height: p.height })),
+    ...draftPhotos.map((p) => ({
+      kind: "new" as const,
+      key: crypto.randomUUID(),
+      blob: p.blob,
+      previewUrl: URL.createObjectURL(p.blob),
+      width: p.width,
+      height: p.height,
+    })),
+  ]);
   const [storedPhotoIds, setStoredPhotoIds] = useState<string[]>(() => photos.map((p) => p.id));
 
   // Set once a new recipe has been created, so that if its photos then fail
@@ -184,6 +223,10 @@ export default function RecipeForm({
       notes: values.notes || null,
       visibility: canChooseVisibility ? values.visibility : "private",
       mealType: values.mealType,
+      caloriesPerServing: values.caloriesPerServing ? Number(values.caloriesPerServing) : null,
+      proteinGrams: values.proteinGrams ? Number(values.proteinGrams) : null,
+      carbsGrams: values.carbsGrams ? Number(values.carbsGrams) : null,
+      fatGrams: values.fatGrams ? Number(values.fatGrams) : null,
     };
 
     const url = isEdit ? `/api/recipes/${savedId}` : "/api/recipes";
@@ -323,6 +366,46 @@ export default function RecipeForm({
           </Form.Group>
         </Col>
       </Row>
+
+      <div className="mb-3">
+        <Button
+          variant="link"
+          size="sm"
+          className="p-0 text-body-secondary"
+          aria-expanded={showNutrition}
+          aria-controls="recipe-nutrition"
+          onClick={() => setShowNutrition((v) => !v)}
+        >
+          {showNutrition ? "Hide nutrition" : "Add nutrition per serving"}{" "}
+          <span className="fw-normal">(optional)</span>
+        </Button>
+        {showNutrition && (
+          <fieldset id="recipe-nutrition" className="mt-2">
+            <legend className="visually-hidden">Nutrition per serving</legend>
+            <Row className="g-2">
+              {NUTRITION_FIELDS.map((f) => (
+                <Col xs={6} md={3} key={f.key}>
+                  <Form.Group controlId={`recipe-${f.key}`}>
+                    <Form.Label className="small mb-1">
+                      {f.label} <span className="text-body-secondary">({f.unit})</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={f.max}
+                      step={1}
+                      value={values[f.key]}
+                      onChange={(e) => update(f.key, e.target.value)}
+                    />
+                  </Form.Group>
+                </Col>
+              ))}
+            </Row>
+            <Form.Text muted>Per serving, as the recipe states it.</Form.Text>
+          </fieldset>
+        )}
+      </div>
 
       <Form.Group className="mb-3" controlId="recipe-ingredients">
         <Form.Label>

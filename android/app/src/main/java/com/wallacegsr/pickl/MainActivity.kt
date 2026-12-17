@@ -74,9 +74,14 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        origin = intent.getStringExtra(EXTRA_ORIGIN)
-            ?: ServerStore.saved(this)
-            // Storage cleared behind our back; start over rather than crash.
+        // Only ever the saved server. This activity is exported (for sharing),
+        // so an extra naming a server could come from any app on the phone and
+        // would turn this WebView -- cookie jar, JS bridge and all -- on a
+        // host of its choosing. ConnectActivity saves before it opens us, so
+        // the saved value is always the one it meant.
+        origin = ServerStore.saved(this)
+            // Storage cleared behind our back, or a share arrived before any
+            // server was set up: the normal connect flow, rather than a crash.
             ?: run {
                 startActivity(Intent(this, ConnectActivity::class.java))
                 finish()
@@ -105,10 +110,56 @@ class MainActivity : AppCompatActivity() {
         binding.changeServerButton.setOnClickListener { confirmChangeServer() }
 
         if (savedInstanceState == null) {
-            binding.webView.loadUrl(origin)
+            val shared = sharedImportUrl(intent)
+            binding.webView.loadUrl(shared ?: origin)
+            if (shared == null && intent?.action == Intent.ACTION_SEND) {
+                showSnack(getString(R.string.share_no_link))
+            }
         } else {
             binding.webView.restoreState(savedInstanceState)
         }
+    }
+
+    /**
+     * A share while the app is already open (singleTask delivers it here
+     * rather than starting a second copy). Anything that is not a share with
+     * a link in it is ignored, and the page the person was on stays put.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val url = sharedImportUrl(intent)
+        if (url != null) {
+            binding.errorPanel.visibility = View.GONE
+            binding.swipeRefresh.visibility = View.VISIBLE
+            binding.webView.loadUrl(url)
+        } else if (intent.action == Intent.ACTION_SEND) {
+            showSnack(getString(R.string.share_no_link))
+        }
+    }
+
+    /**
+     * For "Share -> Pickl": the import page on the saved server with the
+     * shared link filled in, or null if the intent is not a share or carries
+     * no http(s) link.
+     *
+     * Browsers put the link in EXTRA_TEXT, often after the page title
+     * ("Easy chicken curry https://..."); a few put it in EXTRA_SUBJECT. Only
+     * the link travels on -- to our own server's page, which fetches a
+     * draft and saves nothing until the person presses Save.
+     */
+    private fun sharedImportUrl(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        val candidates = listOfNotNull(
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+            intent.getStringExtra(Intent.EXTRA_SUBJECT),
+        )
+        val link = candidates.firstNotNullOfOrNull { text ->
+            SHARED_LINK.find(text)?.value?.trimEnd(')', '.', ',', ';', ':', '!', '?', ']')
+        } ?: return null
+        val scheme = Uri.parse(link).scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return null
+        return "$origin/recipes/import?url=${Uri.encode(link)}"
     }
 
     private fun configureWebView() = with(binding.webView.settings) {
@@ -440,6 +491,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /**
+         * Still sent by ConnectActivity, but no longer read: see onCreate. Kept
+         * so the two activities' contract stays visible in one place.
+         */
         const val EXTRA_ORIGIN = "origin"
+
+        /** The first http(s) link in shared text. */
+        private val SHARED_LINK = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     }
 }
