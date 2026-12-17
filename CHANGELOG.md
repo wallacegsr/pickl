@@ -106,7 +106,8 @@ changes with it — the two must never disagree about what is running.
   filters behind an **Options** line that says what is chosen.
 
 - **Dates read the way you write them.** The plan and the slot picker show
-  "Dec 13" or "13 Dec", from your browser's language, instead of 2026-12-13.
+  "Dec 13" or "13 Dec", from your browser's language, instead of 2026-12-13,
+  and Past Preserves shows "Dec 13, 2026". CSV exports keep 2026-12-13.
 
 - **The recipe page at a desk** puts the ingredients in a column beside the
   method, kept in view while you scroll.
@@ -118,6 +119,9 @@ changes with it — the two must never disagree about what is running.
   keystore runs one less outside action.
 
 ### Fixed
+
+- Going to another page scrolled smoothly up to the top of it instead of
+  starting there.
 
 - In dark mode, a slot in today's row of the plan holding two recipes showed
   them as dark boxes of dark text. On a phone, today's day heading and meal
