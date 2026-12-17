@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Col, Form, Row } from "react-bootstrap";
 import type { RecipeListRow } from "@/lib/recipeQueryParams";
+import RecipeThumb from "@/components/recipes/RecipeThumb";
 import {
   StackedBody,
   StackedCell,
@@ -196,6 +197,12 @@ export function RecipeCards(props: RecipeViewProps) {
                     <div className="pt-1">
                       <SelectBox recipe={recipe} checked={isSelected} onToggle={onToggle} />
                     </div>
+                    <RecipeThumb
+                      recipeId={recipe.id}
+                      name={recipe.name}
+                      photoId={recipe.coverPhotoId}
+                      size={56}
+                    />
                     <Card.Title className="mb-0">
                       <Link href={`/recipes/${recipe.id}`} className="link-body-emphasis text-decoration-none">
                         {recipe.name}
@@ -292,13 +299,23 @@ export function RecipeTable(props: RecipeViewProps) {
                 />
               </StackedCell>
               <StackedCell label="Recipe">
-                <Star recipe={recipe} on={isFavorite(recipe)} onToggle={onToggleFavorite} />{" "}
-                <Link href={`/recipes/${recipe.id}`} className="fw-semibold link-body-emphasis">
-                  {recipe.name}
-                </Link>
-                {recipe.visibility === "private" && (
-                  <span className="text-body-secondary small ms-2">Private</span>
-                )}
+                <div className="d-flex align-items-center gap-2">
+                  <RecipeThumb
+                    recipeId={recipe.id}
+                    name={recipe.name}
+                    photoId={recipe.coverPhotoId}
+                    size={36}
+                  />
+                  <div>
+                    <Star recipe={recipe} on={isFavorite(recipe)} onToggle={onToggleFavorite} />{" "}
+                    <Link href={`/recipes/${recipe.id}`} className="fw-semibold link-body-emphasis">
+                      {recipe.name}
+                    </Link>
+                    {recipe.visibility === "private" && (
+                      <span className="text-body-secondary small ms-2">Private</span>
+                    )}
+                  </div>
+                </div>
               </StackedCell>
               <StackedCell label="Meals">
                 <span className="text-body-secondary">{mealTypesOf(recipe).join(", ")}</span>

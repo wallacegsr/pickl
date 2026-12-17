@@ -5,26 +5,17 @@ import Link from "next/link";
 import { Badge } from "react-bootstrap";
 import type { MealType } from "@/db/schema";
 import { splitIngredients } from "@/lib/ingredients";
+import { MEAL_ORDER, isMealOver } from "@/lib/mealTimes";
 import type { PlanDayData, RecipeOption } from "@/components/PlanView";
+import RecipeThumb from "@/components/recipes/RecipeThumb";
 import { usePlanContext } from "../PlanContext";
+import CookNudge from "./CookNudge";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
   lunch: "Lunch",
   dinner: "Dinner",
 };
-
-/**
- * When each meal counts as over, in minutes after midnight, local time. Pickl
- * has no meal times, so these are sensible defaults: breakfast is "next"
- * until mid-morning, lunch until mid-afternoon, dinner until late evening.
- */
-const MEAL_OVER_AT: Record<MealType, number> = {
-  breakfast: 10 * 60 + 30,
-  lunch: 15 * 60,
-  dinner: 21 * 60,
-};
-const MEAL_ORDER: MealType[] = ["breakfast", "lunch", "dinner"];
 
 /** How often to re-check which meal is next, so an open page moves on. */
 const RECHECK_MS = 60_000;
@@ -33,17 +24,49 @@ const RECHECK_MS = 60_000;
  * The first planned meal that isn't over yet: the rest of today, then the
  * following days of the week on screen. Empty slots are skipped, so an
  * unplanned lunch doesn't hide the dinner that is planned.
+ *
+ * When a meal counts as over lives in src/lib/mealTimes.ts, shared with the
+ * phone bar's Cook button (src/lib/nextMealToCook.ts), so "next" means the
+ * same thing in both places.
  */
 export function nextPlannedMeal(days: PlanDayData[], today: string, minutesNow: number) {
   for (const day of days) {
     if (day.date < today) continue;
     for (const meal of MEAL_ORDER) {
-      if (day.date === today && minutesNow >= MEAL_OVER_AT[meal]) continue;
+      if (isMealOver(day.date, meal, today, minutesNow)) continue;
       const first = day.meals[meal]?.recipes[0];
       if (first) return { day, meal, planned: first };
     }
   }
   return null;
+}
+
+/**
+ * Cover photo ids already asked for, recipe id → photo id (null: no photo).
+ * Module scope so the static-board-to-grid remount, and the minute tick that
+ * re-picks the same meal, don't ask again.
+ */
+const coverCache = new Map<string, string | null>();
+
+function useCoverPhoto(recipeId: string | null): string | null {
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    if (!recipeId || coverCache.has(recipeId)) return;
+    let cancelled = false;
+    fetch(`/api/recipes/covers?ids=${encodeURIComponent(recipeId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        coverCache.set(recipeId, data?.covers?.[recipeId] ?? null);
+        if (!cancelled) setVersion((v) => v + 1);
+      })
+      .catch(() => {
+        // No thumbnail is a fine answer; the widget is complete without one.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [recipeId]);
+  return recipeId ? coverCache.get(recipeId) ?? null : null;
 }
 
 export function whenLabel(date: string, today: string, meal: MealType, dayOfWeek: string): string {
@@ -61,12 +84,14 @@ export function whenLabel(date: string, today: string, meal: MealType, dayOfWeek
  * tags and ingredients. Nothing else — searching the jar is the Recipes
  * page's job.
  *
- * It adds no server round-trip of its own: `days` says what is planned, and
- * `recipePoolByMeal` — the pool the manual slot editor already uses — has
- * the ingredient text.
+ * The meal itself needs no server round-trip: `days` says what is planned,
+ * and `recipePoolByMeal` — the pool the manual slot editor already uses — has
+ * the ingredient text. Two small extras are fetched after mount and never
+ * hold up the first paint: the recipe's cover thumbnail (/api/recipes/covers)
+ * and the "How was it?" nudge about a recent meal (CookNudge).
  */
 export default function RecipeQuickLookWidget() {
-  const { days, today, recipePoolByMeal } = usePlanContext();
+  const { days, today, recipePoolByMeal, scope, requestedUserId } = usePlanContext();
 
   // The clock is read after mount, not during render: the server's time and
   // timezone are not the viewer's, and rendering with them would disagree
@@ -96,23 +121,42 @@ export default function RecipeQuickLookWidget() {
   // second main is detail the grid already shows.
   const recipe = next ? allRecipes.find((r) => r.id === next.planned.recipe.id) ?? null : null;
   const viewingThisWeek = days.some((d) => d.date === today);
+  const coverPhotoId = useCoverPhoto(next ? next.planned.recipe.id : null);
 
   return (
     <section aria-label="Next meal">
+      {/* About a meal already eaten, so it sits above the next one rather
+          than in the middle of it; renders nothing until it has something
+          to ask. */}
+      <CookNudge scope={scope} targetUserId={requestedUserId} today={today} />
       {next ? (
         <>
-          <div className="text-uppercase small text-body-secondary fw-semibold">
-            {whenLabel(next.day.date, today, next.meal, next.day.dayOfWeek)} — {MEAL_LABELS[next.meal]}
+          <div className="d-flex align-items-start gap-2">
+            <div className="flex-grow-1" style={{ minWidth: 0 }}>
+              <div className="text-uppercase small text-body-secondary fw-semibold">
+                {whenLabel(next.day.date, today, next.meal, next.day.dayOfWeek)} — {MEAL_LABELS[next.meal]}
+              </div>
+              {/* The pool is scoped to this calendar; if a planned recipe has since
+                  gone private or been deleted, the plan still carries its name. */}
+              <Link
+                href={`/recipes/${next.planned.recipe.id}`}
+                className="fw-semibold link-body-emphasis d-inline-block"
+                title="Open the recipe"
+              >
+                {next.planned.recipe.name} →
+              </Link>
+            </div>
+            {/* Only when there is a photo: a placeholder here would be a
+                blank square in a widget whose job is to be glanceable. */}
+            {coverPhotoId && (
+              <RecipeThumb
+                recipeId={next.planned.recipe.id}
+                name={next.planned.recipe.name}
+                photoId={coverPhotoId}
+                size={64}
+              />
+            )}
           </div>
-          {/* The pool is scoped to this calendar; if a planned recipe has since
-              gone private or been deleted, the plan still carries its name. */}
-          <Link
-            href={`/recipes/${next.planned.recipe.id}`}
-            className="fw-semibold link-body-emphasis d-inline-block"
-            title="Open the recipe"
-          >
-            {next.planned.recipe.name} →
-          </Link>
           {recipe && recipe.tags.length > 0 && (
             <div className="mt-1">
               {recipe.tags.map((tag) => (

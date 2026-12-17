@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { isItemActive, itemHref, SIDEBAR_ITEMS } from "./navItems";
+import { isItemActive, itemHref, itemsFor } from "./navItems";
 
 /**
  * The list of primary destinations, shared by the fixed desktop sidebar and
@@ -26,7 +26,7 @@ export default function SidebarNav({
 
   return (
     <ul className="pickl-sidebar-list list-unstyled mb-0">
-      {SIDEBAR_ITEMS.map((item) => {
+      {itemsFor("sidebar").map((item) => {
         const active = isItemActive(item, pathname);
         return (
           <li key={item.href}>

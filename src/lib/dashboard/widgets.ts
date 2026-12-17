@@ -39,7 +39,7 @@ export const DASHBOARD_MARGIN: [number, number] = [16, 16];
 
 /**
  * Below this viewport width the grid is not rendered at all: widgets become
- * a plain stacked list in `mobileOrder`. Matches Bootstrap's `md` breakpoint
+ * a plain stacked list (see phoneReadingOrder for which order). Matches Bootstrap's `md` breakpoint
  * so the dashboard changes shape at the same width as everything else on the
  * page. See PlanDashboard for why this is a hard swap rather than a
  * one-column grid.
@@ -64,7 +64,8 @@ export interface WidgetMeta {
   /** Where this widget sits for a user who has never arranged anything. */
   defaultPlacement: WidgetPlacement;
   /**
-   * Position in the stacked mobile list, and the order in which a widget
+   * Position in the stacked phone list for someone still on the default
+   * arrangement (see phoneReadingOrder), and the order in which a widget
    * missing from a stored layout is appended. Lower comes first.
    */
   mobileOrder: number;
@@ -93,7 +94,10 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     minH: 6,
     // 11 rows = 600px, against ~562px of content for a fully planned week.
     defaultPlacement: { x: 0, y: 3, w: 8, h: 12 },
-    mobileOrder: 1,
+    // First on a phone: the week is what someone opening /plan on their phone
+    // came to see. Shake sits above it on a desk because there it is a thin
+    // strip beside the grid; stacked, it pushed the plan below the fold.
+    mobileOrder: 0,
   },
   "shake-controls": {
     id: "shake-controls",
@@ -105,7 +109,7 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     minH: 3,
     // 3 rows = 152px.
     defaultPlacement: { x: 0, y: 0, w: 8, h: 3 },
-    mobileOrder: 0,
+    mobileOrder: 1,
   },
   "recipe-quick-look": {
     id: "recipe-quick-look",
@@ -297,12 +301,10 @@ export function parseStoredLayout(json: string | null | undefined): DashboardLay
 }
 
 /**
- * Reading order for the stacked (mobile) rendering and for the keyboard
- * reorder list: top-to-bottom, then left-to-right, exactly as the grid reads
- * on screen. On a phone the grid is not rendered, so this is derived from the
- * saved desktop geometry rather than from `mobileOrder` — a user who has
- * arranged their desktop board gets that same order on their phone. Widgets
- * with no meaningful geometry fall back to `mobileOrder`.
+ * Reading order for the keyboard reorder list and the desktop board:
+ * top-to-bottom, then left-to-right, exactly as the grid reads on screen.
+ * Ties fall back to `mobileOrder`. For what a phone shows, see
+ * phoneReadingOrder.
  */
 export function visibleWidgetsInReadingOrder(
   layout: DashboardLayout
@@ -312,6 +314,46 @@ export function visibleWidgetsInReadingOrder(
     if (a.x !== b.x) return a.x - b.x;
     return WIDGET_REGISTRY[a.i].mobileOrder - WIDGET_REGISTRY[b.i].mobileOrder;
   });
+}
+
+/**
+ * Whether every widget on the board still sits exactly where the shipped
+ * default puts it — i.e. the user has never arranged anything (no saved row,
+ * or "Reset to default").
+ *
+ * Hidden widgets are ignored: taking the calendar off the board is not
+ * arranging it, and someone who only did that should still get the phone
+ * order below. A board someone dragged back to precisely the default counts
+ * as default too, which is the honest reading of it.
+ */
+export function isDefaultArrangement(layout: DashboardLayout): boolean {
+  return layout.items.every((item) => {
+    const d = WIDGET_REGISTRY[item.i].defaultPlacement;
+    return item.x === d.x && item.y === d.y && item.w === d.w && item.h === d.h;
+  });
+}
+
+/**
+ * The order the stacked phone rendering uses.
+ *
+ * - On the default arrangement: `mobileOrder` — Meal plan, Shake things up,
+ *   Recipe quick look, Shopping list, Calendar events. The desktop default
+ *   puts Shake and the quick look on the top row, which read top-to-bottom
+ *   on a phone meant two widgets of controls before the week itself, and the
+ *   plan started below the fold.
+ * - On a board the user arranged: the saved desktop geometry's reading order,
+ *   so a board arranged on a laptop reads the same way on their phone. That
+ *   was a choice they made; the phone does not second-guess it.
+ *
+ * Pure and deterministic from the layout alone, so the server render and the
+ * browser agree — see the CSS `order` in PlanDashboard's StaticBoard, which is
+ * what makes the phone order right before hydration.
+ */
+export function phoneReadingOrder(layout: DashboardLayout): DashboardLayoutItem[] {
+  if (!isDefaultArrangement(layout)) return visibleWidgetsInReadingOrder(layout);
+  return [...layout.items].sort(
+    (a, b) => WIDGET_REGISTRY[a.i].mobileOrder - WIDGET_REGISTRY[b.i].mobileOrder
+  );
 }
 
 /** Widgets not currently on the board — what the "Add widget" menu offers. */
@@ -374,13 +416,18 @@ export function removeWidget(
  * the board keeps whatever shape the user gave it: a half-width widget moved
  * up takes over the half-width slot above it, and nothing else on the board
  * moves. `direction` is -1 for earlier, +1 for later.
+ *
+ * `order` is the sequence the buttons were drawn in, so "↑" always swaps with
+ * the widget visibly above: the desktop reading order by default, or
+ * phoneReadingOrder from the stacked list.
  */
 export function moveWidget(
   layout: DashboardLayout,
   id: WidgetId,
-  direction: -1 | 1
+  direction: -1 | 1,
+  order: DashboardLayoutItem[] = visibleWidgetsInReadingOrder(layout)
 ): DashboardLayout {
-  const ordered = visibleWidgetsInReadingOrder(layout);
+  const ordered = order;
   const index = ordered.findIndex((item) => item.i === id);
   if (index < 0) return layout;
   const targetIndex = index + direction;

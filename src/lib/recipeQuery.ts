@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { planEntries, recipeFavorites, recipes, recipeTags, tags } from "@/db/schema";
 import { tagKey } from "@/lib/tagNames";
 import { splitSearchTerms } from "@/lib/recipeSearch";
+import { coverPhotoIds } from "@/lib/recipeImages";
 
 /**
  * The recipe list's search, filters, sort and paging — done in the database.
@@ -223,12 +224,17 @@ export function queryRecipes(householdId: string, userId: string, q: RecipeQuery
     : [];
   const favs = new Set(favRows.map((f) => f.recipeId));
 
+  // Cover thumbnails: one indexed query for the page's ids, ids only — never
+  // the bytes, which the browser fetches lazily per tile from the image route.
+  const covers = coverPhotoIds(ids);
+
   return {
     rows: base.map((r) => ({
       ...r,
       tags: tagsBy.get(r.id) ?? [],
       isFavorite: favs.has(r.id),
       lastPlanned: r.lastPlanned ?? null,
+      coverPhotoId: covers.get(r.id) ?? null,
     })),
     total,
     tabTotal,

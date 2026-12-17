@@ -4,6 +4,7 @@ import {
   auditLog,
   isDessertRecipe,
   planEntries,
+  recipeCooks,
   recipes,
   users,
   type MealType,
@@ -606,5 +607,231 @@ export function getPatternsReport(
     dessertsPerWeek:
       spanDays >= 7 ? Math.round((dessertMeals / spanDays) * 7 * 10) / 10 : null,
     planners,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ratings: "what do we actually like?", from the cook log.
+//
+// The other reports read the PLAN, which says what was meant to be eaten.
+// This one reads `recipe_cooks` — what people recorded making, and what they
+// thought of it — so "most cooked" here can differ from "most planned" under
+// Recipe Frequency, and that difference is itself worth seeing.
+//
+// Visibility is the recipe rule and nothing looser: only recipes this person
+// can read (the household's shared ones and their own Secret Stash), for
+// admins too. Someone else's private recipe never appears — not its name, not
+// its rating, not a note about it. Within a readable recipe, every member's
+// records and notes are visible, exactly as they are on the recipe page
+// (src/lib/cookLog.ts), so the report shows nothing the recipe page doesn't.
+//
+// Filters: the date range applies to the day cooked; the tag filter to the
+// recipe; an admin's user filter to who recorded it. Scope and meal type are
+// properties of a plan slot, not of a cook, so they do not apply here.
+// ---------------------------------------------------------------------------
+
+/** "Best rated" needs at least this average... */
+export const RATINGS_BEST_MIN_AVERAGE = 4;
+/** ...from at least this many ratings, so one enthusiastic 5 is not a verdict. */
+export const RATINGS_MIN_COUNT = 2;
+/** "Least liked" is anything averaging below this, on the same minimum count. */
+export const RATINGS_LEAST_BELOW = 3;
+const RATINGS_LIST_LIMIT = 10;
+const RATINGS_NOTES_LIMIT = 25;
+
+export interface RatingRecipeRow {
+  recipeId: string;
+  recipeName: string;
+  /** 'shared' | 'private' — whose jar it is in, as on Recipe Frequency. */
+  scope: string;
+  /** Mean of the ratings given, to one decimal; null when nobody rated it. */
+  average: number | null;
+  ratings: number;
+  /** Times recorded as cooked in the range, rated or not. */
+  cooks: number;
+  lastCooked: string | null;
+}
+
+export interface RatingCookRow {
+  id: string;
+  date: string;
+  userName: string;
+  recipeId: string;
+  recipeName: string;
+  /** The recipe's jar: 'shared' or 'private'. */
+  scope: string;
+  rating: number | null;
+  note: string | null;
+}
+
+export interface RatingsReport {
+  spanStart: string | null;
+  spanEnd: string | null;
+  totalCooks: number;
+  totalRatings: number;
+  best: RatingRecipeRow[];
+  /**
+   * True when nothing clears the "best rated" bar yet, and `best` is instead
+   * every rated recipe in order, counts shown — a young cook log still has
+   * something to say, it just should not call it a verdict.
+   */
+  bestIsFallback: boolean;
+  least: RatingRecipeRow[];
+  mostCooked: RatingRecipeRow[];
+  recentNotes: RatingCookRow[];
+}
+
+/**
+ * Every cook record in range on a recipe this person can read, newest first.
+ * The raw material of the ratings report, and its "every cook" CSV.
+ */
+export function getRatingCooks(
+  requestingUser: SessionUser,
+  filters: ReportFilters
+): RatingCookRow[] {
+  const householdId = householdScope(requestingUser);
+  if (!householdId) return [];
+
+  const conditions = [
+    eq(recipeCooks.householdId, householdId),
+    // The recipe rule, in the query rather than after it: an unreadable
+    // recipe's rows never leave the database.
+    eq(recipes.householdId, householdId),
+    or(eq(recipes.visibility, "shared"), eq(recipes.ownerUserId, requestingUser.id))!,
+  ];
+  if (filters.startDate) conditions.push(gte(recipeCooks.date, filters.startDate));
+  if (filters.endDate) conditions.push(lte(recipeCooks.date, filters.endDate));
+  if (filters.userId && isAdmin(requestingUser)) {
+    conditions.push(eq(recipeCooks.userId, filters.userId));
+  }
+
+  const rows = db
+    .select({
+      id: recipeCooks.id,
+      date: recipeCooks.date,
+      createdAt: recipeCooks.createdAt,
+      userName: users.name,
+      recipeId: recipes.id,
+      recipeName: recipes.name,
+      scope: recipes.visibility,
+      rating: recipeCooks.rating,
+      note: recipeCooks.note,
+    })
+    .from(recipeCooks)
+    .innerJoin(recipes, eq(recipes.id, recipeCooks.recipeId))
+    // Household-scoped like loadLookups: a name is only ever resolved from
+    // this household's members.
+    .innerJoin(users, and(eq(users.id, recipeCooks.userId), eq(users.householdId, householdId)))
+    .where(and(...conditions))
+    .all();
+
+  const wantedTag = filters.tag ? tagKey(filters.tag) : null;
+  const tagsByRecipe = wantedTag
+    ? getTagsForRecipes(householdId, [...new Set(rows.map((r) => r.recipeId))])
+    : null;
+
+  return rows
+    .filter(
+      (r) =>
+        !wantedTag || (tagsByRecipe?.get(r.recipeId) ?? []).some((n) => tagKey(n) === wantedTag)
+    )
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) || b.createdAt.getTime() - a.createdAt.getTime()
+    )
+    .map((r) => ({
+      id: r.id,
+      date: r.date,
+      userName: r.userName,
+      recipeId: r.recipeId,
+      recipeName: r.recipeName,
+      scope: r.scope,
+      rating: r.rating,
+      note: r.note,
+    }));
+}
+
+/** Per recipe, everything the ratings report ranks by. Also the default CSV. */
+export function getRatingRecipeRows(
+  requestingUser: SessionUser,
+  filters: ReportFilters,
+  cooks: RatingCookRow[] = getRatingCooks(requestingUser, filters)
+): RatingRecipeRow[] {
+  const byRecipe = new Map<
+    string,
+    { name: string; scope: string; sum: number; ratings: number; cooks: number; last: string | null }
+  >();
+  for (const c of cooks) {
+    const t = byRecipe.get(c.recipeId) ?? {
+      name: c.recipeName,
+      scope: c.scope,
+      sum: 0,
+      ratings: 0,
+      cooks: 0,
+      last: null,
+    };
+    t.cooks += 1;
+    if (c.rating !== null) {
+      t.sum += c.rating;
+      t.ratings += 1;
+    }
+    if (!t.last || c.date > t.last) t.last = c.date;
+    byRecipe.set(c.recipeId, t);
+  }
+  return [...byRecipe.entries()]
+    .map(([recipeId, t]) => ({
+      recipeId,
+      recipeName: t.name,
+      scope: t.scope,
+      average: t.ratings > 0 ? Math.round((t.sum / t.ratings) * 10) / 10 : null,
+      ratings: t.ratings,
+      cooks: t.cooks,
+      lastCooked: t.last,
+    }))
+    .sort((a, b) => a.recipeName.localeCompare(b.recipeName, undefined, { sensitivity: "base" }));
+}
+
+export function getRatingsReport(
+  requestingUser: SessionUser,
+  filters: ReportFilters
+): RatingsReport {
+  const cooks = getRatingCooks(requestingUser, filters);
+  const rows = getRatingRecipeRows(requestingUser, filters, cooks);
+  const byName = (a: RatingRecipeRow, b: RatingRecipeRow) =>
+    a.recipeName.localeCompare(b.recipeName, undefined, { sensitivity: "base" });
+
+  const rated = rows.filter((r) => r.average !== null);
+  // Highest average first; more ratings break a tie, since 4.5 from six
+  // people says more than 4.5 from two.
+  const byBest = (a: RatingRecipeRow, b: RatingRecipeRow) =>
+    b.average! - a.average! || b.ratings - a.ratings || byName(a, b);
+
+  const qualified = rated.filter(
+    (r) => r.ratings >= RATINGS_MIN_COUNT && r.average! >= RATINGS_BEST_MIN_AVERAGE
+  );
+  const bestIsFallback = qualified.length === 0;
+  const best = (bestIsFallback ? rated : qualified).sort(byBest).slice(0, RATINGS_LIST_LIMIT);
+
+  const least = rated
+    .filter((r) => r.ratings >= RATINGS_MIN_COUNT && r.average! < RATINGS_LEAST_BELOW)
+    .sort((a, b) => a.average! - b.average! || b.ratings - a.ratings || byName(a, b))
+    .slice(0, RATINGS_LIST_LIMIT);
+
+  const mostCooked = [...rows]
+    .sort((a, b) => b.cooks - a.cooks || (b.average ?? 0) - (a.average ?? 0) || byName(a, b))
+    .slice(0, RATINGS_LIST_LIMIT);
+
+  const dates = cooks.map((c) => c.date).sort();
+  return {
+    spanStart: filters.startDate ?? dates[0] ?? null,
+    spanEnd: filters.endDate ?? dates[dates.length - 1] ?? null,
+    totalCooks: cooks.length,
+    totalRatings: cooks.filter((c) => c.rating !== null).length,
+    best,
+    bestIsFallback,
+    least,
+    mostCooked,
+    // Already newest first.
+    recentNotes: cooks.filter((c) => c.note).slice(0, RATINGS_NOTES_LIMIT),
   };
 }

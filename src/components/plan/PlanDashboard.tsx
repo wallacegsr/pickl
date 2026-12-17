@@ -13,6 +13,7 @@ import {
   addWidget,
   availableWidgets,
   moveWidget,
+  phoneReadingOrder,
   reconcileLayout,
   removeWidget,
   visibleWidgetsInReadingOrder,
@@ -70,6 +71,15 @@ function staticItemStyle(item: {
  * query in pickl-bootstrap.scss unsets the absolute positioning here, so the
  * very same markup is a stacked list on a phone and a positioned board on a
  * desktop, with no measurement and therefore nothing to flash.
+ *
+ * The phone and the desk can disagree about ORDER, though: on the default
+ * arrangement a phone puts the week first (see phoneReadingOrder), while the
+ * desktop reading order starts with Shake things up. The markup stays in
+ * desktop reading order and each item carries its phone position as
+ * `--pickl-phone-order`, which the phone media query in globals.css turns
+ * into a flex `order`. So the first paint is right at both widths, from the
+ * server, with no viewport test in JS. (DOM order — and so tab order — is the
+ * desktop one until hydration; StackedBoard then renders in phone order.)
  */
 function StaticBoard({ layout }: { layout: DashboardLayout }) {
   const height = layout.items.reduce(
@@ -77,13 +87,19 @@ function StaticBoard({ layout }: { layout: DashboardLayout }) {
       Math.max(max, (item.y + item.h) * (DASHBOARD_ROW_HEIGHT + MARGIN_Y) - MARGIN_Y),
     0
   );
+  const phoneIndex = new Map(phoneReadingOrder(layout).map((item, index) => [item.i, index]));
   return (
     <div className="pickl-dashboard-static" style={{ height }}>
       {visibleWidgetsInReadingOrder(layout).map((item) => (
         <div
           key={item.i}
           className="pickl-dashboard-static-item"
-          style={staticItemStyle(item)}
+          style={
+            {
+              ...staticItemStyle(item),
+              "--pickl-phone-order": phoneIndex.get(item.i) ?? 0,
+            } as React.CSSProperties
+          }
         >
           <WidgetFrame id={item.i} editing={false} />
         </div>
@@ -92,7 +108,11 @@ function StaticBoard({ layout }: { layout: DashboardLayout }) {
   );
 }
 
-/** The phone rendering: reading order, one after another, nothing draggable. */
+/**
+ * The phone rendering: one after another, nothing draggable. Phone order, not
+ * desktop reading order — the week first for anyone on the default
+ * arrangement, their own order for anyone who arranged their board.
+ */
 function StackedBoard({
   layout,
   editing,
@@ -104,7 +124,7 @@ function StackedBoard({
   onRemove: (id: WidgetId) => void;
   onMove: (id: WidgetId, direction: -1 | 1) => void;
 }) {
-  const order = visibleWidgetsInReadingOrder(layout);
+  const order = phoneReadingOrder(layout);
   return (
     <div className="pickl-dashboard-stack">
       {order.map((item, index) => (
@@ -132,8 +152,9 @@ type SaveState = "idle" | "saving" | "saved" | "error";
  * Three renderings, one source of geometry:
  *
  *  - before hydration, StaticBoard positions widgets with CSS `calc()`;
- *  - on a narrow viewport, StackedBoard renders them in reading order with
- *    no drag targets at all — a drag-and-drop grid on a 375px screen is a
+ *  - on a narrow viewport, StackedBoard renders them in phone order (the
+ *    week first on the default arrangement, the saved reading order
+ *    otherwise — see phoneReadingOrder) with no drag targets at all — a drag-and-drop grid on a 375px screen is a
  *    way to lose a widget behind another one, not a feature;
  *  - otherwise DashboardGrid hands the same geometry to react-grid-layout.
  *
@@ -385,8 +406,19 @@ export default function PlanDashboard({
   );
   const handleMove = useCallback(
     (id: WidgetId, direction: -1 | 1) =>
-      applyAndSave(moveWidget(layout, id, direction)),
-    [applyAndSave, layout]
+      // Swap with the neighbour the person can see: in the stacked list that
+      // is phone order, which on the default arrangement is not the desktop
+      // one. (The toolbar is hidden on a phone, so this mostly matters when a
+      // desk window is narrowed mid-edit — but ↑ should never mean "down".)
+      applyAndSave(
+        moveWidget(
+          layout,
+          id,
+          direction,
+          narrow ? phoneReadingOrder(layout) : undefined
+        )
+      ),
+    [applyAndSave, layout, narrow]
   );
 
   const handleReset = useCallback(async () => {

@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { householdScope, isAdmin } from "@/lib/permissions";
 import RecipeList from "@/components/RecipeList";
 import { listVisibleTags } from "@/lib/tags";
 import { parseRecipeQuery, queryRecipes, type RecipePage } from "@/lib/recipeQuery";
+import { TagIcon } from "@/components/nav/icons";
 
 export default async function RecipesPage(
   props: {
@@ -26,7 +28,16 @@ export default async function RecipesPage(
 
   return (
     <div>
-      <h2 className="mb-4">The Recipe Jar</h2>
+      <div className="d-flex align-items-center justify-content-between gap-2 mb-4">
+        <h2 className="mb-0">The Recipe Jar</h2>
+        {/* The phone bar gave Tags' slot to Cook, so this is how a phone
+            reaches /tags. Shown at every width: it is also simply where
+            someone looking at recipes thinks to look for their tags. */}
+        <Link href="/tags" className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+          <TagIcon size={16} />
+          Tags
+        </Link>
+      </div>
       <RecipeList
         data={data}
         query={query}
