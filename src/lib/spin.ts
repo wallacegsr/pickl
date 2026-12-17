@@ -7,9 +7,10 @@ import {
   getRecipePool,
   getSlotEntries,
   getWeekPlan,
+  isNoteEntry,
   setPlanEntry,
-  shuffle,
 } from "@/lib/plan";
+import { ratingSummaries, ratingWeight, weightedShuffle } from "@/lib/cookLog";
 import type { PlanContext } from "@/lib/planContext";
 import { applyRecurringMeals } from "@/lib/recurring";
 import type { SessionUser } from "@/lib/permissions";
@@ -40,8 +41,34 @@ interface SpinBase {
   auditNotes?: string | null;
 }
 
+/**
+ * A shuffle that favours what the household liked.
+ *
+ * Every pick below goes through this rather than a uniform shuffle: a recipe
+ * rated 5 comes up about three times as often as an unrated one and a 1 about
+ * a quarter as often (see ratingWeight in src/lib/cookLog.ts). Nothing is
+ * ruled out by its rating — the shake is for variety, and a recipe someone
+ * disliked once still deserves the occasional second chance. Unrated recipes
+ * weigh the same as a middling 3, so a jar nobody rates shakes exactly as it
+ * always did.
+ */
+function byRating<T extends { id: string }>(householdId: string, pool: T[]): T[] {
+  const summaries = ratingSummaries(householdId, pool.map((r) => r.id));
+  return weightedShuffle(pool, (r) => ratingWeight(summaries.get(r.id)));
+}
+
+/**
+ * A slot Crunch Time would replace. `note` is set when the slot holds words
+ * ("Eating out") instead of recipes; `currentRecipes` is then empty.
+ */
+export interface SpinConflict {
+  mealType: MealType;
+  currentRecipes: Recipe[];
+  note: string | null;
+}
+
 export type SpinTodayResult =
-  | { kind: "conflict"; conflicts: { mealType: MealType; currentRecipes: Recipe[] }[] }
+  | { kind: "conflict"; conflicts: SpinConflict[] }
   | {
       kind: "done";
       date: string;
@@ -61,20 +88,26 @@ export function spinToday(input: SpinBase & { force: boolean }): SpinTodayResult
 
   if (!input.force) {
     // A slot can hold several recipes, so a conflict names all of them.
-    const conflicts: { mealType: MealType; currentRecipes: Recipe[] }[] = [];
+    const conflicts: SpinConflict[] = [];
     for (const mealType of mealTypes) {
       // Any recipe in the slot makes it a conflict; a slot with a main and a
-      // dessert is just as 'already planned' as one with a single meal.
-      const existingIds = getSlotEntries(householdId, today, scope, userId, mealType)
+      // dessert is just as 'already planned' as one with a single meal. So
+      // does a note: "Eating out" is a plan, and shaking over it unasked
+      // would quietly book a dinner nobody is home to cook.
+      const entries = getSlotEntries(householdId, today, scope, userId, mealType);
+      const existingIds = entries
         .map((e) => e.recipeId)
         .filter((id): id is string => Boolean(id));
-      if (existingIds.length > 0) {
-        const current = db
-          .select()
-          .from(recipes)
-          .where(and(eq(recipes.householdId, householdId), inArray(recipes.id, existingIds)))
-          .all();
-        conflicts.push({ mealType, currentRecipes: current });
+      const note = entries.find(isNoteEntry)?.note ?? null;
+      if (existingIds.length > 0 || note) {
+        const current = existingIds.length
+          ? db
+              .select()
+              .from(recipes)
+              .where(and(eq(recipes.householdId, householdId), inArray(recipes.id, existingIds)))
+              .all()
+          : [];
+        conflicts.push({ mealType, currentRecipes: current, note });
       }
     }
     if (conflicts.length > 0) return { kind: "conflict", conflicts };
@@ -102,7 +135,7 @@ export function spinToday(input: SpinBase & { force: boolean }): SpinTodayResult
         .flatMap((d) => d.meals[mealType].recipes.map((r) => r.recipe.id))
     );
     const unused = pool.filter((r) => !usedThisWeek.has(r.id));
-    const picked = shuffle(unused.length > 0 ? unused : pool)[0];
+    const picked = byRating(householdId, unused.length > 0 ? unused : pool)[0];
     const recipeIds = [picked.id];
 
     if (mealType === dessertSlot) {
@@ -112,7 +145,7 @@ export function spinToday(input: SpinBase & { force: boolean }): SpinTodayResult
       } else {
         // Second in the slot, so the main keeps position 0 and the dessert
         // reads as following it.
-        recipeIds.push(shuffle(dessertPool)[0].id);
+        recipeIds.push(byRating(householdId, dessertPool)[0].id);
       }
     }
 
@@ -166,6 +199,9 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
       // overwrite: "Pizza on Fridays" is a standing decision, and re-rolling
       // the week is not a request to undo it. Changing it by hand still works.
       if (entries.some((e) => e.recurringId)) return false;
+      // Nor is a note, for the same reason: "At Grandma's" says nobody is
+      // cooking, and re-rolling the week does not change where you'll be.
+      if (entries.some(isNoteEntry)) return false;
       if (input.overwriteExisting) return true;
       // 'Filled' means the slot holds at least one recipe. Without
       // overwriteExisting a spin only fills empty slots, so a hand-built
@@ -173,7 +209,12 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
       return entries.length === 0;
     });
 
-    const pool = shuffle(getRecipePool(householdId, scope, userId, mealType, "main", spin.filter));
+    // Ordered once for the whole week, heavier-rated first more often, then
+    // dealt out a recipe per day so the week still has no repeats.
+    const pool = byRating(
+      householdId,
+      getRecipePool(householdId, scope, userId, mealType, "main", spin.filter)
+    );
     // Reshuffled per day below, so a week of desserts is not one repeated pick.
     const dessertPool =
       mealType === dessertSlot
@@ -202,7 +243,8 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
         scope,
         userId,
         mealType,
-        recipeIds: dessertPool.length > 0 ? [recipe.id, shuffle(dessertPool)[0].id] : [recipe.id],
+        recipeIds:
+          dessertPool.length > 0 ? [recipe.id, byRating(householdId, dessertPool)[0].id] : [recipe.id],
         actingUserId: input.user.id,
         action: "spin_week",
         notes: input.auditNotes ?? null,

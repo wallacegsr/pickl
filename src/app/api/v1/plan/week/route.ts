@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiError, apiJson, apiPlanContext, isRealDate, withApi } from "@/lib/api/v1";
 import { dayMeals, slotTitle } from "@/lib/api/serialize";
+import { dayNotes } from "@/lib/api/planNotes";
 import { householdToday } from "@/lib/householdTime";
 import { getWeekPlan, MEAL_TYPE_LIST } from "@/lib/plan";
 import { getWeekDays } from "@/lib/dates";
@@ -29,10 +30,12 @@ export function GET(req: NextRequest) {
 
     const days = week.map((day) => {
       const meals = dayMeals(day);
+      const notes = dayNotes(day);
       // Days before today are history; an empty one there is not a gap to fill.
+      // Nor is a slot with a note ("Eating out"): that meal is decided.
       if (day.date >= today) {
         for (const mealType of MEAL_TYPE_LIST) {
-          if (meals[mealType].length === 0) unplanned[mealType]++;
+          if (meals[mealType].length === 0 && !notes[mealType]) unplanned[mealType]++;
         }
       }
       return {
@@ -40,10 +43,11 @@ export function GET(req: NextRequest) {
         day_of_week: day.dayOfWeek,
         is_past: day.date < today,
         is_today: day.date === today,
-        breakfast: slotTitle(meals.breakfast),
-        lunch: slotTitle(meals.lunch),
-        dinner: slotTitle(meals.dinner),
+        breakfast: slotTitle(meals.breakfast) ?? notes.breakfast,
+        lunch: slotTitle(meals.lunch) ?? notes.lunch,
+        dinner: slotTitle(meals.dinner) ?? notes.dinner,
         meals,
+        notes,
       };
     });
 

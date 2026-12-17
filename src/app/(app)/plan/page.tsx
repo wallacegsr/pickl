@@ -16,6 +16,8 @@ import PlanView, { type RecipeOption } from "@/components/PlanView";
 import { isOverlayEnabledForUser } from "@/lib/calendar/read";
 import { getDashboardLayout } from "@/lib/dashboard/store";
 import { getTagsForRecipes } from "@/lib/tags";
+import { attachMyCooks } from "@/lib/planRatings";
+import { coverPhotoIds } from "@/lib/recipeImages";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -78,6 +80,9 @@ export default async function PlanPage(
   // now, so looking ahead shows Pizza Friday rather than an empty Friday.
   ensureRecurringThrough(householdId, getWeekDays(week)[6]!.date);
   const days = getWeekPlan(householdId, week, scope, effectiveUserId);
+  // The viewer's own ratings of meals already eaten, for the grid's stars and
+  // "How was it?". Kept off `days` itself, which the shopping list also reads.
+  const daysWithCooks = attachMyCooks(days, session.user.id, today);
   const shoppingListDays = buildShoppingListWeek(householdId, week, scope, effectiveUserId);
 
   // Recipe pool for the manual editor: union across all meal types eligible
@@ -103,6 +108,8 @@ export default async function PlanPage(
   const plannedIds = new Set(
     days.flatMap((d) => Object.values(d.meals).flatMap((m) => m.recipes.map((r) => r.recipe.id)))
   );
+  // The picker's thumbnails: one query for the whole pool.
+  const covers = coverPhotoIds([...new Set(poolsByMeal.flatMap(([, pool]) => pool.map((r) => r.id)))]);
   const recipeById = new Map<string, RecipeOption>();
   for (const [meal, pool] of poolsByMeal) {
     for (const r of pool) {
@@ -119,6 +126,7 @@ export default async function PlanPage(
         ingredients: plannedIds.has(r.id) ? r.ingredients : "",
         mealType: r.mealType,
         isFavorite: favorites.has(r.id),
+        coverPhotoId: covers.get(r.id) ?? null,
         lastPlanned: lastPlanned.get(r.id) ?? null,
         totalMinutes:
           r.prepTimeMinutes == null && r.cookTimeMinutes == null
@@ -181,7 +189,7 @@ export default async function PlanPage(
         scope={scope}
         targetUserId={effectiveUserId}
         requestedUserId={requestedUserId}
-        initialDays={days}
+        initialDays={daysWithCooks}
         shoppingListDays={shoppingListDays}
         dashboardLayout={dashboardLayout}
         recipes={[...recipeById.values()]}

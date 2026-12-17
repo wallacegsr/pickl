@@ -92,7 +92,9 @@ export default function SuggestionReview({
           const active = pending && canEdit && selectable(item.state);
           const status =
             item.state === "occupied"
-              ? item.replaces.length
+              ? item.currentNote
+                ? `Replaces the note “${item.currentNote}”`
+                : item.replaces.length
                 ? `Replaces ${item.replaces.join(" + ")}`
                 : `Goes alongside ${item.current.join(" + ")}`
               : item.state === "same"
@@ -126,7 +128,7 @@ export default function SuggestionReview({
                       <>
                         <span className="visually-hidden">. </span>
                         <span
-                          className={`d-block small ${item.state === "occupied" && item.replaces.length ? "text-warning-emphasis" : "text-body-secondary"}`}
+                          className={`d-block small ${item.state === "occupied" && (item.replaces.length || item.currentNote) ? "text-warning-emphasis" : "text-body-secondary"}`}
                         >
                           {status}
                         </span>

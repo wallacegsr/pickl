@@ -115,6 +115,8 @@ export function getMealHistory(
       if (!isAdmin(requestingUser)) return true; // non-admins can't target others
       return e.scope === "private" ? e.userId === filters.userId : true;
     })
+    // Also what keeps plan notes ("Eating out", recipeId null) out of every
+    // report built on this: they are not meals cooked from the jar.
     .filter((e) => e.recipeId !== null)
     .filter((e) => {
       if (!wantedTag) return true;
@@ -326,6 +328,10 @@ const PLAN_CHANGE_ACTIONS = new Set([
   "manual_clear",
   "plan_recurring",
   "plan_suggested",
+  "plan_note",
+  "plan_move",
+  "plan_copy_week",
+  "plan_template_apply",
 ]);
 
 export function getAuditLogReport(

@@ -22,8 +22,8 @@ const schema = z.object({
  * Crunch Time: picks today's meal, exactly as the Plan page's shake does.
  *
  * The answer names the pick, so an automation can say it out loud. If the
- * slot is already planned and `overwrite` is not set, nothing changes and the
- * 409 says what is there.
+ * slot is already planned — recipes, or a note such as "Eating out" — and
+ * `overwrite` is not set, nothing changes and the 409 says what is there.
  */
 export function POST(req: NextRequest) {
   return withApi(req, "write", async (principal) => {
@@ -49,8 +49,11 @@ export function POST(req: NextRequest) {
       const planned = result.conflicts.map((c) => ({
         meal_type: c.mealType,
         recipes: c.currentRecipes.map((r) => r.name),
+        note: c.note,
       }));
-      const summary = planned.map((p) => `${p.meal_type}: ${p.recipes.join(" & ")}`).join("; ");
+      const summary = planned
+        .map((p) => `${p.meal_type}: ${p.note ? `"${p.note}"` : p.recipes.join(" & ")}`)
+        .join("; ");
       return apiJson(
         {
           error: `Already planned (${summary}). Send "overwrite": true to replace it.`,

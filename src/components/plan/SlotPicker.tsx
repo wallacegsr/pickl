@@ -1,13 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Form } from "react-bootstrap";
+import { Button, Form } from "react-bootstrap";
+import { StickyNote } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import ListRow, { ListRows, ListSection } from "@/components/ui/ListRow";
 import Chip, { ChipRow } from "@/components/ui/Chip";
 import { matchesRecipeSearch } from "@/lib/recipeSearch";
 import { tagKey } from "@/lib/tagNames";
+import { MAX_PLAN_NOTE_LENGTH, NOTE_PRESETS } from "@/lib/planSlots";
+import type { MealType } from "@/db/schema";
 import type { RecipeOption } from "@/components/PlanView";
+import PlanThumb from "./PlanThumb";
+
+const MEAL_OPTIONS: { value: MealType; label: string }[] = [
+  { value: "breakfast", label: "Breakfast" },
+  { value: "lunch", label: "Lunch" },
+  { value: "dinner", label: "Dinner" },
+];
+
+/** Something already saved in this slot that can be moved elsewhere. */
+export interface SlotMoveSource {
+  entryId: string;
+  label: string;
+}
+
+/** A day "Move to…" may send a meal to: today onwards, this week. */
+export interface SlotMoveTarget {
+  date: string;
+  label: string;
+}
 
 /** Rows drawn before "search to narrow it down" takes over. */
 const MAX_ROWS = 60;
@@ -51,6 +73,14 @@ export default function SlotPicker({
   onChange,
   onSave,
   onCancel,
+  note = "",
+  onNoteChange,
+  slotDate,
+  slotMealType,
+  moveSources = [],
+  moveTargets = [],
+  moving = false,
+  onMove,
 }: {
   show: boolean;
   title: string;
@@ -62,6 +92,21 @@ export default function SlotPicker({
   onChange: (ids: string[]) => void;
   onSave: () => void;
   onCancel: () => void;
+  /**
+   * Words instead of recipes ("Eating out"), as typed; "" for none. The
+   * caller keeps it exclusive with `selectedIds` — a slot holds one or the
+   * other — and saving a non-blank note replaces any recipes.
+   */
+  note?: string;
+  onNoteChange?: (note: string) => void;
+  /** The slot being edited, so "Move to…" can leave it out of its choices. */
+  slotDate?: string;
+  slotMealType?: MealType;
+  /** What is saved in this slot now, each movable on its own. */
+  moveSources?: SlotMoveSource[];
+  moveTargets?: SlotMoveTarget[];
+  moving?: boolean;
+  onMove?: (entryId: string, toDate: string, toMealType: MealType) => void;
 }) {
   const [search, setSearch] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -71,6 +116,10 @@ export default function SlotPicker({
   // Fresh each time it opens: last night's search is not this slot's question.
   // Adjusted during render when `show` turns on, so the old filters never paint.
   const [prevShow, setPrevShow] = useState(show);
+  // "Move to…": which saved meal is having its destination chosen, and where.
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveDate, setMoveDate] = useState("");
+  const [moveMeal, setMoveMeal] = useState<MealType>("dinner");
   if (show !== prevShow) {
     setPrevShow(show);
     if (show) {
@@ -78,6 +127,7 @@ export default function SlotPicker({
       setFavoritesOnly(false);
       setQuickOnly(false);
       setTagOn([]);
+      setMovingId(null);
     }
   }
 
@@ -166,12 +216,33 @@ export default function SlotPicker({
   const row = (recipe: RecipeOption, selected: boolean) => (
     <ListRow
       key={recipe.id}
-      title={recipe.name}
+      title={
+        recipe.coverPhotoId ? (
+          <span className="pickl-picker-titlewiththumb">
+            <PlanThumb recipeId={recipe.id} photoId={recipe.coverPhotoId} size={40} />
+            <span>{recipe.name}</span>
+          </span>
+        ) : (
+          recipe.name
+        )
+      }
       meta={describe(recipe)}
       selected={selected}
       onClick={() => toggle(recipe.id)}
     />
   );
+
+  const noteText = note.trim();
+  const canNote = Boolean(onNoteChange);
+
+  /** Opens "Move to…" for one saved meal, defaulting to the next slot along. */
+  function startMove(entryId: string) {
+    const first = moveTargets.find((t) => t.date !== slotDate) ?? moveTargets[0];
+    setMovingId(entryId);
+    setMoveDate(first?.date ?? "");
+    setMoveMeal(slotMealType ?? "dinner");
+  }
+  const moveIsNoop = moveDate === slotDate && moveMeal === slotMealType;
 
   return (
     <Sheet
@@ -182,7 +253,14 @@ export default function SlotPicker({
       onAction={onSave}
       busy={saving}
       footerNote={
-        selectedIds.length > 0 ? (
+        noteText ? (
+          <>
+            Saving puts this note in the slot instead of recipes ·{" "}
+            <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => onNoteChange?.("")}>
+              Clear note
+            </button>
+          </>
+        ) : selectedIds.length > 0 ? (
           <>
             Tap a recipe to add or remove ·{" "}
             <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => onChange([])}>
@@ -237,6 +315,47 @@ export default function SlotPicker({
         </>
       )}
 
+      {/* Words instead of a recipe. Shown above the recipes while nothing is
+          being searched for, since "we're out tonight" is answered before
+          browsing the jar, not after. A note and recipes are exclusive: the
+          page clears one when the other is chosen. */}
+      {canNote && (!searching || noteText) && (
+        <div className="pickl-slot-note-editor">
+          <ListSection>Not cooking from a recipe</ListSection>
+          <ChipRow label="Quick notes">
+            {NOTE_PRESETS.map((preset) => (
+              <Chip
+                key={preset}
+                label={preset}
+                active={noteText === preset}
+                onClick={() => onNoteChange?.(noteText === preset ? "" : preset)}
+              />
+            ))}
+          </ChipRow>
+          <div className="d-flex gap-2 align-items-center mt-2">
+            <StickyNote size={16} aria-hidden="true" className="text-body-secondary flex-shrink-0" />
+            <Form.Control
+              size="sm"
+              value={note}
+              maxLength={MAX_PLAN_NOTE_LENGTH}
+              onChange={(e) => onNoteChange?.(e.target.value)}
+              placeholder="Something else — At Grandma's, say"
+              aria-label="Note instead of a recipe"
+            />
+            {noteText && (
+              <Button size="sm" variant="outline-secondary" onClick={() => onNoteChange?.("")}>
+                Clear
+              </Button>
+            )}
+          </div>
+          {noteText && (
+            <p className="pickl-sheet-note mb-0 mt-1">
+              This slot will say <em>{noteText}</em>. Tap a recipe instead to plan a meal.
+            </p>
+          )}
+        </div>
+      )}
+
       {showSuggestions && favorites.length > 0 && (
         <>
           <ListSection>Your favorites</ListSection>
@@ -274,6 +393,65 @@ export default function SlotPicker({
         <p className="pickl-sheet-note mb-0 py-4">
           Nothing here matches. Clear the search or the filters to see all {pool.length}.
         </p>
+      )}
+
+      {/* The keyboard and phone way to move a meal; dragging on the grid is
+          the shortcut, never the only route. Works on what is saved, so it
+          closes the picker and any unsaved picks here are dropped. */}
+      {onMove && moveSources.length > 0 && moveTargets.length > 0 && (
+        <div className="pickl-slot-move">
+          <ListSection>Move a meal</ListSection>
+          {moveSources.map((source) => (
+            <div key={source.entryId} className="pickl-slot-move-row">
+              <div className="d-flex align-items-center gap-2">
+                <span className="flex-grow-1">{source.label}</span>
+                {movingId !== source.entryId && (
+                  <Button size="sm" variant="outline-secondary" onClick={() => startMove(source.entryId)}>
+                    Move to…
+                  </Button>
+                )}
+              </div>
+              {movingId === source.entryId && (
+                <div className="d-flex flex-wrap gap-2 align-items-end mt-2">
+                  <Form.Group controlId={`move-day-${source.entryId}`}>
+                    <Form.Label className="small mb-1">Day</Form.Label>
+                    <Form.Select size="sm" value={moveDate} onChange={(e) => setMoveDate(e.target.value)}>
+                      {moveTargets.map((t) => (
+                        <option key={t.date} value={t.date}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                  <Form.Group controlId={`move-meal-${source.entryId}`}>
+                    <Form.Label className="small mb-1">Meal</Form.Label>
+                    <Form.Select
+                      size="sm"
+                      value={moveMeal}
+                      onChange={(e) => setMoveMeal(e.target.value as MealType)}
+                    >
+                      {MEAL_OPTIONS.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                  <Button
+                    size="sm"
+                    disabled={moving || !moveDate || moveIsNoop}
+                    onClick={() => onMove(source.entryId, moveDate, moveMeal)}
+                  >
+                    {moving ? "Moving…" : "Move"}
+                  </Button>
+                  <Button size="sm" variant="link" onClick={() => setMovingId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       )}
     </Sheet>
   );

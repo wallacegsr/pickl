@@ -66,6 +66,20 @@ export async function GET(req: NextRequest) {
           status: ICalEventStatus.CONFIRMED,
         });
       }
+
+      // A note ("Eating out") gets an event of its own, titled with its words.
+      if (slot.note) {
+        const start = parseDateString(day.date);
+        start.setHours(MEAL_DEFAULT_HOUR[mealType] ?? 18, 0, 0, 0);
+        const end = new Date(start);
+        end.setHours(start.getHours() + 1);
+        calendar.createEvent({
+          start,
+          end,
+          summary: `${MEAL_LABELS[mealType]}: ${slot.note.text}`,
+          status: ICalEventStatus.CONFIRMED,
+        });
+      }
     }
   }
 

@@ -101,6 +101,7 @@ export const TOOLS = [
     title: "Get the meal plan",
     description:
       "What is planned for breakfast, lunch and dinner, day by day, and which meals are still empty. " +
+      'A meal can be a note instead of a recipe (e.g. "Eating out"); that meal is planned, not empty. ' +
       "Also tells you today's date.",
     inputSchema: {
       type: "object",
@@ -511,6 +512,12 @@ function getMealPlan(principal: ApiPrincipal, input: Record<string, unknown>): T
     const day = byDate.get(d);
     const meals = MEAL_TYPE_LIST.map((mealType) => {
       const planned = day?.meals[mealType].recipes ?? [];
+      const note = day?.meals[mealType].note;
+      // A note is a plan ("Eating out"), not a gap: said as what it is, and
+      // never listed among the empty meals an assistant might offer to fill.
+      if (planned.length === 0 && note) {
+        return `${MEAL_LABEL[mealType]}: "${note.text}" (a note, not a recipe)`;
+      }
       if (planned.length === 0) {
         if (d >= today) empty[mealType].push(weekdayOf(d));
         return `${MEAL_LABEL[mealType]}: nothing`;
@@ -605,6 +612,7 @@ function suggestMeals(principal: ApiPrincipal, input: Record<string, unknown>): 
   const lines = view.items.map((item) => {
     const where = `${weekdayOf(item.date)} ${item.date} ${item.mealType}: ${item.recipeName}`;
     if (item.state === "occupied") {
+      if (item.currentNote) return `- ${where} (would replace the note "${item.currentNote}")`;
       return item.replaces.length
         ? `- ${where} (would replace ${item.replaces.join(" + ")})`
         : `- ${where} (alongside ${item.current.join(" + ")})`;

@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { planEntrySchema } from "@/lib/validators";
-import { getWeekPlan, setPlanEntry } from "@/lib/plan";
+import { getWeekPlan, normalizePlanNote, setPlanEntry } from "@/lib/plan";
+import { attachMyCooks } from "@/lib/planRatings";
 import { viewerToday } from "@/lib/viewerToday";
 import { getWeekDays } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
@@ -26,11 +27,12 @@ export async function GET(req: NextRequest) {
   }
 
   ensureRecurringThrough(resolved.context.householdId, getWeekDays(week)[6]!.date);
-  const plan = getWeekPlan(
-    resolved.context.householdId,
-    week,
-    resolved.context.scope,
-    resolved.context.userId
+  // With the viewer's own ratings of the meals already eaten — the page does
+  // the same, so the grid looks the same after a refetch as on first load.
+  const plan = attachMyCooks(
+    getWeekPlan(resolved.context.householdId, week, resolved.context.scope, resolved.context.userId),
+    session.user.id,
+    await viewerToday()
   );
 
   return NextResponse.json({
@@ -56,7 +58,10 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  const { date, recipeIds, scope, mealType, userId } = parsed.data;
+  const { date, scope, mealType, userId } = parsed.data;
+  // A note wins over recipes: the slot holds one or the other.
+  const note = normalizePlanNote(parsed.data.note);
+  const recipeIds = note ? [] : parsed.data.recipeIds;
 
   // A day that has passed is history, and history is what the reports read.
   // Changing it now would rewrite what the household actually ate, so past
@@ -100,8 +105,9 @@ export async function PUT(req: NextRequest) {
     userId: resolved.context.userId,
     mealType,
     recipeIds,
+    note,
     actingUserId: session.user.id,
-    action: recipeIds.length > 0 ? "manual_set" : "manual_clear",
+    action: note ? "plan_note" : recipeIds.length > 0 ? "manual_set" : "manual_clear",
   });
 
   return NextResponse.json(updated);

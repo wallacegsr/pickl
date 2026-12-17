@@ -112,6 +112,34 @@ export function buildEventSummary(mealType: MealType, recipe: Recipe): string {
 }
 
 /**
+ * What one event in a slot mirrors: a planned recipe, or the slot's note
+ * ("Dinner: Eating out").
+ *
+ * Notes are pushed because they fit the link model exactly: a note is a
+ * plan_entries row like any recipe, so it gets its own event keyed on its own
+ * entry id, and replacing it with a recipe deletes that event like any recipe
+ * leaving the slot. Leaving them out would have made a calendar show an empty
+ * evening the plan knows is spoken for. A note event carries no description,
+ * includeDetail or not: there is no recipe to describe.
+ */
+export type SlotEventSource =
+  | { entryId: string; recipe: Recipe; note?: undefined }
+  | { entryId: string; recipe: null; note: string };
+
+function slotEventSources(
+  entries: { id: string; recipeId: string | null; note: string | null }[],
+  recipeOf: (recipeId: string | null) => Recipe | undefined
+): SlotEventSource[] {
+  const out: SlotEventSource[] = [];
+  for (const entry of entries) {
+    const recipe = recipeOf(entry.recipeId);
+    if (recipe) out.push({ entryId: entry.id, recipe });
+    else if (!entry.recipeId && entry.note) out.push({ entryId: entry.id, recipe: null, note: entry.note });
+  }
+  return out;
+}
+
+/**
  * The event description. Empty unless the target opts in via
  * includeDetail — by default nothing but the meal title leaves the app.
  */
@@ -224,7 +252,7 @@ export async function syncSlot(
   provider: CalendarProvider,
   date: string,
   mealType: MealType,
-  planned: { entryId: string; recipe: Recipe }[]
+  planned: SlotEventSource[]
 ): Promise<void> {
   const links = getLinksForSlot(target.id, date, mealType);
 
@@ -262,8 +290,8 @@ export async function syncSlot(
     deleteLinkById(link.id);
   }
 
-  for (const { entryId, recipe } of planned) {
-    await syncPlannedRecipe(target, provider, date, mealType, entryId, recipe, byEntry.get(entryId));
+  for (const source of planned) {
+    await syncPlannedRecipe(target, provider, date, mealType, source, byEntry.get(source.entryId));
   }
 }
 
@@ -272,10 +300,10 @@ async function syncPlannedRecipe(
   provider: CalendarProvider,
   date: string,
   mealType: MealType,
-  entryId: string,
-  recipe: Recipe,
+  source: SlotEventSource,
   link: { externalEventId: string; etag: string | null } | undefined
 ): Promise<void> {
+  const { entryId } = source;
   const { start, end } = getEventWindow(date, mealType);
   const input = {
     existingEventId: link?.externalEventId ?? null,
@@ -287,8 +315,10 @@ async function syncPlannedRecipe(
     slotKey: `${date}:${mealType}:${entryId}`,
     start,
     end,
-    summary: buildEventSummary(mealType, recipe),
-    description: buildEventDescription(target, recipe),
+    summary: source.recipe
+      ? buildEventSummary(mealType, source.recipe)
+      : `${MEAL_LABELS[mealType] ?? mealType}: ${source.note}`,
+    description: source.recipe ? buildEventDescription(target, source.recipe) : null,
   };
 
   let result: UpsertEventResult;
@@ -352,7 +382,7 @@ async function pushSlotToTarget(
   target: CalendarTarget,
   date: string,
   mealType: MealType,
-  planned: { entryId: string; recipe: Recipe }[]
+  planned: SlotEventSource[]
 ): Promise<void> {
   let account: CalendarAccount | null = null;
   try {
@@ -417,18 +447,10 @@ export async function pushPlanSlot(input: {
   // pushes the same set of recipes, and this runs after the plan write has
   // committed.
   const { getSlotEntries } = await import("@/lib/plan");
-  const planned = getSlotEntries(
-    input.householdId,
-    input.date,
-    input.scope,
-    input.userId ?? "",
-    input.mealType
-  )
-    .map((entry) => {
-      const recipe = getRecipe(entry.recipeId);
-      return recipe ? { entryId: entry.id, recipe } : null;
-    })
-    .filter((p): p is { entryId: string; recipe: Recipe } => p !== null);
+  const planned = slotEventSources(
+    getSlotEntries(input.householdId, input.date, input.scope, input.userId ?? "", input.mealType),
+    getRecipe
+  );
 
   await Promise.all(
     targets.map((target) =>
@@ -538,10 +560,20 @@ export async function resyncWeek(
       MEAL_TYPE_LIST.map((mealType) => ({
         date: day.date,
         mealType,
-        planned: day.meals[mealType].recipes.map(({ entryId, recipe }) => ({
-          entryId,
-          recipe,
-        })),
+        planned: [
+          ...day.meals[mealType].recipes.map(
+            ({ entryId, recipe }): SlotEventSource => ({ entryId, recipe })
+          ),
+          ...(day.meals[mealType].note
+            ? [
+                {
+                  entryId: day.meals[mealType].note!.entryId,
+                  recipe: null,
+                  note: day.meals[mealType].note!.text,
+                } satisfies SlotEventSource,
+              ]
+            : []),
+        ],
       }))
     );
 

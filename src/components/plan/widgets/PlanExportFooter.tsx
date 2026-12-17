@@ -2,6 +2,7 @@
 
 import { Button } from "react-bootstrap";
 import { usePlanContext } from "@/components/plan/PlanContext";
+import PlanWeekTools from "@/components/plan/PlanWeekTools";
 
 /**
  * Export actions for the meal plan, pinned to the bottom of the Meal plan
@@ -12,6 +13,10 @@ import { usePlanContext } from "@/components/plan/PlanContext";
  * they live with it. Rendered as a Card.Footer *outside* the widget's
  * scrolling body, so they stay put rather than scrolling away with a long
  * week.
+ *
+ * "Copy last week" and "Saved weeks" sit here too, on the left: like the
+ * exports they act on the whole week on screen. They hide themselves on a
+ * plan the viewer can only look at.
  */
 export default function PlanExportFooter() {
   const { week, scope, requestedUserId } = usePlanContext();
@@ -22,7 +27,8 @@ export default function PlanExportFooter() {
 
   return (
     <div className="d-flex flex-wrap gap-2 align-items-center">
-      <span className="text-body-secondary small me-1">Export this week:</span>
+      <PlanWeekTools />
+      <span className="text-body-secondary small me-1 ms-sm-auto">Export this week:</span>
       <Button
         size="sm"
         variant="outline-secondary"
