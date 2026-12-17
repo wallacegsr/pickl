@@ -1546,7 +1546,9 @@ a.pickl-slot-chip:focus-visible {
   min-height: 44px;
   white-space: normal;
   color: var(--bs-body-color);
+}
 
+/* ---------------------------------------------------------------------------
  * Recipe page: servings scaler, sticky ingredients, timers and cook mode
  * (src/components/recipes/ServingsScaler.tsx, RecipeCookingView.tsx,
  * CookTimers.tsx, CookMode.tsx). Also used by the public share page, /s/<token>.
@@ -1861,6 +1863,7 @@ button.pickl-timer-chip:focus-visible {
   to { opacity: 1; transform: none; }
 }
 
+/* ---------------------------------------------------------------------------
  * Meal plan: notes, moving meals, thumbnails, ratings and saved weeks
  * (src/components/plan/widgets/PlanGridWidget.tsx, SlotPicker.tsx,
  * PlanWeekTools.tsx).
@@ -1990,6 +1993,7 @@ button.pickl-timer-chip:focus-visible {
   }
 }
 
+/* ---------------------------------------------------------------------------
  * Shopping list: the Combined view (aisle groups, one row per food), the
  * "Already in the cupboard" group, pantry-staple chips and the row "⋯" menu.
  * Rows are at least 44px tall and the whole label is the tick target, since
