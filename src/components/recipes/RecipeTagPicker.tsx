@@ -75,7 +75,7 @@ export default function RecipeTagPicker({
         </Modal.Title>
       </Modal.Header>
       <Modal.Body>
-        <ButtonGroup className="mb-3" aria-label="Add or remove">
+        <ButtonGroup className="pickl-segmented mb-3" aria-label="Add or remove">
           <Button
             variant={mode === "add" ? "primary" : "outline-primary"}
             aria-pressed={mode === "add"}

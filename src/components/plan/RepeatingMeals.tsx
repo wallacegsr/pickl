@@ -365,7 +365,7 @@ export default function RepeatingMeals({
             </div>
 
             <Form.Label className="d-block">What to plan</Form.Label>
-            <ButtonGroup className="mb-2">
+            <ButtonGroup className="pickl-segmented mb-2">
               <ToggleButton
                 id="rm-kind-recipe"
                 type="radio"

@@ -529,7 +529,7 @@ export default function ShoppingListPanel({
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
           {!bare && <Card.Title className="mb-0">🛒 Shopping List</Card.Title>}
           <div className="d-flex flex-wrap gap-2">
-            <ButtonGroup aria-label="Which days">
+            <ButtonGroup className="pickl-segmented" aria-label="Which days">
               <ToggleButton
                 id={`${ids}-mode-today`}
                 type="radio"
@@ -555,7 +555,7 @@ export default function ShoppingListPanel({
                 Full Week
               </ToggleButton>
             </ButtonGroup>
-            <ButtonGroup aria-label="How the list is arranged">
+            <ButtonGroup className="pickl-segmented" aria-label="How the list is arranged">
               <ToggleButton
                 id={`${ids}-view-meal`}
                 type="radio"

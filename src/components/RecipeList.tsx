@@ -455,7 +455,7 @@ export default function RecipeList({
                 </option>
               ))}
             </Form.Select>
-            <ButtonGroup size="sm" aria-label="Layout">
+            <ButtonGroup size="sm" className="pickl-segmented" aria-label="Layout">
               <Button
                 variant={view === "cards" ? "secondary" : "outline-secondary"}
                 aria-pressed={view === "cards"}

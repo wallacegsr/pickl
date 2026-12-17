@@ -36,7 +36,17 @@ function initialFor(name?: string | null, email?: string | null) {
  * the aria-expanded/aria-haspopup wiring, so this component only supplies the
  * contents.
  */
-export default function UserMenu() {
+export default function UserMenu({
+  placement = "bar",
+}: {
+  /**
+   * "bar": the avatar alone, in the phone's top bar, opening downward.
+   * "sidebar": avatar and name as a row at the foot of the desk sidebar,
+   * opening upward. Both are rendered (CSS shows one per width), so the menu
+   * contents below are shared.
+   */
+  placement?: "bar" | "sidebar";
+} = {}) {
   const { data: session } = useSession();
   const user = session?.user;
   const userId = user?.id ?? null;
@@ -89,17 +99,23 @@ export default function UserMenu() {
   const initial = initialFor(user?.name, user?.email);
 
   return (
-    <Dropdown align="end">
+    <Dropdown align={placement === "sidebar" ? "start" : "end"} drop={placement === "sidebar" ? "up" : "down"}>
       <Dropdown.Toggle
         // bsPrefix drops the `dropdown-toggle` class, and with it the caret —
         // the avatar circle is the whole affordance.
-        bsPrefix="pickl-avatar-toggle"
-        id="pickl-user-menu"
+        bsPrefix={placement === "sidebar" ? "pickl-avatar-toggle pickl-sidebar-user" : "pickl-avatar-toggle"}
+        id={`pickl-user-menu-${placement}`}
         aria-label={`Account menu for ${user?.name || user?.email || "your account"}`}
+        title={placement === "sidebar" ? user?.name || user?.email || undefined : undefined}
       >
         <span className="pickl-avatar" aria-hidden="true">
           {initial}
         </span>
+        {placement === "sidebar" && (
+          <span className="pickl-sidebar-label pickl-sidebar-user-name" aria-hidden="true">
+            {user?.name || user?.email || "Account"}
+          </span>
+        )}
       </Dropdown.Toggle>
 
       <Dropdown.Menu className="pickl-user-menu shadow">

@@ -170,7 +170,7 @@ export default function SpinTagPicker({
       {selected.length >= 2 && (
         <div className="d-flex align-items-center gap-2 mt-2 small">
           <span className="text-body-secondary">A pick needs</span>
-          <ButtonGroup size="sm" aria-label="How tags combine">
+          <ButtonGroup size="sm" className="pickl-segmented" aria-label="How tags combine">
             <Button
               variant={match === "all" ? "secondary" : "outline-secondary"}
               aria-pressed={match === "all"}

@@ -130,6 +130,25 @@ $pagination-active-bg: $primary;
 $pagination-active-border-color: $primary;
 $carousel-dark-indicator-active-bg: $gray-900;
 
+// --- Shape and type ---------------------------------------------------------
+// Softer corners and a lighter hand with decoration. Links are told apart by
+// colour and underline on hover, so a screen of actions ("Reset", "Dismiss")
+// is not a screen of underlines; links inside running text get theirs back in
+// globals.css. Headings at 600 rather than 500 carry a page without needing to
+// be large.
+$border-radius: 0.5rem;
+$border-radius-sm: 0.375rem;
+$border-radius-lg: 0.75rem;
+$border-radius-xl: 1rem;
+$link-decoration: none;
+$link-hover-decoration: underline;
+$btn-font-weight: 500;
+$headings-font-weight: 600;
+$card-cap-bg: transparent;
+$card-cap-padding-y: 0.75rem;
+$dropdown-padding-y: 0.375rem;
+$dropdown-item-padding-y: 0.375rem;
+
 // Navbar: the dark variant is the app's chrome, so it gets the deep jar green
 // rather than Bootstrap's near-black.
 $navbar-dark-color: rgba($white, 0.78);
@@ -175,6 +194,200 @@ $navbar-dark-active-color: $white;
 
 .table-warning a {
   color: shade-color($primary, 25%);
+}
+
+// ---------------------------------------------------------------------------
+// Quiet controls
+//
+// A screen has one solid button: the thing to do next. Everything else is
+// tonal: a faint fill of the text colour and no outline. The outline variants
+// are restyled here rather than renamed at every call site, so all of them
+// change together and a new one is right by default:
+//
+//   outline-secondary  neutral tonal ("Import", "Copy", "Saved weeks")
+//   outline-primary    green tonal, for a secondary action that is still
+//                      on-brand ("Edit")
+//   outline-success    the same, in leaf green
+//   outline-danger     red text, no fill until hovered: present, not shouting
+//
+// Every value is a theme variable, so all of this follows each palette in
+// both light and dark without a separate block.
+// ---------------------------------------------------------------------------
+
+@mixin pickl-tonal($ink, $fill, $fill-hover, $fill-active) {
+  --bs-btn-color: #{$ink};
+  --bs-btn-bg: #{$fill};
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #{$ink};
+  --bs-btn-hover-bg: #{$fill-hover};
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: #{$ink};
+  --bs-btn-active-bg: #{$fill-active};
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-bg: rgba(var(--bs-emphasis-color-rgb), 0.04);
+  --bs-btn-disabled-border-color: transparent;
+}
+
+.btn-outline-secondary {
+  @include pickl-tonal(
+    var(--bs-emphasis-color),
+    rgba(var(--bs-emphasis-color-rgb), 0.06),
+    rgba(var(--bs-emphasis-color-rgb), 0.11),
+    rgba(var(--bs-emphasis-color-rgb), 0.16)
+  );
+}
+
+.btn-outline-primary {
+  @include pickl-tonal(
+    var(--bs-primary-text-emphasis),
+    rgba(var(--bs-primary-rgb), 0.12),
+    rgba(var(--bs-primary-rgb), 0.18),
+    rgba(var(--bs-primary-rgb), 0.24)
+  );
+}
+
+.btn-outline-success {
+  @include pickl-tonal(
+    var(--bs-success-text-emphasis),
+    rgba(var(--bs-success-rgb), 0.14),
+    rgba(var(--bs-success-rgb), 0.2),
+    rgba(var(--bs-success-rgb), 0.26)
+  );
+}
+
+.btn-outline-danger {
+  @include pickl-tonal(
+    var(--bs-danger-text-emphasis),
+    transparent,
+    rgba(var(--bs-danger-rgb), 0.12),
+    rgba(var(--bs-danger-rgb), 0.18)
+  );
+}
+
+// A link-styled button is an action, not a citation.
+.btn-link {
+  --bs-btn-font-weight: 500;
+}
+
+// Segmented control: two to four mutually exclusive choices ("Today | Full
+// week", "Tiles | List"). One tonal track, and the chosen segment a raised
+// tile on it, which reads as "selected" without a second colour. Works with
+// both ways the app builds these: ToggleButtons (.btn-check + .btn) and plain
+// Buttons that swap between `secondary` and `outline-secondary`.
+.pickl-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--bs-border-radius);
+  background: rgba(var(--bs-emphasis-color-rgb), 0.07);
+
+  > .btn {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-bg: rgba(var(--bs-emphasis-color-rgb), 0.06);
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-color: var(--bs-secondary-color);
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-padding-y: 0.25rem;
+    --bs-btn-padding-x: 0.75rem;
+    border-radius: var(--bs-border-radius-sm) !important;
+    margin-left: 0 !important;
+  }
+
+  > .btn-check:checked + .btn,
+  > .btn.active,
+  > .btn-secondary,
+  > .btn-primary {
+    --bs-btn-active-bg: var(--bs-body-bg);
+    background: var(--bs-body-bg);
+    color: var(--bs-emphasis-color);
+    border-color: transparent;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(var(--bs-emphasis-color-rgb), 0.06);
+  }
+
+  > .btn-check:focus-visible + .btn {
+    box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+  }
+}
+
+// Tabs as a line under the current one, not boxes: the Household / Private
+// and House Jar / Secret Stash switches are where-am-I, not containers.
+.nav-tabs {
+  --bs-nav-tabs-border-width: 0;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--bs-border-color);
+
+  .nav-link {
+    margin-bottom: -1px;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    font-weight: 500;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--bs-emphasis-color);
+      border-bottom-color: var(--bs-border-color);
+      text-decoration: none;
+    }
+
+    &.active {
+      background: none;
+      color: var(--bs-emphasis-color);
+      border-bottom-color: var(--bs-primary);
+    }
+  }
+}
+
+// Surfaces. A card is a sheet of paper lifted off the page: a touch lighter
+// than the page in light mode, a touch lighter again in dark, with a hairline
+// rather than a rule, and its header is just a title over the content.
+// color-mix keeps it relative to whatever page colour the palette chose.
+:root,
+[data-bs-theme="light"] {
+  --pickl-surface: color-mix(in srgb, var(--bs-body-bg) 30%, #fff);
+  --pickl-surface-shadow: 0 1px 2px rgba(20, 30, 20, 0.05), 0 1px 1px rgba(20, 30, 20, 0.03);
+}
+
+[data-bs-theme="dark"] {
+  --pickl-surface: color-mix(in srgb, var(--bs-body-bg) 94%, #fff);
+  --pickl-surface-shadow: none;
+}
+
+.card {
+  --bs-card-bg: var(--pickl-surface);
+  --bs-card-border-color: var(--bs-border-color-translucent);
+  box-shadow: var(--pickl-surface-shadow);
+
+  > .card-header {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  // Tables and lists inside a card sit on its surface, not on the page's.
+  .table {
+    --bs-table-bg: transparent;
+  }
+
+  .list-group {
+    --bs-list-group-bg: transparent;
+  }
+}
+
+.dropdown-menu {
+  --bs-dropdown-border-color: var(--bs-border-color-translucent);
+  --bs-dropdown-bg: var(--pickl-surface);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
+}
+
+.modal,
+.offcanvas {
+  --bs-modal-bg: var(--pickl-surface);
+  --bs-offcanvas-bg: var(--pickl-surface);
 }
 
 // ---------------------------------------------------------------------------

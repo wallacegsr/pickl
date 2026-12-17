@@ -127,7 +127,7 @@ export default function RecipeFilters({
       <fieldset>
         <legend className="fs-6 fw-semibold mb-1">Tags</legend>
         {query.tags.length >= 2 && (
-          <ButtonGroup size="sm" className="mb-2" aria-label="How tags combine">
+          <ButtonGroup size="sm" className="pickl-segmented mb-2" aria-label="How tags combine">
             <Button
               variant={query.tagMatch === "all" ? "secondary" : "outline-secondary"}
               aria-pressed={query.tagMatch === "all"}
