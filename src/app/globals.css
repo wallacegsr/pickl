@@ -1452,3 +1452,41 @@ a.pickl-slot-chip:focus-visible {
 .table > tbody > tr > td {
   border-top-color: var(--bs-border-color);
 }
+
+/* ---------------------------------------------------------------------------
+ * Ratings ("We made it"): the tappable stars in CookRatingSheet and the
+ * read-only ones beside a recipe. Warning yellow rather than a palette colour,
+ * because stars are read as stars in every palette; the "off" stars use the
+ * border colour so they stay visible in dark mode without competing.
+ * ------------------------------------------------------------------------- */
+.pickl-stars {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.pickl-star {
+  border: 0;
+  background: none;
+  padding: 0.125rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--bs-border-color);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--bs-border-radius);
+}
+.pickl-star.is-on {
+  color: var(--bs-warning);
+}
+.pickl-star:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+.pickl-stars-static {
+  color: var(--bs-warning);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.pickl-stars-off {
+  color: var(--bs-border-color);
+}

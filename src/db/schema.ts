@@ -107,6 +107,13 @@ export const households = sqliteTable("households", {
    * at once without deleting them.
    */
   apiAccess: integer("api_access", { mode: "boolean" }).notNull().default(false),
+  /**
+   * Whether recipes may be shared by public link (recipe_share_links). Off by
+   * default, like apiAccess: a public link puts a recipe where anyone holding
+   * the URL can read it, so a household admin opts in. Turning it off stops
+   * every existing link from opening without deleting them.
+   */
+  recipeSharing: integer("recipe_sharing", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -227,6 +234,14 @@ export const recipes = sqliteTable("recipes", {
   prepTimeMinutes: integer("prep_time_minutes"),
   cookTimeMinutes: integer("cook_time_minutes"),
   servings: integer("servings"),
+  // Nutrition, PER SERVING, typed in or read from a recipe site's structured
+  // data on import. Stored rather than computed: Pickl has no food database
+  // to compute it from, and a number the source published is better than a
+  // guess. All optional; most recipes will have none.
+  caloriesPerServing: integer("calories_per_serving"),
+  proteinGrams: integer("protein_grams"),
+  carbsGrams: integer("carbs_grams"),
+  fatGrams: integer("fat_grams"),
   sourceUrl: text("source_url"),
   notes: text("notes"),
   // 'shared' (in the household pool, admin-managed) | 'private' (owned by one user)
@@ -393,6 +408,16 @@ export const recipeImages = sqliteTable(
     // the recipe already has.
     sha256: text("sha256").notNull(),
     data: blob("data", { mode: "buffer" }).notNull(),
+    /**
+     * A small copy (about 320 px on its long edge) for tiles, the picker and
+     * the plan grid, which would otherwise each pull a 1600 px photo to draw a
+     * 48 px square. Made in the browser when the photo is added, as the full
+     * size one is, since the server has no image library to make it with.
+     * Null for photos added before thumbnails existed; those fall back to the
+     * full image.
+     */
+    thumb: blob("thumb", { mode: "buffer" }),
+    thumbContentType: text("thumb_content_type"),
     createdByUserId: text("created_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -444,6 +469,17 @@ export const planEntries = sqliteTable(
     recurringId: text("recurring_id").references(() => recurringMeals.id, {
       onDelete: "set null",
     }),
+    /**
+     * A slot that holds words instead of a recipe: "Eating out", "At
+     * Grandma's", "Leftovers". Such a row has `recipeId` null and this set;
+     * a recipe row never has it set. At most one per slot, kept so by
+     * setPlanEntry rather than an index, since the unique index below cannot
+     * see rows whose recipeId is null.
+     *
+     * A note row counts as the slot being planned: Weekly Picks leaves it
+     * alone, and nothing about it reaches the shopping list.
+     */
+    note: text("note"),
     // Who last created/edited this entry (always populated, for audit —
     // distinct from `userId` above, which is the *ownership/scoping* key).
     createdByUserId: text("created_by_user_id").references(() => users.id),
@@ -1157,3 +1193,186 @@ export const planSuggestions = sqliteTable(
 );
 
 export type PlanSuggestion = typeof planSuggestions.$inferSelect;
+
+/**
+ * "We made it": one person's record of cooking a recipe, with an optional
+ * rating and note.
+ *
+ * Per person, like favourites: two people can rate the same dinner
+ * differently, and an average of the household's ratings is what the shake
+ * leans on (src/lib/cookLog.ts). A rating is 1–5, or null for "cooked it, no
+ * opinion".
+ *
+ * `planEntryId` ties the record to the planned meal it came from, when it came
+ * from one, so the plan can show which past meals are already rated and the
+ * same person cannot rate one dinner twice. SET NULL rather than cascade: a
+ * meal taken off the plan later does not un-cook it. A record logged from the
+ * recipe page has no entry, and SQLite treats those NULLs as distinct, so the
+ * unique index does not limit them.
+ *
+ * Readable by anyone who can read the recipe, which is the rule the recipe
+ * page and the API both apply before listing these.
+ */
+export const recipeCooks = sqliteTable(
+  "recipe_cooks",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    planEntryId: text("plan_entry_id").references(() => planEntries.id, {
+      onDelete: "set null",
+    }),
+    /** The day it was cooked, YYYY-MM-DD, in the cook's own time zone. */
+    date: text("date").notNull(),
+    rating: integer("rating"),
+    note: text("note"),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    userPlanEntry: unique().on(table.userId, table.planEntryId),
+    householdRecipe: index("recipe_cooks_household_recipe_idx").on(table.householdId, table.recipeId),
+    householdDate: index("recipe_cooks_household_date_idx").on(table.householdId, table.date),
+  })
+);
+
+export type RecipeCook = typeof recipeCooks.$inferSelect;
+
+/**
+ * A saved week: "Normal school week", "Christmas". Applying one writes its
+ * meals into a chosen week's empty slots through setPlanEntry, like any other
+ * change, so a template is a starting point, never a standing rule — that is
+ * what repeating meals are for.
+ *
+ * Belongs to one calendar, keyed like plan_entries ('' for shared). `items` is
+ * JSON: [{ weekday: 0–6, mealType, recipeIds: string[], note: string | null }].
+ * Read and written whole, never queried into, as with plan_suggestions.
+ * Recipe ids that no longer exist are skipped when the template is applied.
+ */
+export const planTemplates = sqliteTable(
+  "plan_templates",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull().default("shared"),
+    userId: text("user_id").notNull().default(""),
+    name: text("name").notNull(),
+    items: text("items").notNull(),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    calendar: index("plan_templates_calendar_idx").on(table.householdId, table.scope, table.userId),
+  })
+);
+
+export type PlanTemplate = typeof planTemplates.$inferSelect;
+
+/**
+ * Things the household always has — salt, oil, pepper — which the shopping
+ * list ticks off on its own wherever a recipe asks for them.
+ *
+ * Household-wide, for both the household's list and each private one: the
+ * salt in the cupboard does not belong to one calendar. `nameKey` is the
+ * food key from src/lib/ingredientParse.ts, which is what ingredient lines
+ * are matched on.
+ */
+export const pantryStaples = sqliteTable(
+  "pantry_staples",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    householdNameKey: unique().on(table.householdId, table.nameKey),
+  })
+);
+
+export type PantryStaple = typeof pantryStaples.$inferSelect;
+
+/**
+ * Which aisle a food belongs in, where the household has corrected the
+ * built-in guess (src/lib/aisles.ts). Only corrections are stored; a food
+ * with no row here uses the guess.
+ */
+export const shoppingAisles = sqliteTable(
+  "shopping_aisles",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    foodKey: text("food_key").notNull(),
+    aisle: text("aisle").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    householdFood: unique().on(table.householdId, table.foodKey),
+  })
+);
+
+/**
+ * A public, read-only link to one recipe. Opens only while the household has
+ * recipeSharing on.
+ *
+ * The token is stored as it is, not hashed, unlike every other token here.
+ * Those open an account; this opens one recipe, and anyone holding this
+ * database already holds the recipe itself, so a hash would protect nothing
+ * while costing the owner the ability to copy the link again later. One link
+ * per recipe: making a new one replaces it, which is how a leaked link is
+ * withdrawn.
+ */
+export const recipeShareLinks = sqliteTable(
+  "recipe_share_links",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    recipeId: text("recipe_id")
+      .notNull()
+      .unique()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  }
+);
+
+export type RecipeShareLink = typeof recipeShareLinks.$inferSelect;

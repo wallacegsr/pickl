@@ -60,7 +60,12 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   }
 }
 
-/** Where a stored photo is served from, for an <img>. */
-export function recipePhotoUrl(recipeId: string, photoId: string): string {
-  return `/api/recipes/${encodeURIComponent(recipeId)}/images/${encodeURIComponent(photoId)}`;
+/**
+ * Where a stored photo is served from, for an <img>. `thumb` asks for the
+ * small copy (about 320 px) made when it was added; a photo from before
+ * thumbnails existed is served full size instead, so the URL always works.
+ */
+export function recipePhotoUrl(recipeId: string, photoId: string, opts: { thumb?: boolean } = {}): string {
+  const base = `/api/recipes/${encodeURIComponent(recipeId)}/images/${encodeURIComponent(photoId)}`;
+  return opts.thumb ? `${base}?size=thumb` : base;
 }

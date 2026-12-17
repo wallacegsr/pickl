@@ -56,6 +56,24 @@ export function countRecipePhotos(recipeIds: string[]): Map<string, number> {
   return counts;
 }
 
+/**
+ * Each recipe's cover photo id (the first by position), for the ones that have
+ * a photo — what tiles, the picker and the plan grid draw a thumbnail from.
+ * One query for the whole list.
+ */
+export function coverPhotoIds(recipeIds: string[]): Map<string, string> {
+  const covers = new Map<string, string>();
+  if (recipeIds.length === 0) return covers;
+  const rows = db
+    .select({ id: recipeImages.id, recipeId: recipeImages.recipeId })
+    .from(recipeImages)
+    .where(inArray(recipeImages.recipeId, [...new Set(recipeIds)]))
+    .orderBy(asc(recipeImages.recipeId), asc(recipeImages.position), asc(recipeImages.createdAt))
+    .all();
+  for (const row of rows) if (!covers.has(row.recipeId)) covers.set(row.recipeId, row.id);
+  return covers;
+}
+
 /** One photo with its bytes, if it belongs to this recipe. */
 export function getRecipePhotoFile(recipeId: string, photoId: string) {
   return db

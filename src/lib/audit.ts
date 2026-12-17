@@ -89,7 +89,32 @@ export type AuditAction =
   | "api_token_create"
   | "api_token_revoke"
   // A household admin changing the time zone or turning API access on or off.
-  | "household_settings";
+  | "household_settings"
+  // A slot given words instead of a recipe ("Eating out"), or those words
+  // changed or removed. `notes` carries the words.
+  | "plan_note"
+  // A meal dragged (or "Move to…"'d) from one slot to another. Recorded once,
+  // on the destination, with the source date and meal in `notes`.
+  | "plan_move"
+  // Last week's meals copied into this week's empty slots, or a saved week
+  // applied. One row per meal placed, as with a shake.
+  | "plan_copy_week"
+  | "plan_template_apply"
+  // Saved weeks themselves.
+  | "plan_template_create"
+  | "plan_template_delete"
+  // "We made it": a cook recorded, its rating or note changed, or removed.
+  | "recipe_cook"
+  | "recipe_cook_delete"
+  // Things the household always has, ticked off the shopping list on their own.
+  | "pantry_staple_add"
+  | "pantry_staple_delete"
+  // A public link to one recipe made (or replaced), or withdrawn.
+  | "recipe_share_create"
+  | "recipe_share_revoke"
+  // Something an assistant put on the shopping list through /api/mcp,
+  // recorded as the token's owner with the token named in `notes`.
+  | "shopping_assistant_add";
 
 export interface LogAuditEntryInput {
   userId: string;
