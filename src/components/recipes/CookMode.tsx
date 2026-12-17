@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal } from "react-bootstrap";
 import { ChevronLeft, ChevronRight, List, X } from "lucide-react";
 import { CookTimerTray, TimerChips } from "./CookTimers";
@@ -79,6 +79,27 @@ export default function CookMode({
     if (next >= 0 && next < count) onStep(next);
   };
 
+  // ← and → step through the method. On the window rather than the Modal:
+  // react-bootstrap doesn't put an onKeyDown prop on the element that has
+  // focus, so the keys never arrived. The ref keeps one listener per opening
+  // while it always sees the current step.
+  const goRef = useRef(go);
+  useLayoutEffect(() => {
+    goRef.current = go;
+  });
+  useEffect(() => {
+    if (!show) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // Alt+← is the browser's Back
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (e.key === "ArrowRight") goRef.current(1);
+      else if (e.key === "ArrowLeft") goRef.current(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [show]);
+
   function rate() {
     onExit();
     cookLog?.openForCook();
@@ -92,12 +113,6 @@ export default function CookMode({
       animation={!reducedMotion}
       className="pickl-cook-mode"
       aria-label={`Cooking ${recipeName}`}
-      onKeyDown={(e: React.KeyboardEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.closest("input, textarea, select")) return;
-        if (e.key === "ArrowRight") go(1);
-        if (e.key === "ArrowLeft") go(-1);
-      }}
     >
       <div className="pickl-cook-head">
         <button type="button" className="btn btn-outline-secondary pickl-cook-btn" onClick={onExit}>
