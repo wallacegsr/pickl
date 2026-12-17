@@ -117,6 +117,16 @@ export async function PUT(req: NextRequest, props: Params) {
       prepTimeMinutes: data.prepTimeMinutes ?? null,
       cookTimeMinutes: data.cookTimeMinutes ?? null,
       servings: data.servings ?? null,
+      // Nutrition is the one group where "absent" keeps what is stored rather
+      // than clearing it: these fields arrived after API clients, the assistant
+      // and older cached copies of the form already sent full updates, and a
+      // client that has never heard of nutrition must not wipe it on every
+      // save. An explicit null still clears.
+      caloriesPerServing:
+        data.caloriesPerServing === undefined ? existing.caloriesPerServing : data.caloriesPerServing,
+      proteinGrams: data.proteinGrams === undefined ? existing.proteinGrams : data.proteinGrams,
+      carbsGrams: data.carbsGrams === undefined ? existing.carbsGrams : data.carbsGrams,
+      fatGrams: data.fatGrams === undefined ? existing.fatGrams : data.fatGrams,
       sourceUrl: data.sourceUrl || null,
       notes: data.notes || null,
       visibility: data.visibility,

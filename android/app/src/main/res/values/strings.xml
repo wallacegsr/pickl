@@ -20,6 +20,7 @@
     <string name="download_failed">Could not start that download.</string>
     <string name="no_app_to_open_link">No app can open that link.</string>
     <string name="no_app_to_pick_file">No app on this phone can choose a file.</string>
+    <string name="share_no_link">There was no link in what you shared. Share a recipe page from your browser.</string>
 
     <string name="version_stamp">Version %1$s</string>
 </resources>

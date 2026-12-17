@@ -28,6 +28,11 @@ export interface RecipeDraft {
   servings: string;
   sourceUrl: string;
   notes: string;
+  /** Per serving, as the recipe form's nutrition fields take them. */
+  caloriesPerServing: string;
+  proteinGrams: string;
+  carbsGrams: string;
+  fatGrams: string;
 }
 
 /** Headings that mark the start of an ingredient list. */
@@ -70,6 +75,24 @@ const COOK_LINE = /\b(?:cook(?:ing)?|bake|baking|total|inactive)\s*(?:time)?\s*[
 const SERVES_LINE = /\b(?:serves|servings?|yields?|makes)\s*[:\-]?\s*(.+)$/i;
 
 const URL_ONLY = /^\s*(https?:\/\/\S+)\s*$/i;
+
+/**
+ * "Calories: 350", "Protein 20g", "Carbs: 45 g", "Fat: 12g" — the whole line
+ * and nothing else, so "fat-free yoghurt" or "2 tbsp fat" never match. Taken
+ * as per serving, which is how a recipe states them.
+ */
+const NUTRITION_LINE =
+  /^(calories|kcal|energy|protein|carbs|carbohydrates?|fat|total fat)\s*[:\-]?\s*(\d{1,5}(?:\.\d+)?)\s*(kcal|cal|calories|g|grams)?\s*$/i;
+
+type NutritionField = "caloriesPerServing" | "proteinGrams" | "carbsGrams" | "fatGrams";
+
+function nutritionField(label: string): NutritionField {
+  const l = label.toLowerCase();
+  if (l === "protein") return "proteinGrams";
+  if (l.startsWith("carb")) return "carbsGrams";
+  if (l.includes("fat")) return "fatGrams";
+  return "caloriesPerServing";
+}
 
 /**
  * Minutes out of a human duration: "1 hr 10 mins", "90 minutes", "1.5 hours".
@@ -115,6 +138,10 @@ const EMPTY: RecipeDraft = {
   servings: "",
   sourceUrl: "",
   notes: "",
+  caloriesPerServing: "",
+  proteinGrams: "",
+  carbsGrams: "",
+  fatGrams: "",
 };
 
 /**
@@ -134,6 +161,7 @@ export function parseRecipeText(input: string): RecipeDraft {
   let prep: number | null = null;
   let cook: number | null = null;
   let servings: number | null = null;
+  const nutrition: Partial<Record<NutritionField, string>> = {};
   const kept: string[] = [];
 
   for (const line of rawLines) {
@@ -170,6 +198,15 @@ export function parseRecipeText(input: string): RecipeDraft {
       const parsed = parseServings(servesMatch[1]);
       if (parsed !== null) {
         servings = parsed;
+        continue;
+      }
+    }
+
+    const nutritionMatch = trimmed.match(NUTRITION_LINE);
+    if (nutritionMatch) {
+      const field = nutritionField(nutritionMatch[1]);
+      if (nutrition[field] === undefined) {
+        nutrition[field] = String(Math.round(Number(nutritionMatch[2])));
         continue;
       }
     }
@@ -294,5 +331,9 @@ export function parseRecipeText(input: string): RecipeDraft {
     servings: servings === null ? "" : String(servings),
     sourceUrl,
     notes: tidy(notes),
+    caloriesPerServing: nutrition.caloriesPerServing ?? "",
+    proteinGrams: nutrition.proteinGrams ?? "",
+    carbsGrams: nutrition.carbsGrams ?? "",
+    fatGrams: nutrition.fatGrams ?? "",
   };
 }

@@ -80,6 +80,11 @@ export async function GET(req: NextRequest) {
     prepTimeMinutes: r.prepTimeMinutes,
     cookTimeMinutes: r.cookTimeMinutes,
     servings: r.servings,
+    // Per serving. Null when unknown, which the importer reads back as null.
+    caloriesPerServing: r.caloriesPerServing,
+    proteinGrams: r.proteinGrams,
+    carbsGrams: r.carbsGrams,
+    fatGrams: r.fatGrams,
     sourceUrl: r.sourceUrl ?? "",
     notes: r.notes ?? "",
     visibility: r.visibility,
