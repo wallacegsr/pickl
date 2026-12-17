@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { viewerToday } from "@/lib/viewerToday";
-import { buildShoppingListWeek } from "@/lib/shoppingList";
+import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
 import { listExtras } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
+import { buildCombinedList, daysWithoutStaples } from "@/lib/shoppingCombine";
 import {
+  buildCombinedCsv,
+  buildCombinedText,
   buildShoppingListCsv,
   buildShoppingListText,
   shoppingListFilename,
@@ -25,6 +28,11 @@ import {
  *
  * Read access only, matching GET /api/shopping-list: exporting a checklist
  * discloses nothing the panel does not already show.
+ *
+ * `view` follows the panel's By meal | Combined switch: `meal` (the default,
+ * and the file this route has always produced) or `combined`, by aisle.
+ * Either way, lines a pantry staple covers are left out — they are not
+ * things to buy.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -43,6 +51,11 @@ export async function GET(req: NextRequest) {
   const formatParam = params.get("format") || "txt";
   if (formatParam !== "txt" && formatParam !== "csv") {
     return NextResponse.json({ error: "Invalid format" }, { status: 400 });
+  }
+
+  const viewParam = params.get("view") || "meal";
+  if (viewParam !== "meal" && viewParam !== "combined") {
+    return NextResponse.json({ error: "Invalid view" }, { status: 400 });
   }
 
   const resolved = resolvePlanContext(
@@ -71,10 +84,17 @@ export async function GET(req: NextRequest) {
   // Extras belong to the week rather than a day, so "today" includes them too:
   // they are what this trip to the shop is for.
   const extras = listExtras(resolved.context, week);
-  const body =
-    formatParam === "csv" ? buildShoppingListCsv(days, extras) : buildShoppingListText(days, extras);
+  const { staples, aisleCorrections } = shoppingListSupport(resolved.context.householdId);
+  let body: string;
+  if (viewParam === "combined") {
+    const list = buildCombinedList(days, extras, { staples, aisleCorrections });
+    body = formatParam === "csv" ? buildCombinedCsv(list) : buildCombinedText(list);
+  } else {
+    const toBuy = daysWithoutStaples(days, staples);
+    body = formatParam === "csv" ? buildShoppingListCsv(toBuy, extras) : buildShoppingListText(toBuy, extras);
+  }
   const mime = formatParam === "csv" ? "text/csv" : "text/plain";
-  const filename = shoppingListFilename(week, modeParam, formatParam);
+  const filename = shoppingListFilename(week, modeParam, formatParam, viewParam);
 
   return new NextResponse(body, {
     headers: {

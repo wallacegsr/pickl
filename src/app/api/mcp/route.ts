@@ -20,8 +20,9 @@ import { APP_VERSION } from "@/lib/version";
  * than a Web Request.
  *
  * Auth is an "assistant" API token, as a Bearer header or as `?key=` in the
- * URL for clients that cannot add headers. It can read and suggest; it cannot
- * change the plan (see src/lib/suggestions.ts).
+ * URL for clients that cannot add headers. It can read, suggest meals, and add
+ * things to the shopping list; it cannot change the plan (see
+ * src/lib/suggestions.ts and src/lib/assistant/shoppingTool.ts).
  */
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -32,7 +33,8 @@ const INSTRUCTIONS =
   "(pass what's on hand as `ingredients`), get_meal_plan to see what is planned and what is empty, " +
   "and suggest_meals to propose recipes for days. Suggestions wait in Pickl for a person to " +
   "accept them; tell the user that rather than saying the meals are planned. Use recipe ids from " +
-  "find_recipes when suggesting.";
+  "find_recipes when suggesting. Use add_to_shopping_list when someone says they need or are out of " +
+  "something; that goes on the list straight away.";
 
 type JsonRpcId = string | number | null;
 interface JsonRpcMessage {

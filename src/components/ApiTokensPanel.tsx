@@ -26,7 +26,7 @@ const SCOPE_HELP: Record<ApiTokenRow["scope"], string> = {
     "Also decides today's meal, fills the week, and ticks off or adds to the shopping list.",
   feed: "A link for Home Assistant's Remote Calendar or any calendar app. Opens the calendar feed and nothing else.",
   assistant:
-    "A link for a voice or chat assistant (Home Assistant, Claude and others that support MCP). It can look up recipes and the plan, and suggest meals for you to accept here. It changes nothing on its own.",
+    "A link for a voice or chat assistant (Home Assistant, Claude and others that support MCP). It can look up recipes and the plan, suggest meals for you to accept here, and add things to the shopping list. It can't change the plan on its own.",
 };
 
 /** The link a token is handed out as, for the scopes that travel in a URL. */

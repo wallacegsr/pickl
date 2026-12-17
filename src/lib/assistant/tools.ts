@@ -22,6 +22,7 @@ import {
   type SuggestionItem,
 } from "@/lib/suggestions";
 import { attachTagsToRecipe } from "@/lib/tags";
+import { ADD_TO_SHOPPING_LIST_TOOL, addToShoppingList } from "@/lib/assistant/shoppingTool";
 
 /**
  * The tools Pickl offers a conversation agent over MCP (src/app/api/mcp).
@@ -34,7 +35,9 @@ import { attachTagsToRecipe } from "@/lib/tags";
  * it and tries again.
  *
  * Nothing here writes to the plan. suggest_meals leaves a suggestion that a
- * person accepts in Pickl (src/lib/suggestions.ts).
+ * person accepts in Pickl (src/lib/suggestions.ts). The one direct write is
+ * add_to_shopping_list, which only adds to the week's list — see
+ * src/lib/assistant/shoppingTool.ts for why that one may.
  */
 
 export interface ToolResult {
@@ -153,6 +156,7 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
+  ADD_TO_SHOPPING_LIST_TOOL,
 ] as const;
 
 export type ToolName = (typeof TOOLS)[number]["name"];
@@ -169,6 +173,8 @@ export function callTool(principal: ApiPrincipal, name: string, args: unknown): 
         return getMealPlan(principal, input);
       case "suggest_meals":
         return suggestMeals(principal, input);
+      case "add_to_shopping_list":
+        return addToShoppingList(principal, input);
       default:
         return { text: `There is no tool called "${name}".`, isError: true };
     }

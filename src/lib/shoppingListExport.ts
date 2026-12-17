@@ -1,5 +1,6 @@
 import { csvField } from "@/lib/csv";
 import type { MealType } from "@/db/schema";
+import { sourcesSummary, type CombinedShoppingList } from "@/lib/shoppingCombine";
 
 export interface ExportIngredient {
   ingredientText: string;
@@ -138,10 +139,69 @@ export function buildShoppingListHtml(days: ExportDay[], extras: ExportExtra[] =
   return parts.join("\n");
 }
 
+/*
+ * The Combined view's exports: things to buy by aisle, in store-walk order.
+ * Pantry staples ("Already in the cupboard") are left out — they are not
+ * things to buy, and a list to take to the shop is what these are for.
+ */
+
+const NOTHING_TO_BUY = "Nothing to buy.";
+
+/** Plain-text checklist grouped by aisle, same glyphs as the By meal file. */
+export function buildCombinedText(list: CombinedShoppingList): string {
+  if (list.groups.length === 0) return `${NOTHING_TO_BUY}\n`;
+  const lines: string[] = [];
+  for (const group of list.groups) {
+    lines.push(group.label);
+    lines.push("=".repeat(group.label.length));
+    lines.push("");
+    for (const item of group.items) lines.push(`  ${item.onHand ? "☑" : "☐"} ${item.label}`);
+    lines.push("");
+  }
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+/** One row per combined item: Aisle, Item, On Hand, For ("Bolognese · Mon, Added by hand"). */
+export function buildCombinedCsv(list: CombinedShoppingList): string {
+  const rows = [["Aisle", "Item", "On Hand", "For"]];
+  for (const group of list.groups) {
+    for (const item of group.items) {
+      rows.push([group.label, item.label, item.onHand ? "Yes" : "No", sourcesSummary(item.sources)]);
+    }
+  }
+  return rows.map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";
+}
+
+/** The clipboard's rich-text twin of buildCombinedText; see buildShoppingListHtml. */
+export function buildCombinedHtml(list: CombinedShoppingList): string {
+  if (list.groups.length === 0) return `<p>${NOTHING_TO_BUY}</p>`;
+  const parts: string[] = [];
+  for (const group of list.groups) {
+    parts.push(`<h3>${escapeHtml(group.label)}</h3>`);
+    parts.push('<ul style="list-style:none;padding-left:0;margin:0 0 12px 0;">');
+    for (const item of group.items) {
+      parts.push(
+        `<li><label><input type="checkbox" disabled${item.onHand ? " checked" : ""} /> ${escapeHtml(
+          item.label
+        )}</label></li>`
+      );
+    }
+    parts.push("</ul>");
+  }
+  return parts.join("\n");
+}
+
+export type ShoppingListView = "meal" | "combined";
+
+/**
+ * By meal keeps the name it always had, so nothing changes for anyone who
+ * never switches; the combined file says so in its name.
+ */
 export function shoppingListFilename(
   week: string,
   mode: "today" | "week",
-  format: "txt" | "csv"
+  format: "txt" | "csv",
+  view: ShoppingListView = "meal"
 ): string {
-  return `shopping-list-${week}-${mode}.${format}`;
+  return `shopping-list-${week}-${mode}${view === "combined" ? "-combined" : ""}.${format}`;
 }
