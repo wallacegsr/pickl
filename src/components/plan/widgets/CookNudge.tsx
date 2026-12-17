@@ -139,28 +139,32 @@ export default function CookNudge({
           <span className="me-auto">
             How was <strong>{current.recipeName}</strong> {whenAsked(current.date, current.mealType, today)}?
           </span>
-          <Button
-            size="sm"
-            variant="outline-primary"
-            onClick={() => {
-              setSheetFor(current);
-              setSheetOpen(true);
-            }}
-          >
-            Rate
-          </Button>
-          <Button
-            size="sm"
-            variant="link"
-            className="text-body-secondary px-1"
-            aria-label={`Dismiss — don't ask about ${current.recipeName} again`}
-            onClick={() => {
-              rememberDismissed(current.planEntryId);
-              drop(current.planEntryId);
-            }}
-          >
-            Dismiss
-          </Button>
+          {/* One group, so the two answers wrap together rather than leaving
+              Dismiss alone on a line of its own. */}
+          <span className="d-inline-flex align-items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline-primary"
+              onClick={() => {
+                setSheetFor(current);
+                setSheetOpen(true);
+              }}
+            >
+              Rate
+            </Button>
+            <Button
+              size="sm"
+              variant="link"
+              className="text-body-secondary px-1"
+              aria-label={`Dismiss — don't ask about ${current.recipeName} again`}
+              onClick={() => {
+                rememberDismissed(current.planEntryId);
+                drop(current.planEntryId);
+              }}
+            >
+              Dismiss
+            </Button>
+          </span>
         </div>
       )}
       {sheetFor && (
