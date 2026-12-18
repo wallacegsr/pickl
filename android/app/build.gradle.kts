@@ -51,9 +51,9 @@ android {
         // people. It must increase on every build that ships, so it is bumped
         // alongside the name rather than tracking it — the two are different
         // kinds of number and only one of them gates installation.
-        versionCode = 24
+        versionCode = 25
         // Kept in lockstep with package.json and the CHANGELOG.md heading.
-        versionName = "2.10.5"
+        versionName = "2.10.6"
     }
 
     signingConfigs {

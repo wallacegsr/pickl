@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.6] - 2026-12-18
+
 ### Fixed
 
 - Reading a recipe from a page's microdata no longer builds a regular
@@ -1035,7 +1037,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.5...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.6...HEAD
+[2.10.6]: https://github.com/wallacegsr/pickl/compare/v2.10.5...v2.10.6
 [2.10.5]: https://github.com/wallacegsr/pickl/compare/v2.10.4...v2.10.5
 [2.10.4]: https://github.com/wallacegsr/pickl/compare/v2.10.3...v2.10.4
 [2.10.3]: https://github.com/wallacegsr/pickl/compare/v2.10.2...v2.10.3

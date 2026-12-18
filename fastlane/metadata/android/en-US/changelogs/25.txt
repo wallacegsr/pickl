@@ -1,0 +1,1 @@
+- Recipes read from a page's microdata load faster on large pages.
