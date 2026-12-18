@@ -64,7 +64,7 @@
           browser opens the web app's import page with that link filled in
           (see MainActivity.sharedImportUrl). Being exported means any app can
           start it, so it no longer trusts anything in the intent except the
-          shared text -- the server it loads always comes from ServerStore,
+          shared text; the server it loads always comes from ServerStore,
           never from an extra.
 
           singleTask so a share while Pickl is already open lands in that
