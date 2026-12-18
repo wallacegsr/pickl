@@ -99,6 +99,38 @@ changes with it — the two must never disagree about what is running.
 
 ### Changed
 
+- **A quieter look throughout.** At a desk the green top bar is gone: the
+  logo heads the sidebar and your account sits at its foot. Each screen has
+  one solid button for its main action; the rest are soft-filled. Toggles
+  such as Today / Full Week are segmented controls, tabs are underlined, and
+  secondary actions live in "⋯" menus.
+
+- **The plan reads as meals, not a spreadsheet.** Lines between days only;
+  today has a green edge instead of the yellow row; days read "WED / Dec 16".
+  An empty slot shows "+ Add" on hover, and a rating shows as "★ 4" or a
+  hollow star to rate. Shake things up is one line, with its filters in an
+  **Options** panel. Copy last week, Saved weeks and the exports moved from
+  the footer to a **This week** menu in the Meal plan header; Edit layout
+  and Reset to default moved to a layout menu beside the tabs. On a phone
+  the week is an agenda: a heading per day, then its meals.
+
+- **The recipe jar** shows tiles with a large cover (or a tinted initial),
+  time and servings, and up to two tags. Edit, Copy and Delete are in each
+  tile's ⋯; checkboxes for bulk actions appear after **Select**. Search is
+  wider, and Export moved behind ⋯ beside Import.
+
+- **The recipe page** opens on a large cover with the other photos along its
+  edge. Start cooking is the main button; Share and Copy are behind ⋯. The
+  times in the method ("5 minutes") are the timer buttons and count down in
+  place, and servings are set once, above the ingredients.
+
+- **The shopping list** has one add field at the top, rows you tick by
+  tapping the text, a quiet second line saying what each is for, and an
+  Export menu. Ticked items move to a **Crossed off** section.
+
+- New recipe photo thumbnails are 640px instead of 320px, so tiles are sharp
+  on high-density screens without loading the full photo.
+
 - **The week comes first on a phone.** On the default arrangement the stacked
   dashboard now reads Meal plan, Shake things up, Recipe quick look, Shopping
   list, Calendar events, and the page opens on today. A board you arranged

@@ -42,16 +42,16 @@ serving. A household admin can let people make a public, read-only link to a
 recipe for someone without an account.
 
 **Cook from it.** Each recipe has its own page: ingredients you can tick off,
-scaled to however many you're feeding, and the method as numbered steps with a
-timer button wherever a step says "20 minutes". **Start cooking** shows one
+scaled to however many you're feeding, and the method as numbered steps where
+any time a step mentions ("20 minutes") is a button that starts a timer. **Start cooking** shows one
 step at a time in large type and keeps the screen on; the **Cook** tab on a
 phone opens whatever is planned next. Afterwards, **We made it** records the
-cook with 1–5 stars and a note, and the plan asks "How was it?" about meals
-that have passed.
+cook with 1–5 stars and a note, and the plan shows each past meal's stars, or
+a star to rate it.
 
 **Shop from it.** The week's ingredients as a checklist, plus anything else
 you add by hand, with text or CSV download — on the plan dashboard and on its
-own screen. **By meal** keeps each recipe's lines apart; **Combined** adds up
+own screen. Ticked items move down to a Crossed off section. **By meal** keeps each recipe's lines apart; **Combined** adds up
 the same ingredient across recipes ("2 onions" and "1 onion, sliced" become
 "3 onions") and sorts the list by supermarket aisle, which you can correct per
 item. Things the household always has, such as salt or olive oil, can be marked
@@ -84,7 +84,7 @@ notes), and an audit log — with CSV export.
 
 | On a phone | Choosing a meal | Cooking |
 | --- | --- | --- |
-| ![The plan on a phone, opened on today's card](docs/screenshot-phone-plan.png) | ![The slot picker as a bottom sheet, with a note instead of a recipe and suggestions not cooked lately](docs/screenshot-phone-picker.png) | ![Cook mode on a phone: one step in large type, with a timer button](docs/screenshot-phone-cook.png) |
+| ![The plan on a phone as an agenda, opened on today](docs/screenshot-phone-plan.png) | ![The slot picker as a bottom sheet, with a note instead of a recipe and suggestions not cooked lately](docs/screenshot-phone-picker.png) | ![Cook mode on a phone: one step in large type, with its timer running](docs/screenshot-phone-cook.png) |
 
 The picker suggests your favorites and recipes you haven't cooked lately before
 you type anything, and each row says when it was last cooked and how long it
