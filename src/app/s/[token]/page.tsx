@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { cache, Fragment } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -9,7 +9,6 @@ import { listRecipePhotos } from "@/lib/recipeImages";
 import { splitIngredients } from "@/lib/ingredients";
 import RecipePhotos from "@/components/recipes/RecipePhotos";
 import RecipeCookingView from "@/components/recipes/RecipeCookingView";
-import ServingsScaler from "@/components/recipes/ServingsScaler";
 import PicklMark from "@/components/brand/PicklMark";
 
 /**
@@ -89,41 +88,7 @@ export default async function SharedRecipePage(props: { params: Promise<{ token:
   ].filter(Boolean);
 
   return (
-    <main className="container py-4 pickl-share-page" style={{ maxWidth: "56rem" }}>
-      <h1 className="h2 mb-2 text-break">{recipe.name}</h1>
-
-      <div className="d-flex flex-wrap align-items-center column-gap-3 row-gap-2 mb-2">
-        {facts.length > 0 && <span className="text-body-secondary">{facts.join(" · ")}</span>}
-        <ServingsScaler servings={recipe.servings} />
-      </div>
-
-      {(tags.length > 0 || recipe.sourceUrl) && (
-        <p className="small mb-4 text-body-secondary">
-          {tags.join(" · ")}
-          {recipe.sourceUrl && (
-            <span>
-              {tags.length > 0 && " · "}
-              {sourceIsLink ? (
-                <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-break">
-                  {hostOf(recipe.sourceUrl)} ↗
-                </a>
-              ) : (
-                <span>{recipe.sourceUrl}</span>
-              )}
-            </span>
-          )}
-        </p>
-      )}
-
-      {recipe.notes?.trim() && (
-        <section className="mb-4">
-          <h2 className="h5">Notes</h2>
-          <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>
-            {recipe.notes}
-          </p>
-        </section>
-      )}
-
+    <main className="container py-4 pickl-share-page pickl-recipe-page" style={{ maxWidth: "60rem" }}>
       <RecipePhotos
         recipeId={token}
         recipeName={recipe.name}
@@ -131,16 +96,60 @@ export default async function SharedRecipePage(props: { params: Promise<{ token:
         photoBase={`/api/share/${encodeURIComponent(token)}/images`}
       />
 
-      {/* The same cooking view as in the app — ticks, timers, cook mode —
-          keyed to the link rather than the recipe, and with no "We made it",
-          which belongs to the household. */}
+      <header className="pickl-recipe-header">
+        <h1 className="pickl-recipe-title">{recipe.name}</h1>
+        {facts.length > 0 && (
+          <p className="pickl-recipe-meta">
+            {facts.map((f) => (
+              <Fragment key={f}>
+                <span>{f}</span>{" "}
+              </Fragment>
+            ))}
+          </p>
+        )}
+        {(tags.length > 0 || recipe.sourceUrl) && (
+          <div className="pickl-recipe-tags">
+            {tags.map((t) => (
+              <span key={t} className="pickl-tag">
+                {t}
+              </span>
+            ))}
+            {recipe.sourceUrl &&
+              (sourceIsLink ? (
+                <a
+                  href={recipe.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pickl-recipe-source text-break"
+                >
+                  {hostOf(recipe.sourceUrl)} ↗
+                </a>
+              ) : (
+                <span className="pickl-recipe-source text-break">{recipe.sourceUrl}</span>
+              ))}
+          </div>
+        )}
+      </header>
+
+      {/* The same cooking view as in the app — servings, ticks, timers, cook
+          mode — keyed to the link rather than the recipe, and with no "We made
+          it", which belongs to the household. */}
       <RecipeCookingView
         recipeId={`shared-${token}`}
         recipeName={recipe.name}
         ingredients={splitIngredients(recipe.ingredients)}
         instructions={recipe.instructions}
         servings={recipe.servings}
-      />
+      >
+        {recipe.notes?.trim() && (
+          <section className="pickl-recipe-notes" aria-labelledby="recipe-notes-heading">
+            <h2 className="h5" id="recipe-notes-heading">
+              Notes
+            </h2>
+            <p className="mb-0">{recipe.notes}</p>
+          </section>
+        )}
+      </RecipeCookingView>
 
       <footer className="mt-5 pt-3 border-top small text-body-secondary d-flex align-items-center gap-2">
         <PicklMark size={16} />

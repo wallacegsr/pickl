@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert, Button } from "react-bootstrap";
-import { ChefHat } from "lucide-react";
+import { ChefHat, Pencil, Trash2 } from "lucide-react";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import CookRatingSheet, { Stars } from "@/components/recipes/CookRatingSheet";
 import type { CookRecord, RatingSummary } from "@/lib/cookLog";
 import { parseDateString, toDateString } from "@/lib/dates";
@@ -137,17 +138,22 @@ export function CookLogProvider({
   );
 }
 
-/** "★★★★☆ 4.2 from 5 ratings" for the header, or nothing while unrated. */
+/**
+ * "★★★★☆ 4.2 (5)" for the header's meta line, or nothing while unrated. The
+ * stars carry the full sentence for a screen reader; the count is spelt out
+ * on hover.
+ */
 export function CookRatingSummary() {
   const log = useCookLog();
   const summary = log?.summary;
   if (!summary || summary.count === 0) return null;
   const average = Math.round(summary.average * 10) / 10;
+  const ratings = `${summary.count} rating${summary.count === 1 ? "" : "s"}`;
   return (
-    <span className="d-inline-flex align-items-center gap-1 text-body-secondary">
-      <Stars value={summary.average} label={`Rated ${average} out of 5 by your household`} />
-      <span>
-        {average.toFixed(1)} from {summary.count} rating{summary.count === 1 ? "" : "s"}
+    <span className="pickl-rating-summary">
+      <Stars value={summary.average} label={`Rated ${average} out of 5 by your household, from ${ratings}`} />
+      <span aria-hidden="true" title={`From ${ratings}`}>
+        {average.toFixed(1)} <span className="text-body-secondary">({summary.count})</span>
       </span>
     </span>
   );
@@ -157,8 +163,8 @@ export function WeMadeItButton() {
   const log = useCookLog();
   if (!log) return null;
   return (
-    <Button variant="outline-success" onClick={() => log.openSheet()}>
-      <ChefHat size={16} className="me-1" aria-hidden="true" />
+    <Button variant="outline-primary" onClick={() => log.openSheet()}>
+      <ChefHat size={18} className="me-2" aria-hidden="true" />
       We made it
     </Button>
   );
@@ -194,11 +200,11 @@ export function CookHistory() {
   if (!log) return null;
 
   return (
-    <section className="mt-5" aria-labelledby="cook-history-heading">
+    <section className="pickl-cook-history" aria-labelledby="cook-history-heading">
       <div className="d-flex align-items-baseline gap-2 mb-2">
-        <h3 className="h5 mb-0" id="cook-history-heading">
+        <h2 className="h5 mb-0" id="cook-history-heading">
           Cooked
-        </h3>
+        </h2>
         {log.cooks.length > 0 && (
           <span className="small text-body-secondary">
             {log.cooks.length === 1 ? "once" : `${log.cooks.length} times`}
@@ -207,59 +213,57 @@ export function CookHistory() {
       </div>
       {log.error && <Alert variant="danger">{log.error}</Alert>}
       {log.cooks.length === 0 ? (
-        <p className="text-body-secondary">
+        <p className="text-body-secondary mb-0">
           Nobody has said they made this yet. Tap &ldquo;We made it&rdquo; after you do, and rate it if you like —
           better-liked recipes come up more often when you shake.
         </p>
       ) : (
-        <ul className="list-unstyled mb-0 pickl-cook-history">
+        <ul className="list-unstyled mb-0">
           {log.cooks.map((cook) => (
-            <li key={cook.id} className="py-2 border-bottom">
-              <div className="d-flex flex-wrap align-items-center gap-2">
+            <li key={cook.id} className="pickl-cook-entry">
+              <div className="pickl-cook-entry-head">
                 <span className="fw-semibold">{cook.mine ? "You" : cook.userName}</span>
                 <time dateTime={cook.date} className="text-body-secondary small">
                   {friendlyDate(cook.date, today)}
                 </time>
-                {cook.rating !== null && (
-                  <Stars value={cook.rating} label={`${cook.rating} out of 5`} />
-                )}
-                {cook.mine && (
-                  <span className="ms-auto d-inline-flex gap-1">
-                    {confirming === cook.id ? (
-                      <>
-                        <span className="small align-self-center">Remove this?</span>
-                        <Button
-                          size="sm"
-                          variant="outline-danger"
-                          onClick={() => {
-                            setConfirming(null);
-                            void log.remove(cook);
-                          }}
-                        >
-                          Remove
-                        </Button>
-                        <Button size="sm" variant="link" onClick={() => setConfirming(null)}>
-                          Keep
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button size="sm" variant="link" onClick={() => log.openSheet(cook)}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="link" className="text-danger" onClick={() => setConfirming(cook.id)}>
-                          Remove
-                        </Button>
-                      </>
-                    )}
-                  </span>
-                )}
+                {cook.rating !== null && <Stars value={cook.rating} label={`${cook.rating} out of 5`} />}
+                {cook.mine &&
+                  (confirming === cook.id ? (
+                    <span className="ms-auto d-inline-flex align-items-center gap-1">
+                      <span className="small">Remove this?</span>
+                      <Button
+                        size="sm"
+                        variant="outline-danger"
+                        onClick={() => {
+                          setConfirming(null);
+                          void log.remove(cook);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                      <Button size="sm" variant="link" onClick={() => setConfirming(null)}>
+                        Keep
+                      </Button>
+                    </span>
+                  ) : (
+                    <OverflowMenu
+                      className="ms-auto"
+                      label={`Your cook on ${friendlyDate(cook.date, today)}: edit or remove`}
+                      size={16}
+                    >
+                      <OverflowMenu.Item as="button" onClick={() => log.openSheet(cook)}>
+                        <Pencil size={16} aria-hidden="true" />
+                        Edit
+                      </OverflowMenu.Item>
+                      <OverflowMenu.Divider />
+                      <OverflowMenu.Item as="button" className="text-danger" onClick={() => setConfirming(cook.id)}>
+                        <Trash2 size={16} aria-hidden="true" />
+                        Remove…
+                      </OverflowMenu.Item>
+                    </OverflowMenu>
+                  ))}
               </div>
-              {cook.note && (
-                <p className="mb-0 mt-1" style={{ whiteSpace: "pre-wrap" }}>
-                  {cook.note}
-                </p>
-              )}
+              {cook.note && <p className="pickl-cook-entry-note">{cook.note}</p>}
             </li>
           ))}
         </ul>

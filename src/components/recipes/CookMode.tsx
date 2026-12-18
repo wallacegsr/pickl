@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal } from "react-bootstrap";
 import { ChevronLeft, ChevronRight, List, X } from "lucide-react";
-import { CookTimerTray, TimerChips } from "./CookTimers";
+import { CookTimerTray, StepText } from "./CookTimers";
 import type { CookTimers } from "./useCookTimers";
 import { useCookLog } from "./CookLog";
 
@@ -159,9 +159,8 @@ export default function CookMode({
           <div style={{ width: `${((index + 1) / Math.max(count, 1)) * 100}%` }} />
         </div>
         <p className="pickl-cook-step" key={index}>
-          {steps[index]}
+          <StepText stepIndex={index} text={steps[index] ?? ""} timers={timers} />
         </p>
-        <TimerChips stepIndex={index} text={steps[index] ?? ""} timers={timers} large />
         {last && cookLog && (
           <div className="pickl-cook-done">
             <span className="text-body-secondary">

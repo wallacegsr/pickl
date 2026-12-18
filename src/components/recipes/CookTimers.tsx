@@ -1,75 +1,107 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Pause, Play, Timer, X } from "lucide-react";
 import { findDurations, formatCountdown, formatDuration } from "@/lib/stepDurations";
 import type { CookTimers } from "./useCookTimers";
 
 /**
- * The timer chips under a step, and the tray the running timers live in.
- * State is useCookTimers'; these only draw it.
+ * A step's text with its waits as timers, and the tray the running timers
+ * live in. State is useCookTimers'; these only draw it.
  */
 
 /**
- * One chip per wait the step mentions ("35 minutes" → "35 min"). Tapping
- * starts a countdown; while it runs the chip shows the time left instead, so
- * the same wait can't be started twice by a second tap.
+ * The step as written, with each wait it mentions ("simmer for 35 minutes")
+ * turned into the control that times it, in place. A separate "Start 35 min"
+ * button under the step said the same thing twice and pushed the next step
+ * down; the words themselves are where the eye already is.
+ *
+ * Tapping starts a countdown; while it runs the words carry the time left
+ * and stop being a button, so the same wait can't be started twice.
  */
-export function TimerChips({
-  stepIndex,
-  text,
-  timers,
-  large = false,
-}: {
-  stepIndex: number;
-  text: string;
-  timers: CookTimers;
-  /** Cook mode's bigger touch targets. */
-  large?: boolean;
-}) {
+export function StepText({ stepIndex, text, timers }: { stepIndex: number; text: string; timers: CookTimers }) {
   const durations = findDurations(text);
-  if (durations.length === 0) return null;
-  return (
-    <div className={`pickl-timer-chips d-flex flex-wrap gap-2${large ? " is-large" : ""}`}>
-      {durations.map((d) => {
-        const source = `${stepIndex}:${d.start}`;
-        const label = `Step ${stepIndex + 1} · ${formatDuration(d.seconds)}`;
-        const existing = timers.timers.find((t) => t.source === source);
-        const range = d.maxSeconds !== null ? `${formatDuration(d.seconds)}–${formatDuration(d.maxSeconds)}` : null;
-        if (existing) {
-          return (
-            <span
-              key={source}
-              className={`pickl-timer-chip is-running${existing.done ? " is-done" : ""}`}
-              aria-label={`${label} timer: ${existing.done ? "done" : `${formatCountdown(timers.remainingMs(existing))} left`}`}
-            >
-              <Timer size={large ? 20 : 16} aria-hidden="true" />
-              {existing.done ? "Done!" : formatCountdown(timers.remainingMs(existing))}
-              {existing.endsAt === null && !existing.done && <span className="small"> (paused)</span>}
-            </span>
-          );
+  if (durations.length === 0) return <>{text}</>;
+
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const d of durations) {
+    if (d.start > at) parts.push(text.slice(at, d.start));
+    at = d.end;
+    const source = `${stepIndex}:${d.start}`;
+    const label = `Step ${stepIndex + 1} · ${formatDuration(d.seconds)}`;
+    const existing = timers.timers.find((t) => t.source === source);
+    const range = d.maxSeconds !== null ? `${formatDuration(d.seconds)}–${formatDuration(d.maxSeconds)}` : null;
+
+    if (existing) {
+      const paused = existing.endsAt === null && !existing.done;
+      const left = formatCountdown(timers.remainingMs(existing));
+      parts.push(
+        <span
+          key={source}
+          role="timer"
+          className={`pickl-step-timer is-running${existing.done ? " is-done" : ""}`}
+          aria-label={`${label} timer: ${existing.done ? "done" : `${left} left${paused ? ", paused" : ""}`}`}
+        >
+          {d.text}
+          <span className="pickl-step-timer-count" aria-hidden="true">
+            <Timer size="1em" />
+            {existing.done ? "Done!" : left}
+            {paused && " paused"}
+          </span>
+        </span>
+      );
+      continue;
+    }
+
+    parts.push(
+      <button
+        key={source}
+        type="button"
+        className="pickl-step-timer"
+        // A step can also be tapped to mark your place; starting a timer
+        // shouldn't move it.
+        onClick={(e) => {
+          e.stopPropagation();
+          timers.start(source, label, d.seconds);
+        }}
+        aria-label={
+          range
+            ? `Start ${timerPhrase(d.seconds)}, the low end of ${range}`
+            : `Start ${timerPhrase(d.seconds)}`
         }
-        return (
-          <button
-            key={source}
-            type="button"
-            className="pickl-timer-chip"
-            onClick={() => timers.start(source, label, d.seconds)}
-            title={
-              range
-                ? `The recipe says ${range}. The timer is set for the shorter time, so you can check early.`
-                : `Start a ${formatDuration(d.seconds)} timer`
-            }
-          >
-            <Timer size={large ? 20 : 16} aria-hidden="true" />
-            <span>
-              Start {formatDuration(d.seconds)}
-              {range && <span className="pickl-timer-chip-note"> (low end of {range})</span>}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
+        title={
+          range
+            ? `The recipe says ${range}. The timer is set for the shorter time, so you can check early.`
+            : `Start ${timerPhrase(d.seconds)}`
+        }
+      >
+        <Timer size="1em" className="pickl-step-timer-icon" aria-hidden="true" />
+        {d.text}
+      </button>
+    );
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
+}
+
+/** "a 5-minute timer", "an 8-minute timer", "a timer for 1 hour 20 minutes". */
+function timerPhrase(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const units = [
+    [h, "hour"],
+    [m, "minute"],
+    [s, "second"],
+  ].filter(([n]) => n) as [number, string][];
+  if (units.length === 1) {
+    const [n, unit] = units[0];
+    // Said aloud, 8, 11, 18 and 80-odd start with a vowel sound.
+    const article = /^8/.test(String(n)) || n === 11 || n === 18 ? "an" : "a";
+    return `${article} ${n}-${unit} timer`;
+  }
+  return `a timer for ${units.map(([n, unit]) => `${n} ${unit}${n === 1 ? "" : "s"}`).join(" ")}`;
 }
 
 /**
