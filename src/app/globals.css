@@ -1895,6 +1895,12 @@ h2,
   position: fixed;
 }
 
+/* An open menu lifts its wrapper above later siblings that share a z-index
+   (the next card's ⋯ or star), which would otherwise paint over the menu. */
+.pickl-overflow.show {
+  z-index: 1000;
+}
+
 .pickl-overflow-menu .dropdown-item {
   display: flex;
   align-items: center;

@@ -41,7 +41,7 @@ export default function OverflowMenu({
     <Dropdown
       align={align}
       drop={drop}
-      className={className}
+      className={className ? `pickl-overflow ${className}` : "pickl-overflow"}
       // Inside a clickable card or a draggable widget header, using the menu
       // must not also open the card or start a drag. On the wrapper, not the
       // toggle: an onClick on the toggle replaces the one that opens it.

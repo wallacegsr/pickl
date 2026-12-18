@@ -32,8 +32,13 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   }
 }
 
-/** The long edge of a thumbnail: twice a 160 px tile, so it stays sharp on a phone. */
-export const THUMB_MAX_EDGE = 320;
+/**
+ * The long edge of a thumbnail: twice a ~300 px recipe tile at a desk, so the
+ * tile is sharp on a 2x screen from the thumbnail alone instead of fetching
+ * the full photo. The server accepts up to MAX_THUMB_EDGE (also 640).
+ * Thumbnails made before this was raised from 320 stay as they are.
+ */
+export const THUMB_MAX_EDGE = 640;
 const THUMB_QUALITY = 0.8;
 
 /**
