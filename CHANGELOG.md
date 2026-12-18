@@ -11,6 +11,12 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading a recipe from a page's microdata no longer builds a regular
+  expression from the page's tag names, and its 200,000-character bound now
+  holds on pages with an unclosed element, so large pages read faster.
+
 ## [2.10.5] - 2026-12-17
 
 ### Added

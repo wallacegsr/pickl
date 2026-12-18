@@ -588,11 +588,14 @@ const VOID_TAGS = new Set(["meta", "link", "img", "source", "input", "br", "hr"]
  * unclosed <div> would otherwise scan to the end for every property.
  */
 function innerHtml(html: string, tagName: string, from: number): string {
-  const re = new RegExp(`<(/?)${tagName}\\b[^>]*>`, "gi");
+  // One fixed pattern, the name compared in code: tagName never becomes regex
+  // source. Searching a slice makes the bound hold even when no tag matches.
+  const re = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
+  const bounded = html.slice(0, from + 200_000);
   re.lastIndex = from;
   let depth = 1;
-  const limit = from + 200_000;
-  for (let m = re.exec(html); m && m.index < limit; m = re.exec(html)) {
+  for (let m = re.exec(bounded); m; m = re.exec(bounded)) {
+    if (m[2].toLowerCase() !== tagName) continue;
     depth += m[1] ? -1 : 1;
     if (depth === 0) return html.slice(from, m.index);
   }
