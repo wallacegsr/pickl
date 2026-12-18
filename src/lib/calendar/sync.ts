@@ -15,8 +15,8 @@ import {
   MEAL_DEFAULT_HOUR,
   MEAL_LABELS,
   getWeekDays,
-  parseDateString,
 } from "@/lib/dates";
+import { householdTimeZone, serverTimeZone, zonedTime } from "@/lib/householdTime";
 import {
   accountHasCredentials,
   getAccountById,
@@ -95,16 +95,26 @@ function recordSyncError(targetId: string, err: unknown) {
     .run();
 }
 
-/** Event timing matches the ICS export exactly, so pushed events line up with exported ones. */
-export function getEventWindow(date: string, mealType: MealType): {
+/**
+ * When a meal's event happens: the meal's default hour on its date, for an
+ * hour, in `timeZone`, the household's. The ICS feed uses the same rule
+ * (src/app/api/v1/calendar.ics/route.ts), so pushed events line up with
+ * exported ones. It used the server's zone once, which on a UTC server put a
+ * 6 PM dinner at 10 AM in California.
+ */
+export function getEventWindow(date: string, mealType: MealType, timeZone: string): {
   start: Date;
   end: Date;
 } {
-  const start = parseDateString(date);
-  start.setHours(MEAL_DEFAULT_HOUR[mealType] ?? 18, 0, 0, 0);
-  const end = new Date(start);
-  end.setHours(start.getHours() + 1);
+  const start = zonedTime(date, MEAL_DEFAULT_HOUR[mealType] ?? 18, timeZone);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
   return { start, end };
+}
+
+/** The zone a target's events are timed in: its owner's household's. */
+function timeZoneForTarget(target: CalendarTarget): string {
+  const householdId = householdOfUser(target.userId);
+  return householdId ? householdTimeZone(householdId) : serverTimeZone();
 }
 
 export function buildEventSummary(mealType: MealType, recipe: Recipe): string {
@@ -304,7 +314,7 @@ async function syncPlannedRecipe(
   link: { externalEventId: string; etag: string | null } | undefined
 ): Promise<void> {
   const { entryId } = source;
-  const { start, end } = getEventWindow(date, mealType);
+  const { start, end } = getEventWindow(date, mealType, timeZoneForTarget(target));
   const input = {
     existingEventId: link?.externalEventId ?? null,
     existingEtag: link?.etag ?? null,
