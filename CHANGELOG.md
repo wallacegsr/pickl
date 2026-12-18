@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.5] - 2026-12-17
+
 ### Added
 
 - Releases carry a signed Android APK, `app-release.apk`, which also
@@ -1027,7 +1029,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.4...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.5...HEAD
+[2.10.5]: https://github.com/wallacegsr/pickl/compare/v2.10.4...v2.10.5
 [2.10.4]: https://github.com/wallacegsr/pickl/compare/v2.10.3...v2.10.4
 [2.10.3]: https://github.com/wallacegsr/pickl/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/wallacegsr/pickl/compare/v2.10.1...v2.10.2

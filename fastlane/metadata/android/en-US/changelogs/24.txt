@@ -1,0 +1,2 @@
+- Buttons are soft fills in every colour scheme, lettered in that scheme's colour.
+- Signed releases: updates install over the previous version.
