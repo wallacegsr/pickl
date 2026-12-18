@@ -2,24 +2,15 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import {
-  Alert,
-  Badge,
-  Button,
-  ButtonGroup,
-  Col,
-  Dropdown,
-  Form,
-  Nav,
-  Pagination,
-  Row,
-} from "react-bootstrap";
+import { Alert, Badge, Button, ButtonGroup, Col, Form, Nav, Pagination, Row } from "react-bootstrap";
 import { usePathname, useRouter } from "next/navigation";
+import { Download, LayoutGrid, List, ListChecks, Search, SlidersHorizontal } from "lucide-react";
 import { RecipeCards, RecipeTable } from "@/components/recipes/recipeViews";
 import RecipeBulkConfirm, { type BulkRequest } from "@/components/recipes/RecipeBulkConfirm";
 import RecipeTagPicker from "@/components/recipes/RecipeTagPicker";
 import RecipeFilters from "@/components/recipes/RecipeFilters";
 import Sheet from "@/components/ui/Sheet";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import type { BulkSummary } from "@/lib/recipeBulk";
 import {
   MAX_LIMIT,
@@ -33,6 +24,7 @@ import {
   type RecipeSort,
 } from "@/lib/recipeQueryParams";
 import { tagKey } from "@/lib/tagNames";
+import "@/styles/ui-recipes-list.css";
 
 type View = "cards" | "list";
 
@@ -194,6 +186,47 @@ export default function RecipeList({
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
   const [notice, setNotice] = useState<{ variant: string; text: string } | null>(null);
 
+  // --- Select mode ---
+  // Checkboxes on every recipe are clutter most visits, so they appear only
+  // once someone asks to select. Leaving the mode drops the selection: a bulk
+  // action must never reach recipes whose ticks are no longer on screen.
+  const [selecting, setSelecting] = useState(false);
+  const selectButtonRef = useRef<HTMLButtonElement>(null);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  // Where focus goes once the mode has drawn: into the bar on the way in,
+  // back to the Select button on the way out, so a keyboard user is never
+  // left on an element that just disappeared.
+  const focusAfterRef = useRef<"bar" | "button" | null>(null);
+  function startSelecting() {
+    focusAfterRef.current = "bar";
+    setSelecting(true);
+  }
+  function stopSelecting() {
+    focusAfterRef.current = "button";
+    setSelecting(false);
+    setSelected(new Set());
+    setAllMatching(false);
+  }
+  useEffect(() => {
+    const target = focusAfterRef.current;
+    focusAfterRef.current = null;
+    if (target === "bar") selectAllRef.current?.focus();
+    else if (target === "button") selectButtonRef.current?.focus();
+  }, [selecting]);
+  useEffect(() => {
+    if (!selecting) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Esc already means something in a text box, a menu or a dialog.
+      const t = e.target;
+      if (t instanceof Element && t.closest("input[type=search], input[type=text], textarea")) return;
+      if (document.querySelector(".modal.show, .dropdown-menu.show")) return;
+      stopSelecting();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selecting]);
+
   const rows = data.rows;
   const pageAllSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const someSelected = selected.size > 0 && !pageAllSelected;
@@ -245,6 +278,7 @@ export default function RecipeList({
     setRequest(null);
     setSelected(new Set());
     setAllMatching(false);
+    if (selecting) stopSelecting();
     const leftAlone = summary.skipped + summary.failed;
     if (done.action === "delete") {
       setNotice({
@@ -280,6 +314,7 @@ export default function RecipeList({
 
   const viewProps = {
     recipes: rows,
+    selecting,
     selected,
     onToggle: (id: string) => {
       setAllMatching(false);
@@ -342,12 +377,15 @@ export default function RecipeList({
 
       <Row className="g-4">
         <Col md={3} xl={2} className="d-none d-md-block">
-          <RecipeFilters query={query} facets={data.facets} onChange={update} />
+          <div className="pickl-rl-sidebar">
+            <RecipeFilters query={query} facets={data.facets} onChange={update} />
+          </div>
         </Col>
 
         <Col xs={12} md={9} xl={10}>
-          <Row className="align-items-start g-2 mb-3">
-            <Col xs={12} lg={6}>
+          <div className="pickl-rl-toolbar">
+            <div className="pickl-rl-search">
+              <Search size={18} className="pickl-rl-search-icon" aria-hidden="true" />
               {/* One box, no field tickboxes: it searches names, tags and
                   ingredients together, which is what everyone left them set to.
                   Several terms separated by commas must all match. */}
@@ -358,67 +396,51 @@ export default function RecipeList({
                 placeholder="Search recipes — chicken, quick"
                 aria-label="Search recipes by name, tag or ingredient"
               />
-            </Col>
-            <Col xs={12} lg={6}>
-              <div className="d-flex gap-2 justify-content-lg-end flex-wrap">
-                <Button
-                  variant="outline-secondary"
-                  className="d-md-none"
-                  onClick={() => setFiltersOpen(true)}
+            </div>
+            <div className="pickl-rl-actions">
+              <Link href="/recipes/import" className="btn btn-outline-secondary">
+                Import
+              </Link>
+              {/* Export is a now-and-then job, so it waits behind ⋯ and leaves
+                  Add Recipe as the one thing on the line that asks for a click. */}
+              <OverflowMenu label="Export recipes">
+                <OverflowMenu.Header>Export</OverflowMenu.Header>
+                {/* Plain links, not fetch-and-blob: a blob: URL never
+                    reaches the Android shell's DownloadListener. */}
+                <OverflowMenu.Item
+                  href="/api/recipes/export"
+                  title="Every recipe you can see — the House Jar and your Secret Stash — in the shape the importer takes."
                 >
-                  Filters{activeFilters > 0 && <Badge bg="secondary" className="ms-1">{activeFilters}</Badge>}
-                </Button>
-                {/* A plain link, not a fetch-and-blob: a blob: URL never reaches
-                    the Android shell's DownloadListener. */}
-                <Dropdown>
-                  <Dropdown.Toggle variant="outline-secondary" id="recipe-export">
-                    Export
-                  </Dropdown.Toggle>
-                  <Dropdown.Menu>
-                    {/* Plain links, not fetch-and-blob: a blob: URL never
-                        reaches the Android shell's DownloadListener. */}
-                    <Dropdown.Item
-                      href="/api/recipes/export"
-                      title="Every recipe you can see — the House Jar and your Secret Stash — in the shape the importer takes."
-                    >
-                      Export all recipes
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      href={`/api/recipes/export?matching=1${matchingQuery ? `&${matchingQuery}` : ""}`}
-                      disabled={data.total === 0}
-                      title="What this tab, search and these filters find, on every page — not just the page on screen."
-                    >
-                      Export {data.total.toLocaleString()} matching
-                    </Dropdown.Item>
-                    <Dropdown.Divider />
-                    <Dropdown.Item
-                      href="/api/recipes/export?photos=1"
-                      title="Every recipe you can see, with its photos inside the file. Much larger, and still what the importer takes."
-                    >
-                      Export all, with photos
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown>
-                <Link href="/recipes/import" className="btn btn-outline-secondary">
-                  Import
+                  <Download size={16} aria-hidden="true" />
+                  Export all recipes
+                </OverflowMenu.Item>
+                <OverflowMenu.Item
+                  href={`/api/recipes/export?matching=1${matchingQuery ? `&${matchingQuery}` : ""}`}
+                  disabled={data.total === 0}
+                  title="What this tab, search and these filters find, on every page — not just the page on screen."
+                >
+                  <Download size={16} aria-hidden="true" />
+                  Export {data.total.toLocaleString()} matching
+                </OverflowMenu.Item>
+                <OverflowMenu.Divider />
+                <OverflowMenu.Item
+                  href="/api/recipes/export?photos=1"
+                  title="Every recipe you can see, with its photos inside the file. Much larger, and still what the importer takes."
+                >
+                  <Download size={16} aria-hidden="true" />
+                  Export all, with photos
+                </OverflowMenu.Item>
+              </OverflowMenu>
+              {(query.tab === "mine" || isAdmin) && (
+                <Link href="/recipes/new" className="btn btn-primary pickl-rl-add">
+                  + Add Recipe
                 </Link>
-                {(query.tab === "mine" || isAdmin) && (
-                  <Link href="/recipes/new" className="btn btn-primary">
-                    + Add Recipe
-                  </Link>
-                )}
-              </div>
-            </Col>
-          </Row>
+              )}
+            </div>
+          </div>
 
-          {notice && (
-            <Alert variant={notice.variant} dismissible onClose={() => setNotice(null)}>
-              {notice.text}
-            </Alert>
-          )}
-
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <span className="text-body-secondary small" aria-live="polite">
+          <div className="pickl-rl-subbar">
+            <span className="pickl-rl-count" aria-live="polite">
               {data.total === 0
                 ? "No recipes"
                 : data.total <= rows.length
@@ -426,76 +448,110 @@ export default function RecipeList({
                   : `${first.toLocaleString()}–${last.toLocaleString()} of ${data.total.toLocaleString()} recipes`}
               {pending && " · updating…"}
             </span>
-            <Form.Select
+            <Button
               size="sm"
-              className="ms-auto w-auto"
-              aria-label="Recipes per page"
-              value={PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) ? data.limit : ""}
-              onChange={(e) => update({ limit: Number(e.target.value) })}
+              variant="outline-secondary"
+              className="d-md-none d-inline-flex align-items-center gap-1"
+              onClick={() => setFiltersOpen(true)}
             >
-              {!PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) && (
-                <option value="">Show {data.limit}</option>
-              )}
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {n === MAX_LIMIT ? "Show all" : `Show ${n}`}
-                </option>
-              ))}
-            </Form.Select>
-            <Form.Select
-              size="sm"
-              className="w-auto"
-              aria-label="Sort recipes"
-              value={query.sort}
-              onChange={(e) => update({ sort: e.target.value as RecipeSort })}
-            >
-              {RECIPE_SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </Form.Select>
-            <ButtonGroup size="sm" className="pickl-segmented" aria-label="Layout">
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              Filters{activeFilters > 0 && <Badge bg="primary" pill className="ms-1">{activeFilters}</Badge>}
+            </Button>
+            {rows.length > 0 && !selecting && (
               <Button
-                variant={view === "cards" ? "secondary" : "outline-secondary"}
-                aria-pressed={view === "cards"}
-                onClick={() => chooseView("cards")}
+                ref={selectButtonRef}
+                size="sm"
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center gap-1"
+                onClick={startSelecting}
+                title="Tick recipes to tag, copy or delete several at once"
               >
-                Tiles
+                <ListChecks size={15} aria-hidden="true" />
+                Select
               </Button>
-              <Button
-                variant={view === "list" ? "secondary" : "outline-secondary"}
-                aria-pressed={view === "list"}
-                onClick={() => chooseView("list")}
+            )}
+            <div className="pickl-rl-view">
+              <Form.Select
+                size="sm"
+                className="pickl-rl-quiet-select"
+                aria-label="Recipes per page"
+                value={PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) ? data.limit : ""}
+                onChange={(e) => update({ limit: Number(e.target.value) })}
               >
-                List
-              </Button>
-            </ButtonGroup>
+                {!PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) && (
+                  <option value="">Show {data.limit}</option>
+                )}
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n === MAX_LIMIT ? "Show all" : `Show ${n}`}
+                  </option>
+                ))}
+              </Form.Select>
+              <Form.Select
+                size="sm"
+                className="pickl-rl-quiet-select"
+                aria-label="Sort recipes"
+                value={query.sort}
+                onChange={(e) => update({ sort: e.target.value as RecipeSort })}
+              >
+                {RECIPE_SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </Form.Select>
+              <ButtonGroup size="sm" className="pickl-segmented" aria-label="Layout">
+                <Button
+                  variant={view === "cards" ? "secondary" : "outline-secondary"}
+                  aria-pressed={view === "cards"}
+                  onClick={() => chooseView("cards")}
+                >
+                  <LayoutGrid size={15} aria-hidden="true" />
+                  <span className="pickl-rl-view-label">Tiles</span>
+                </Button>
+                <Button
+                  variant={view === "list" ? "secondary" : "outline-secondary"}
+                  aria-pressed={view === "list"}
+                  onClick={() => chooseView("list")}
+                >
+                  <List size={15} aria-hidden="true" />
+                  <span className="pickl-rl-view-label">List</span>
+                </Button>
+              </ButtonGroup>
+            </div>
           </div>
 
-          {rows.length > 0 && (
-            <div className="pickl-bulk-bar d-flex flex-wrap align-items-center gap-2 mb-3">
-              <Form.Check
-                type="checkbox"
-                id="select-all-recipes"
-                className="mb-0 me-1"
-                checked={pageAllSelected}
-                // Indeterminate is a DOM property with no attribute.
-                ref={(el: HTMLInputElement | null) => {
-                  if (el) el.indeterminate = someSelected;
-                }}
-                onChange={() => {
-                  setAllMatching(false);
-                  setSelected(pageAllSelected ? new Set() : new Set(rows.map((r) => r.id)));
-                }}
-                label={
-                  selectionCount === 0
-                    ? rows.length < data.total
-                      ? `Select all ${rows.length} on this page`
-                      : `Select all ${rows.length}`
-                    : `${selectionCount.toLocaleString()} selected`
-                }
-              />
+          {notice && (
+            <Alert variant={notice.variant} dismissible onClose={() => setNotice(null)}>
+              {notice.text}
+            </Alert>
+          )}
+
+          {selecting && (
+            <div className="pickl-rl-bulkbar" role="region" aria-label="Selected recipes">
+              {rows.length > 0 && (
+                <Form.Check
+                  type="checkbox"
+                  id="select-all-recipes"
+                  checked={pageAllSelected}
+                  // Indeterminate is a DOM property with no attribute.
+                  ref={(el: HTMLInputElement | null) => {
+                    selectAllRef.current = el;
+                    if (el) el.indeterminate = someSelected;
+                  }}
+                  onChange={() => {
+                    setAllMatching(false);
+                    setSelected(pageAllSelected ? new Set() : new Set(rows.map((r) => r.id)));
+                  }}
+                  label={
+                    selectionCount === 0
+                      ? rows.length < data.total
+                        ? `Select all ${rows.length} on this page`
+                        : `Select all ${rows.length}`
+                      : `${selectionCount.toLocaleString()} selected`
+                  }
+                />
+              )}
 
               {/* The Gmail pattern: the page first, then an offer to widen. */}
               {pageAllSelected && !allMatching && data.total > rows.length && (
@@ -508,55 +564,74 @@ export default function RecipeList({
                   Every recipe matching this search and these filters, on every page.
                 </span>
               )}
-
               {selectionCount > 0 && (
-                <>
-                  {bulkCopyTarget && (
+                <Button
+                  size="sm"
+                  variant="link"
+                  className="p-0"
+                  onClick={() => {
+                    setSelected(new Set());
+                    setAllMatching(false);
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
+
+              <div className="pickl-rl-bulkbar-actions">
+                {selectionCount > 0 && (
+                  <>
+                    {bulkCopyTarget && (
+                      <Button
+                        size="sm"
+                        variant="outline-secondary"
+                        onClick={() => {
+                          setNotice(null);
+                          setRequest({ action: "copy", target: bulkCopyTarget, ...selection });
+                        }}
+                      >
+                        {/* The short form on a phone keeps the bar to two lines. */}
+                        <span className="d-none d-sm-inline">
+                          {bulkCopyTarget === "private" ? "Copy to my Secret Stash" : "Copy to the House Jar"}
+                        </span>
+                        <span className="d-sm-none">
+                          {bulkCopyTarget === "private" ? "Copy to stash" : "Copy to jar"}
+                        </span>
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline-secondary"
                       onClick={() => {
                         setNotice(null);
-                        setRequest({ action: "copy", target: bulkCopyTarget, ...selection });
+                        setTagPickerOpen(true);
                       }}
                     >
-                      {bulkCopyTarget === "private" ? "Copy to my Secret Stash" : "Copy to the House Jar"}
+                      Tag…
                     </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline-secondary"
-                    onClick={() => {
-                      setNotice(null);
-                      setTagPickerOpen(true);
-                    }}
-                  >
-                    Tag…
-                  </Button>
-                  {anyDeletable && (
-                    <Button
-                      size="sm"
-                      variant="outline-danger"
-                      onClick={() => {
-                        setNotice(null);
-                        setRequest({ action: "delete", ...selection });
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="link"
-                    onClick={() => {
-                      setSelected(new Set());
-                      setAllMatching(false);
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </>
-              )}
+                    {anyDeletable && (
+                      <Button
+                        size="sm"
+                        variant="outline-danger"
+                        onClick={() => {
+                          setNotice(null);
+                          setRequest({ action: "delete", ...selection });
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="outline-primary"
+                className="pickl-rl-bulkbar-done fw-semibold"
+                onClick={stopSelecting}
+              >
+                Done
+              </Button>
             </div>
           )}
 

@@ -78,8 +78,8 @@ export default function RecipeFilters({
 
   return (
     <div className="pickl-recipe-filters small">
-      <div className="d-flex justify-content-between align-items-baseline mb-2">
-        {heading ? <h3 className="h6 mb-0">Filters</h3> : <span />}
+      <div className="d-flex justify-content-between align-items-baseline mb-3">
+        {heading ? <h3 className="pickl-rl-filters-title">Filters</h3> : <span />}
         {activeCount > 0 && (
           <Button
             variant="link"
@@ -92,8 +92,8 @@ export default function RecipeFilters({
         )}
       </div>
 
-      <fieldset className="mb-3">
-        <legend className="fs-6 fw-semibold mb-1">Show only</legend>
+      <fieldset>
+        <legend>Show only</legend>
         <FacetCheck
           id={`${idPrefix}-favorites`}
           label="★ My favorites"
@@ -110,8 +110,8 @@ export default function RecipeFilters({
         />
       </fieldset>
 
-      <fieldset className="mb-3">
-        <legend className="fs-6 fw-semibold mb-1">Meal</legend>
+      <fieldset>
+        <legend>Meal</legend>
         {facets.mealTypes.map((m) => (
           <FacetCheck
             key={m.value}
@@ -124,8 +124,8 @@ export default function RecipeFilters({
         ))}
       </fieldset>
 
-      <fieldset>
-        <legend className="fs-6 fw-semibold mb-1">Tags</legend>
+      <fieldset className="mb-0">
+        <legend>Tags</legend>
         {query.tags.length >= 2 && (
           <ButtonGroup size="sm" className="pickl-segmented mb-2" aria-label="How tags combine">
             <Button
@@ -209,8 +209,8 @@ function FacetCheck({
       className={count === 0 && !checked ? "text-body-secondary" : undefined}
       label={
         <>
-          {label}
-          {count !== undefined && <span className="text-body-secondary"> ({count})</span>}
+          <span className="pickl-rl-facet-name">{label}</span>
+          {count !== undefined && <span className="pickl-rl-facet-count">{count}</span>}
         </>
       }
     />
