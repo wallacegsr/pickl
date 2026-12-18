@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-17
+
 ### Added
 
 - **Import a recipe from a link.** Paste a recipe page's address under
@@ -960,7 +962,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/wallacegsr/pickl/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/wallacegsr/pickl/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/wallacegsr/pickl/compare/v2.7.4...v2.8.0
 [2.7.4]: https://github.com/wallacegsr/pickl/compare/v2.7.3...v2.7.4
