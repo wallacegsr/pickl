@@ -1,0 +1,765 @@
+/* ---------------------------------------------------------------------------
+ * The Recipes page: tiles, rows, toolbar, select mode and the filter sidebar.
+ * (src/components/RecipeList.tsx and src/components/recipes/recipeViews.tsx)
+ *
+ * Every class here is pickl-rl-* or scoped under one, so it does not matter
+ * whether this file lands before or after globals.css. Colours are Bootstrap
+ * theme variables only, so light, dark and every palette follow.
+ * ------------------------------------------------------------------------ */
+
+/* ---- Toolbar ----------------------------------------------------------- */
+
+.pickl-rl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pickl-rl-search {
+  position: relative;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.pickl-rl-search .form-control {
+  padding-left: 2.5rem;
+  min-height: 2.75rem;
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.pickl-rl-search-icon {
+  position: absolute;
+  left: 0.875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--bs-secondary-color);
+  pointer-events: none;
+}
+
+.pickl-rl-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pickl-rl-actions > .btn,
+.pickl-rl-actions .pickl-overflow-toggle {
+  min-height: 2.75rem;
+}
+
+.pickl-rl-actions .pickl-overflow-toggle {
+  min-width: 2.75rem;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.06);
+  color: var(--bs-emphasis-color);
+}
+
+/* The count, Select, and how the list is shown: one quiet line under the
+   search, so it is there when wanted and not competing with the recipes. */
+.pickl-rl-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.pickl-rl-count {
+  color: var(--bs-secondary-color);
+  margin-right: 0.25rem;
+}
+
+.pickl-rl-view {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.pickl-rl-view .pickl-segmented > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.pickl-rl-quiet-select.form-select {
+  width: auto;
+  border-color: transparent;
+  background-color: rgba(var(--bs-emphasis-color-rgb), 0.06);
+  font-size: 0.875rem;
+}
+
+.pickl-rl-quiet-select.form-select:hover {
+  background-color: rgba(var(--bs-emphasis-color-rgb), 0.1);
+}
+
+/* ---- Select mode's bar --------------------------------------------------
+   Sticks under the top bar while a long page scrolls, so what is selected and
+   what can be done with it stay in reach. */
+
+.pickl-rl-bulkbar {
+  position: sticky;
+  top: calc(var(--pickl-topbar-h) + env(safe-area-inset-top, 0px) + 0.5rem);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border-radius: var(--bs-border-radius-lg);
+  /* Opaque under the tint: rows scrolling beneath must not show through. */
+  background:
+    linear-gradient(rgba(var(--bs-primary-rgb), 0.12), rgba(var(--bs-primary-rgb), 0.12)),
+    var(--bs-body-bg);
+  box-shadow: 0 0 0 1px rgba(var(--bs-primary-rgb), 0.25);
+  font-size: 0.875rem;
+}
+
+.pickl-rl-bulkbar .form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  margin: 0 0.25rem 0 0;
+  padding-left: 0;
+}
+
+.pickl-rl-bulkbar .form-check-input {
+  float: none;
+  margin: 0;
+}
+
+.pickl-rl-bulkbar .form-check-label {
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-rl-bulkbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.pickl-rl-bulkbar-actions:empty {
+  display: none;
+}
+
+.pickl-rl-bulkbar-done {
+  margin-left: auto;
+}
+
+.pickl-rl-bulkbar-actions:not(:empty) + .pickl-rl-bulkbar-done {
+  margin-left: 0;
+}
+
+/* An unticked box on a photo needs its own ground to show up against. */
+.pickl-rl-check-photo .form-check-input:not(:checked) {
+  background-color: var(--bs-body-bg);
+  border-color: rgba(var(--bs-emphasis-color-rgb), 0.45);
+}
+
+/* ---- Tiles ------------------------------------------------------------- */
+
+.pickl-rl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 1rem;
+}
+
+.pickl-rl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--pickl-surface);
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--pickl-surface-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  /* No overflow: hidden here — it would clip the ⋯ menu's focus ring; the
+     cover rounds its own top corners instead. */
+}
+
+.pickl-rl-card:hover {
+  border-color: rgba(var(--bs-emphasis-color-rgb), 0.18);
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.08);
+}
+
+.pickl-rl-card:hover .pickl-recipe-cover img {
+  transform: scale(1.03);
+}
+
+/* The keyboard ring goes round the whole tile, since the whole tile is what
+   the focused link opens. */
+.pickl-rl-card:has(.pickl-rl-open:focus-visible),
+.pickl-rl-row:has(.pickl-rl-open:focus-visible) {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+.pickl-rl-card.is-selected {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 1px var(--bs-primary);
+}
+
+.pickl-recipe-cover {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--bs-border-radius-lg) - 1px) calc(var(--bs-border-radius-lg) - 1px) 0 0;
+  background: var(--bs-tertiary-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pickl-recipe-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+/* ---- The placeholder for a recipe with no photo --------------------------
+   A soft wash of one palette colour (chosen per recipe, see recipeTint) and
+   the recipe's initial, large and quiet. The second, offset glow keeps a row
+   of them from looking like flat swatches. */
+
+.pickl-recipe-tint-primary {
+  --pickl-tint-rgb: var(--bs-primary-rgb);
+  --pickl-tint-ink: var(--bs-primary-text-emphasis);
+}
+.pickl-recipe-tint-success {
+  --pickl-tint-rgb: var(--bs-success-rgb);
+  --pickl-tint-ink: var(--bs-success-text-emphasis);
+}
+.pickl-recipe-tint-info {
+  --pickl-tint-rgb: var(--bs-info-rgb);
+  --pickl-tint-ink: var(--bs-info-text-emphasis);
+}
+.pickl-recipe-tint-warning {
+  --pickl-tint-rgb: var(--bs-warning-rgb);
+  --pickl-tint-ink: var(--bs-warning-text-emphasis);
+}
+
+.pickl-recipe-cover.pickl-recipe-tint,
+.pickl-recipe-thumb.pickl-recipe-tint {
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(var(--pickl-tint-rgb), 0.22), transparent 60%),
+    linear-gradient(160deg, rgba(var(--pickl-tint-rgb), 0.2), rgba(var(--pickl-tint-rgb), 0.07));
+}
+
+/* On a dark page the same wash reads as mud; lift it. */
+[data-bs-theme="dark"] .pickl-recipe-cover.pickl-recipe-tint,
+[data-bs-theme="dark"] .pickl-recipe-thumb.pickl-recipe-tint {
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(var(--pickl-tint-rgb), 0.3), transparent 60%),
+    linear-gradient(160deg, rgba(var(--pickl-tint-rgb), 0.28), rgba(var(--pickl-tint-rgb), 0.1));
+}
+
+.pickl-recipe-cover-initial {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--pickl-tint-ink);
+  opacity: 0.7;
+  user-select: none;
+}
+
+.pickl-recipe-thumb.pickl-recipe-tint .pickl-recipe-thumb-initial {
+  color: var(--pickl-tint-ink);
+  opacity: 0.8;
+}
+
+.pickl-rl-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 0.25rem;
+  padding: 0.625rem 0.5rem 0.875rem 0.875rem;
+}
+
+.pickl-rl-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.pickl-rl-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pickl-rl-card .pickl-rl-meta,
+.pickl-rl-card .pickl-rl-tags {
+  padding-right: 0.375rem;
+}
+
+/* The recipe's link, stretched over its whole tile or row. */
+.pickl-rl-open {
+  color: var(--bs-emphasis-color);
+  text-decoration: none;
+}
+
+.pickl-rl-open:hover {
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-rl-open:focus-visible {
+  outline: 0;
+}
+
+.pickl-rl-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* In select mode a click anywhere ticks, so the link stops covering. */
+.is-selecting .pickl-rl-open::after {
+  content: none;
+}
+
+.pickl-rl-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.pickl-rl-meta {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pickl-rl-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding-top: 0.375rem;
+  overflow: hidden;
+}
+
+.pickl-rl-tag,
+.pickl-rl-tag-more {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bs-secondary-color);
+  background: rgba(var(--bs-emphasis-color-rgb), 0.06);
+}
+
+.pickl-rl-tag-more {
+  flex: none;
+  background: none;
+  padding-left: 0.125rem;
+}
+
+/* The ⋯, the star and the checkbox sit above the stretched link. */
+.pickl-rl-menu,
+.pickl-rl-star,
+.pickl-rl-check {
+  position: relative;
+  z-index: 2;
+}
+
+.pickl-rl-menu {
+  flex: none;
+}
+
+/* An open menu has to clear the next tile's star and ⋯, which share its
+   z-index and come later in the page. */
+.pickl-rl-menu.show,
+.pickl-rl-menu:has(.dropdown-menu.show) {
+  z-index: 1000;
+}
+
+/* The ⋯ is taller than a line of the name; let it overhang the head row so
+   the name and the meta line under it sit at their natural spacing. */
+.pickl-rl-card-head .pickl-rl-menu {
+  margin: -0.125rem 0 -0.625rem;
+}
+
+.pickl-rl-menu.is-empty {
+  display: inline-block;
+  width: 2.25rem;
+}
+
+/* Star and checkbox on a photo: a 44px target with a smaller frosted disc
+   inside it, so they read on any photo without covering much of it. */
+.pickl-rl-star,
+.pickl-rl-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.pickl-rl-star {
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+}
+
+.pickl-rl-star:hover {
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-rl-star.is-on {
+  color: var(--bs-warning);
+}
+
+.pickl-rl-star:focus-visible {
+  outline: 0;
+}
+
+.pickl-rl-star:focus-visible > span {
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+  border-radius: 50%;
+}
+
+.pickl-rl-star-photo,
+.pickl-rl-check-photo {
+  position: absolute;
+  top: 0.25rem;
+}
+
+.pickl-rl-star-photo {
+  right: 0.25rem;
+}
+
+.pickl-rl-check-photo {
+  left: 0.25rem;
+}
+
+.pickl-rl-star-photo > span,
+.pickl-rl-check-photo::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bs-body-bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.pickl-rl-star-photo > span {
+  font-size: 1.125rem;
+}
+
+.pickl-rl-star-photo:not(.is-on) {
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-rl-check-photo::before {
+  content: "";
+  position: absolute;
+}
+
+.pickl-rl-check .form-check-input {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  cursor: pointer;
+}
+
+/* ---- List -------------------------------------------------------------- */
+
+.pickl-rl-list {
+  background: var(--pickl-surface);
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--pickl-surface-shadow);
+}
+
+.pickl-rl-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+}
+
+.pickl-rl-row + .pickl-rl-row {
+  border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+.pickl-rl-row:first-child {
+  border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0;
+}
+
+.pickl-rl-row:last-child {
+  border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg);
+}
+
+.pickl-rl-row:hover {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.03);
+}
+
+.pickl-rl-row.is-selected {
+  background: rgba(var(--bs-primary-rgb), 0.1);
+}
+
+.pickl-rl-row .pickl-rl-check {
+  margin: 0 -0.5rem 0 -0.5rem;
+}
+
+.pickl-rl-row .pickl-recipe-thumb {
+  border-radius: var(--bs-border-radius);
+}
+
+.pickl-rl-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pickl-rl-row-title {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pickl-rl-row-planned {
+  flex: none;
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+}
+
+/* ---- Filter sidebar ----------------------------------------------------
+   Lighter than the recipes it filters: small secondary headings, tight rows,
+   counts set to the right in secondary colour. Kept in view as the list
+   scrolls. */
+
+.pickl-rl-sidebar {
+  position: sticky;
+  top: calc(var(--pickl-topbar-h) + env(safe-area-inset-top, 0px) + 1rem);
+  max-height: calc(100vh - var(--pickl-topbar-h) - env(safe-area-inset-top, 0px) - 2rem);
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.pickl-recipe-filters .pickl-rl-filters-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.pickl-recipe-filters fieldset {
+  margin-bottom: 1.25rem;
+}
+
+.pickl-recipe-filters legend {
+  float: none;
+  margin-bottom: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+/* Top-aligned, so a label that wraps keeps its box beside its first line. */
+.pickl-recipe-filters .form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+}
+
+.pickl-recipe-filters .form-check-input {
+  float: none;
+  flex: none;
+  margin: 0.2em 0 0;
+}
+
+.pickl-recipe-filters .form-check-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.pickl-rl-facet-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pickl-rl-facet-count {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--bs-secondary-color);
+}
+
+/* In the phone's filter sheet each row is a full touch target. */
+.modal .pickl-recipe-filters .form-check {
+  align-items: center;
+  min-height: 2.75rem;
+  padding-top: 0;
+}
+
+.modal .pickl-recipe-filters .form-check-input {
+  margin-top: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---- Phone ------------------------------------------------------------- */
+
+@media (max-width: 767.98px) {
+  .pickl-rl-actions {
+    flex: 1 1 100%;
+  }
+
+  .pickl-rl-actions .pickl-rl-add {
+    margin-left: auto;
+  }
+
+  .pickl-rl-subbar .btn,
+  .pickl-rl-quiet-select.form-select,
+  .pickl-rl-subbar .pickl-segmented {
+    min-height: 2.75rem;
+  }
+
+  .pickl-rl-bulkbar .btn {
+    min-height: 2.75rem;
+  }
+
+  .pickl-rl-bulkbar .form-check-input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .pickl-rl-menu .pickl-overflow-toggle {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .pickl-rl-menu.is-empty {
+    width: 2.75rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  /* Count, Filters and Select on one line; sort and layout on the next,
+     sharing the width, with the layout switch down to its icons. */
+  .pickl-rl-view {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .pickl-rl-view .pickl-rl-quiet-select.form-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* "Show 50" is short and fixed; the sort's label is the one that varies. */
+  .pickl-rl-view .pickl-rl-quiet-select.form-select:first-child {
+    flex: none;
+  }
+
+  .pickl-rl-view .pickl-segmented > .btn {
+    min-width: 2.75rem;
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .pickl-rl-view-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* Selection and Done on the first line, what to do with it below. */
+  .pickl-rl-bulkbar-done {
+    order: 1;
+    margin-left: auto !important;
+  }
+
+  .pickl-rl-bulkbar-actions {
+    order: 2;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .pickl-rl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .pickl-rl-card-body {
+    padding: 0.5rem 0.125rem 0.75rem 0.625rem;
+  }
+
+  .pickl-rl-card-title {
+    font-size: 0.9375rem;
+  }
+
+  /* On a dark page the same wash reads as mud; lift it. */
+[data-bs-theme="dark"] .pickl-recipe-cover.pickl-recipe-tint,
+[data-bs-theme="dark"] .pickl-recipe-thumb.pickl-recipe-tint {
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(var(--pickl-tint-rgb), 0.3), transparent 60%),
+    linear-gradient(160deg, rgba(var(--pickl-tint-rgb), 0.28), rgba(var(--pickl-tint-rgb), 0.1));
+}
+
+.pickl-recipe-cover-initial {
+    font-size: 2.5rem;
+  }
+
+  .pickl-rl-row {
+    gap: 0.625rem;
+    padding-left: 0.625rem;
+  }
+}
