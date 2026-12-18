@@ -68,13 +68,12 @@ export default async function ShoppingPage(
   const { staples, aisleCorrections } = shoppingListSupport(householdId);
 
   return (
-    <div>
+    <div className="pickl-shop-page">
       <h2 className="mb-1">Shopping List</h2>
-      <p className="text-muted mb-4">
-        What this week&rsquo;s meals need, plus anything you add yourself. Tick
-        things off as you find them. <strong>By meal</strong> keeps each
-        recipe&rsquo;s lines apart; <strong>Combined</strong> adds them up and
-        sorts them by aisle for the shop.
+      {/* One line: the switches below say the rest ("By meal", "Combined"). */}
+      <p className="pickl-shop-intro">
+        What this week&rsquo;s meals need, plus anything you add. Combined sorts
+        it by aisle for the shop.
       </p>
       {/* Which plan's list: the same choice the Plan page offers, carried
           between the two by the sidebar links. */}

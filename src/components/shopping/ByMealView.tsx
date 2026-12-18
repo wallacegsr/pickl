@@ -1,10 +1,14 @@
 "use client";
 
-import { Form, Table } from "react-bootstrap";
+import { useId, type ReactNode } from "react";
+import { X } from "lucide-react";
 import type { MealType } from "@/db/schema";
 import type { StapleLike } from "@/lib/pantryStapleMatch";
-import type { DayInput } from "@/lib/shoppingCombine";
+import type { DayInput, ExtraInput } from "@/lib/shoppingCombine";
+import CrossedOffGroup from "./CrossedOffGroup";
 import ShoppingItemMenu from "./ShoppingItemMenu";
+import ShoppingRow from "./ShoppingRow";
+import { useCrossOff } from "./useCrossOff";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -13,92 +17,157 @@ const MEAL_LABELS: Record<MealType, string> = {
 };
 
 /**
- * The By meal shopping list: day → meal → recipe, each line ticked on its own.
- * Unchanged from before the Combined view, except that lines a pantry staple
- * covers are not listed here — they wait in the cupboard group below.
+ * The By meal shopping list: day → meal → recipe, each line ticked on its
+ * own, then what was added by hand. Lines a pantry staple covers are not
+ * listed here — they wait in the cupboard group below — and ticked lines and
+ * extras drop to "Crossed off" at the bottom, saying which meal they were for.
  */
 export default function ByMealView({
   days,
   showDayHeadings,
   stapleOf,
+  extras,
   onToggle,
+  onToggleExtra,
+  onRemoveExtra,
   onAlwaysHave,
 }: {
   days: DayInput[];
   showDayHeadings: boolean;
   stapleOf: (text: string) => StapleLike | null;
+  /**
+   * The week's extras. They belong to the week, not a day, so they show
+   * under Today too: on today's trip to the shop they are still what you
+   * went for.
+   */
+  extras: ExtraInput[];
   onToggle: (date: string, mealType: MealType, recipeId: string, ingredientText: string, onHand: boolean) => void;
+  onToggleExtra: (id: string, onHand: boolean) => void;
+  onRemoveExtra: (id: string) => void;
   /** Absent when staples can't be added from here. */
   onAlwaysHave?: (ingredientText: string) => void;
 }) {
+  const baseId = useId();
+  const cross = useCrossOff();
+  const showsOpen = (key: string, onHand: boolean) => !onHand || cross.isLingering(key);
+
+  const crossedOff: ReactNode[] = [];
+  let tickedCount = 0;
+
+  const dayBlocks = days.map((day, d) => (
+    <div key={day.date} className="pickl-shop-day-block">
+      {showDayHeadings && (
+        <h6 className="pickl-shop-day">
+          {day.dayOfWeek} <span className="pickl-shop-day-date">{day.date}</span>
+        </h6>
+      )}
+      {day.meals.map((meal, m) => {
+        const toBuy = meal.ingredients.filter((ing) => !stapleOf(ing.ingredientText));
+        const heading = `${MEAL_LABELS[meal.mealType]} — ${meal.recipeName}`;
+        const rows: ReactNode[] = [];
+        toBuy.forEach((ing, i) => {
+          const key = `${day.date}|${meal.mealType}|${meal.recipeId}|${ing.ingredientText}`;
+          const row = (
+            <ShoppingRow
+              key={key}
+              id={`${baseId}-${d}-${m}-${i}`}
+              checked={ing.onHand}
+              onChange={(checked, input) => {
+                if (checked) cross.tick(key, input);
+                else cross.untick(key, input);
+                onToggle(day.date, meal.mealType, meal.recipeId, ing.ingredientText, checked);
+              }}
+              label={ing.ingredientText}
+              ariaLabel={ing.onHand ? `Mark ${ing.ingredientText} as need to buy` : `Mark ${ing.ingredientText} as on hand`}
+              sub={showsOpen(key, ing.onHand) ? undefined : showDayHeadings ? `${day.dayOfWeek.slice(0, 3)} · ${heading}` : heading}
+              lingering={cross.isLingering(key)}
+              arriving={cross.isArriving(key)}
+              actions={
+                onAlwaysHave && (
+                  <ShoppingItemMenu
+                    itemLabel={ing.ingredientText}
+                    actions={[{ label: "Always have this", onSelect: () => onAlwaysHave(ing.ingredientText) }]}
+                  />
+                )
+              }
+            />
+          );
+          if (ing.onHand) tickedCount++;
+          if (showsOpen(key, ing.onHand)) rows.push(row);
+          else crossedOff.push(row);
+        });
+        return (
+          // Keyed by recipe too: a slot can hold two, and keying on the meal
+          // alone gave React duplicate keys for the same dinner.
+          <div key={`${day.date}-${meal.mealType}-${meal.recipeId}`} className="pickl-shop-group">
+            <div className="pickl-shop-meal">{heading}</div>
+            {/* Ingredients are optional on a recipe, so a planned meal can have
+                none. Say so rather than rendering an empty list. */}
+            {meal.ingredients.length === 0 ? (
+              <p className="pickl-shop-empty">No ingredients listed for this one.</p>
+            ) : toBuy.length === 0 ? (
+              <p className="pickl-shop-empty">Everything for this one is already in the cupboard.</p>
+            ) : rows.length === 0 ? (
+              <p className="pickl-shop-empty">All crossed off.</p>
+            ) : (
+              <ul className="pickl-shop-list">{rows}</ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  ));
+
+  const extraRows: ReactNode[] = [];
+  extras.forEach((extra, i) => {
+    const key = `extra|${extra.id}`;
+    const row = (
+      <ShoppingRow
+        key={key}
+        id={`${baseId}-x${i}`}
+        checked={extra.onHand}
+        onChange={(checked, input) => {
+          if (checked) cross.tick(key, input);
+          else cross.untick(key, input);
+          onToggleExtra(extra.id, checked);
+        }}
+        label={extra.text}
+        ariaLabel={extra.onHand ? `Mark ${extra.text} as need to buy` : `Mark ${extra.text} as on hand`}
+        sub={showsOpen(key, extra.onHand) ? undefined : "Added by hand"}
+        lingering={cross.isLingering(key)}
+        arriving={cross.isArriving(key)}
+        actions={
+          <button
+            type="button"
+            className="pickl-shop-iconbtn"
+            onClick={() => onRemoveExtra(extra.id)}
+            aria-label={`Remove ${extra.text}`}
+            title="Remove"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        }
+      />
+    );
+    if (extra.onHand) tickedCount++;
+    if (showsOpen(key, extra.onHand)) extraRows.push(row);
+    else crossedOff.push(row);
+  });
+
   return (
     <>
-      {days.map((day) => (
-        <div key={day.date} className="mb-4">
-          {showDayHeadings && (
-            <h6 className="border-bottom pb-1 mb-2">
-              {day.dayOfWeek} <span className="text-muted small">({day.date})</span>
+      <div className="pickl-shop-open">
+        {dayBlocks}
+        {extraRows.length > 0 && (
+          <section aria-labelledby={`${baseId}-extras-heading`} className="pickl-shop-group">
+            <h6 id={`${baseId}-extras-heading`} className="pickl-shop-meal">
+              Added by hand
             </h6>
-          )}
-          {day.meals.map((meal) => {
-            const toBuy = meal.ingredients.filter((ing) => !stapleOf(ing.ingredientText));
-            return (
-              // Keyed by recipe too: a slot can hold two, and keying on the meal
-              // alone gave React duplicate keys for the same dinner.
-              <div key={`${day.date}-${meal.mealType}-${meal.recipeId}`} className="mb-3">
-                <div className="fw-semibold mb-1">
-                  {MEAL_LABELS[meal.mealType]} — {meal.recipeName}
-                </div>
-                {/* Ingredients are optional on a recipe, so a planned meal can have
-                    none. Say so rather than rendering an empty bordered table. */}
-                {meal.ingredients.length === 0 ? (
-                  <p className="text-body-secondary small fst-italic mb-0">
-                    No ingredients listed for this one.
-                  </p>
-                ) : toBuy.length === 0 ? (
-                  <p className="text-body-secondary small fst-italic mb-0">
-                    Everything for this one is already in the cupboard.
-                  </p>
-                ) : (
-                  <div className="table-responsive">
-                    <Table size="sm" bordered className="mb-0 align-middle">
-                      <tbody>
-                        {toBuy.map((ing) => (
-                          <tr key={ing.ingredientText}>
-                            <td style={{ width: 32 }}>
-                              <Form.Check
-                                type="checkbox"
-                                checked={ing.onHand}
-                                onChange={(e) =>
-                                  onToggle(day.date, meal.mealType, meal.recipeId, ing.ingredientText, e.target.checked)
-                                }
-                                aria-label={ing.onHand ? "Mark as need to buy" : "Mark as on hand"}
-                              />
-                            </td>
-                            <td className={ing.onHand ? "text-muted text-decoration-line-through" : undefined}>
-                              {ing.ingredientText}
-                            </td>
-                            {onAlwaysHave && (
-                              <td style={{ width: 44 }} className="text-end p-0">
-                                <ShoppingItemMenu
-                                  itemLabel={ing.ingredientText}
-                                  actions={[
-                                    { label: "Always have this", onSelect: () => onAlwaysHave(ing.ingredientText) },
-                                  ]}
-                                />
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
+            <ul className="pickl-shop-list">{extraRows}</ul>
+          </section>
+        )}
+      </div>
+      <CrossedOffGroup count={tickedCount}>{crossedOff}</CrossedOffGroup>
     </>
   );
 }
