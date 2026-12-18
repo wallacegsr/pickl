@@ -26,17 +26,22 @@ lap of empty space — the shopping list is the deliberate exception, since a
 full week of ingredients would otherwise push everything else off screen, so
 it scrolls instead.
 
-**Export lives in the Meal plan widget**, as a footer pinned below its
-scrolling body, beside **Copy last week** and **Saved weeks**. All of them act
-on whatever week and scope the grid is showing, so they belong to it. One
-consequence worth knowing: hide that widget and those buttons go with it.
+**Export lives in the Meal plan widget**, in its **This week** menu at the
+right of the widget's title, with **Copy last week** and **Saved weeks**. All
+of them act on whatever week and scope the grid is showing, so they belong to
+it. One consequence worth knowing: hide that widget and that menu goes with
+it.
+
+Arranging the board is in a menu of its own, the layout icon at the right of
+the Household / My Private Plan tabs, beside Repeating meals: **Edit layout**,
+widgets to put back, and **Reset to default layout**.
 
 ### The widgets
 
 | Widget | What it is |
 | --- | --- |
-| **Meal plan** | The Sunday–Saturday grid, including the "On your calendar" overlay column. Tap a slot to open the picker sheet, which also sets a note instead of a recipe ("Eating out") and has **Move to…** for what is already there; tap a recipe's name to open the recipe. On a desk a recipe can be dragged to another slot from today on. Past days are dimmed and read-only, and each of their meals offers "How was it?" or shows the stars you gave it. Columns are resizable — see below. |
-| **Shake things up** | The meal checkboxes plus 🥒 Crunch Time and 🫙 Weekly Picks, with their animations, and the "Only from" filters — favourites and a tag search. Both picks are weighted by the household's ratings (an average of 1 star is a quarter as likely as an unrated recipe, 5 stars three times as likely), and Weekly Picks never replaces a note or a repeating meal, even when told to replace the week. On a phone the filters fold behind an **Options** line that says what is chosen. |
+| **Meal plan** | The Sunday–Saturday grid, including the "On your calendar" overlay column. Tap a slot to open the picker sheet, which also sets a note instead of a recipe ("Eating out") and has **Move to…** for what is already there; tap a recipe's name to open the recipe. On a desk a recipe can be dragged to another slot from today on. Past days are dimmed and read-only. A meal from today back shows your rating ("★ 4"), or a hollow star to rate it, which a desk shows on hover. An empty slot is a faint "+ Add", also shown on hover at a desk. Columns are resizable — see below. |
+| **Shake things up** | 🫙 Weekly Picks and 🥒 Crunch Time, with their animations, and an **Options** line saying what they'll pick ("Dinner · any recipe") that opens the meal checkboxes and the "Only from" filters — favourites and a tag search — as a floating panel at a desk, or in place on a phone. Both picks are weighted by the household's ratings (an average of 1 star is a quarter as likely as an unrated recipe, 5 stars three times as likely), and Weekly Picks never replaces a note or a repeating meal, even when told to replace the week. |
 | **Shopping list** | The Today / Full Week ingredient checklist, **By meal** or **Combined** by aisle, with download and copy. |
 | **Recipe quick look** | The next planned meal — the rest of today, then the coming days — with its cover, tags and ingredients, and its name linking to the recipe. Above it, "How was … last night?" for the latest meal nobody has rated, with Rate and Dismiss. Deliberately compact: it is a glance, not a second `/recipes`. |
 | **Calendar events** | This week's external calendar events as a list. Same opt-in and privacy rules as the grid's overlay column (see below). |
@@ -73,8 +78,10 @@ horizontally instead.
 
 ### Add, hide, reorder
 
-**Edit layout** reveals per-widget controls; **Add widget** offers anything
-not currently on the board.
+**Edit layout** (in the layout menu beside the tabs) shows a bar explaining
+what to do, with **Add widget**, **Reset to default** and **Done**, and puts
+per-widget controls in each header. **Add widget** offers anything not
+currently on the board.
 
 **Hiding a widget deletes nothing.** It removes a view. Meals, ticked
 ingredients, recipes and calendar connections are all untouched, and adding
@@ -124,8 +131,14 @@ reset button — which is a different thing from a blank screen.
 Below the `md` breakpoint (768px) the board **stops being a grid**. Widgets
 render as a plain stacked list, full width, with nothing draggable — a
 12-column drag-and-drop grid at 375px is a way to bury one widget under
-another, not a feature. The Edit layout toolbar is hidden there too; a board
-is arranged at a desk.
+another, not a feature. The layout menu is hidden there too; a board is
+arranged at a desk.
+
+The Meal plan widget reads as an agenda there: each day a heading ("Thursday
+Dec 17"), then its meals as lines, an empty slot as "+ Add lunch", and past
+days listing only what was eaten. It is the same table restyled by a media
+query, not a second component, so slot editing, drag refusals and the
+calendar overlay behave identically.
 
 The order depends on whether you ever arranged the board:
 
