@@ -11,9 +11,9 @@ import { MoreHorizontal } from "lucide-react";
  * `className="text-danger"`.
  *
  * react-bootstrap's Dropdown supplies the keyboard behaviour and the aria
- * wiring. The menu renders in a portal-free popper, so it is clipped by an
- * `overflow: hidden` ancestor; pass `popperConfig={{ strategy: "fixed" }}`
- * (the default here) to escape one.
+ * wiring. Its menu is not portalled, so it is positioned with
+ * floatingPopperConfig() to escape the scrolling widget bodies and cards it
+ * often sits in.
  */
 export default function OverflowMenu({
   label,
@@ -38,25 +38,51 @@ export default function OverflowMenu({
   children: ReactNode;
 }) {
   return (
-    <Dropdown align={align} drop={drop} className={className}>
+    <Dropdown
+      align={align}
+      drop={drop}
+      className={className}
+      // Inside a clickable card or a draggable widget header, using the menu
+      // must not also open the card or start a drag. On the wrapper, not the
+      // toggle: an onClick on the toggle replaces the one that opens it.
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+      onMouseDown={(e: React.MouseEvent) => e.stopPropagation()}
+      onTouchStart={(e: React.TouchEvent) => e.stopPropagation()}
+    >
       <Dropdown.Toggle
         bsPrefix={`pickl-overflow-toggle${text ? " has-label" : ""}`}
         aria-label={label}
         title={text ? undefined : label}
-        // Inside a clickable card or a draggable widget header, opening the
-        // menu must not also open the card or start a drag.
-        onClick={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
       >
         {text}
         {icon ?? <MoreHorizontal size={size} aria-hidden="true" />}
       </Dropdown.Toggle>
-      <Dropdown.Menu className="pickl-overflow-menu" popperConfig={{ strategy: "fixed" }}>
+      <Dropdown.Menu className="pickl-overflow-menu" popperConfig={floatingPopperConfig()}>
         {children}
       </Dropdown.Menu>
     </Dropdown>
   );
+}
+
+/**
+ * Popper options for a menu that has to escape its surroundings: fixed, so an
+ * `overflow` ancestor can't clip it, and kept on screen against the page
+ * rather than against those ancestors. Popper's default boundary is the
+ * element's "clipping parents"; inside a short scrolling widget body that box
+ * is too small to hold the menu, and keeping it in there flung the menu to
+ * the top of the window.
+ */
+export function floatingPopperConfig() {
+  const boundary = typeof document === "undefined" ? undefined : document.body;
+  return {
+    strategy: "fixed" as const,
+    modifiers: boundary
+      ? [
+          { name: "preventOverflow", options: { boundary, padding: 8 } },
+          { name: "flip", options: { boundary, padding: 8 } },
+        ]
+      : [],
+  };
 }
 
 OverflowMenu.Item = Dropdown.Item;
