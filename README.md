@@ -1,15 +1,34 @@
-# Pickl
+<div align="center">
 
-> **Out of the pickle, onto the plate.**
+<img src="public/icon.svg" width="112" height="112" alt="">
 
-**[Set up Pickl](docs/setup.md)** ·
-**[Download the Android app](https://github.com/wallacegsr/pickl/releases/latest/download/app-release.apk)** ·
-**[Get it with Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/wallacegsr/pickl)** ·
-F-Droid and IzzyOnDroid: [not listed yet](docs/android-app-stores.md)
+<h1>Pickl</h1>
 
-A self-hosted meal planner for a household. One shared recipe jar and weekly
-plan for the family, a private one for each person, and a button that decides
-dinner when nobody can.
+<p><em>Out of the pickle, onto the plate.</em></p>
+
+<p>
+<strong>A self-hosted meal planner for a household.</strong><br>
+One shared recipe jar and weekly plan, a private one for each person,<br>
+and a button that decides dinner when nobody can.
+</p>
+
+<p>
+<a href="https://github.com/wallacegsr/pickl/releases/latest"><img src="https://img.shields.io/github/v/release/wallacegsr/pickl?label=release" alt="Latest release"></a>
+<a href="https://github.com/wallacegsr/pickl/actions/workflows/checks.yml"><img src="https://github.com/wallacegsr/pickl/actions/workflows/checks.yml/badge.svg?branch=main" alt="Checks"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/wallacegsr/pickl" alt="License: MIT"></a>
+</p>
+
+<h3>
+<a href="https://github.com/wallacegsr/pickl/releases/latest/download/app-release.apk">Download APK</a> ·
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/wallacegsr/pickl">Obtainium</a> ·
+<a href="docs/setup.md">Setup</a> ·
+<a href="docs/features.md">Features</a> ·
+<a href="#documentation">Docs</a>
+</h3>
+
+<p><sub>F-Droid and IzzyOnDroid: <a href="docs/android-app-stores.md">not listed yet</a></sub></p>
+
+</div>
 
 ![The Pickl plan: Shake things up, the week's meals with today highlighted, a recipe quick look and today's shopping list](docs/screenshot-dashboard.png)
 
