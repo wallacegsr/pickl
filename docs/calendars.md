@@ -145,8 +145,10 @@ remotely — revoke the app password in your provider's own settings.
   Bolognese`. Ingredients and instructions never leave the app unless the
   user ticks **"Include recipe details"** on that specific target.
 - Event times reuse the same per-meal default hours as the iCal export
-  (breakfast 08:00, lunch 12:00, dinner 18:00, 1 hour long), so pushed
-  events line up with exported ones.
+  (breakfast 08:00, lunch 12:00, dinner 18:00, 1 hour long), in the
+  household's time zone (set in Back of House), so pushed events line up
+  with exported ones. The server's own zone is only the fallback when the
+  household has none; a server in a container is usually on UTC.
 - Pushes happen automatically whenever a meal is planned, changed, or
   cleared — every plan write goes through `setPlanEntry`, the single write
   path. A **private** write reaches only its owner's private target; a
@@ -228,6 +230,10 @@ It is **off by default** and each person turns it on for themselves under
 - **Recurring events are expanded by Google** (`singleEvents=true`) rather
   than by us. All-day and multi-day events are handled as such; a
   three-day trip shows on all three days.
+- **An event is drawn on its day where you are.** The week is read from
+  midnight to midnight in your browser's time zone (the household's, before
+  the browser has reported one), and each event goes on the row of its date
+  in that zone, the same zone its detail window shows its time in.
 - **A failed read can never break the plan.** The grid is rendered by the
   server without waiting on any calendar; the overlay is fetched afterwards
   and dropped in when it arrives. If the read fails, times out (5s hard
