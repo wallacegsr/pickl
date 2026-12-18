@@ -11,6 +11,21 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.3] - 2026-12-17
+
+### Fixed
+
+- Events from your calendar on the plan were drawn on the wrong day when the
+  server's clock is on another time zone than yours, as it usually is in a
+  container: a 5:30 PM Thursday event in California showed on Friday, while
+  its details said Thursday. Events now go on their day where you are.
+
+- Meals pushed to Google Calendar or a CalDAV calendar were timed in the
+  server's time zone, so a 6 PM dinner could land at 10 AM. They use the
+  household's time zone now, like the calendar feed. Meals already in your
+  calendar move when their slot next changes, or straight away with **Sync
+  now** under Preferences → Calendars.
+
 ## [2.10.2] - 2026-12-17
 
 ### Fixed
@@ -979,7 +994,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.2...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.3...HEAD
+[2.10.3]: https://github.com/wallacegsr/pickl/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/wallacegsr/pickl/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/wallacegsr/pickl/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/wallacegsr/pickl/compare/v2.9.0...v2.10.0
