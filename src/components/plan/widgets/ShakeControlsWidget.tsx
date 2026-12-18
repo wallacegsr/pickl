@@ -32,7 +32,7 @@ type ShakeState = ReturnType<typeof usePlanContext>;
 
 /**
  * One line saying what a shake will do with the options as they stand —
- * "Dinner · any recipe", "Dinner + dessert · favourites · Vegetarian" — so the
+ * "Dinner · any recipe", "Dinner + dessert · favorites · Vegetarian" — so the
  * compact phone panel can keep them folded away without hiding what they are.
  */
 export function shakeOptionsSummary(state: {
@@ -52,7 +52,7 @@ export function shakeOptionsSummary(state: {
     : "No meals ticked";
 
   const filters: string[] = [];
-  if (state.spinFavoritesOnly) filters.push("favourites");
+  if (state.spinFavoritesOnly) filters.push("favorites");
   if (state.spinTags.length > 0) {
     filters.push(state.spinTags.join(state.spinTagMatch === "any" ? " or " : " + "));
   }
@@ -213,7 +213,7 @@ function CompactShake({ state }: { state: ShakeState }) {
  * in a floating panel rather than unfolding in place.
  *
  * The desk panel used to show every option all the time: a row of meal
- * checkboxes, the favourites and tag filters, and "tip out" beside the
+ * checkboxes, the favorites and tag filters, and "tip out" beside the
  * buttons. That was three rows in a widget sized for two, so the buttons —
  * the point of the widget — were the part that got clipped. Folded away, the
  * widget is one line and its height never depends on what is chosen.

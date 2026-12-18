@@ -200,7 +200,7 @@ export const users = sqliteTable("users", {
   themePreference: text("theme_preference").notNull().default("system"),
   /**
    * Tags this person wants as filter chips in the recipe picker, comma
-   * separated. Empty means the default set: their favourites, quick recipes,
+   * separated. Empty means the default set: their favorites, quick recipes,
    * and whichever tags the household uses most.
    */
   pickerChips: text("picker_chips").notNull().default(""),
@@ -337,10 +337,10 @@ export const recipeTags = sqliteTable(
 /**
  * A person's starred recipes.
  *
- * Per person, not per household. Your favourites are your own: a household
- * list would let one member unstar another's favourite, and spinning
- * "favourites only" would mean nothing in particular to whoever pressed it.
- * So a spin filtered to favourites uses the stars of the person spinning.
+ * Per person, not per household. Your favorites are your own: a household
+ * list would let one member unstar another's favorite, and spinning
+ * "favorites only" would mean nothing in particular to whoever pressed it.
+ * So a spin filtered to favorites uses the stars of the person spinning.
  *
  * No household_id, following recipe_tags: this is a join table between two
  * rows that are already household-scoped, and every read goes through
@@ -1201,7 +1201,7 @@ export type PlanSuggestion = typeof planSuggestions.$inferSelect;
  * "We made it": one person's record of cooking a recipe, with an optional
  * rating and note.
  *
- * Per person, like favourites: two people can rate the same dinner
+ * Per person, like favorites: two people can rate the same dinner
  * differently, and an average of the household's ratings is what the shake
  * leans on (src/lib/cookLog.ts). A rating is 1–5, or null for "cooked it, no
  * opinion".

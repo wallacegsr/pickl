@@ -13,12 +13,12 @@ const MEAL_LABELS: Record<string, string> = {
   any: "Any meal",
 };
 
-/** Tags shown before "Show all". Enough to cover most households' favourites. */
+/** Tags shown before "Show all". Enough to cover most households' favorites. */
 const TAGS_SHOWN = 12;
 const QUICK_MINUTES = 30;
 
 /**
- * The filter sidebar: meal type, favourites, quick, and tags — each with how
+ * The filter sidebar: meal type, favorites, quick, and tags — each with how
  * many of the current results it would leave.
  *
  * Purely controlled. Every change becomes a new URL (see RecipeList), so a

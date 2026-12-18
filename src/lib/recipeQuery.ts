@@ -247,7 +247,7 @@ export function queryRecipes(householdId: string, userId: string, q: RecipeQuery
 /**
  * Counts for the filter sidebar.
  *
- * Tag and favourite counts are over the current results, so "Vegetarian (12)"
+ * Tag and favorite counts are over the current results, so "Vegetarian (12)"
  * means ticking it leaves twelve. Meal type counts leave the meal type filter
  * itself out — otherwise ticking Dinner would make Lunch read 0, and nobody
  * could tick a second one.

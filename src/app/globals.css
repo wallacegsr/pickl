@@ -1184,7 +1184,9 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
    --------------------------------------------------------------------------- */
 .pickl-sheet-head {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  /* Equal outer columns, so the title stays centred whether the right one
+     holds a Save or nothing; the title shrinks (with an ellipsis) first. */
+  grid-template-columns: minmax(2.5rem, 1fr) minmax(0, auto) minmax(2.5rem, 1fr);
   align-items: center;
   gap: 0.5rem;
   padding: 0.85rem 1rem 0.65rem;
@@ -1201,6 +1203,43 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
 
 .pickl-sheet-link:disabled {
   opacity: 0.5;
+}
+
+.pickl-sheet-action {
+  justify-self: end;
+}
+
+/* The close button: a soft round ✕ in the top-left corner. */
+.pickl-sheet-close {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.08);
+  color: var(--bs-emphasis-color);
+  transition: background-color 0.15s ease;
+}
+.pickl-sheet-close:hover {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.14);
+}
+.pickl-sheet-close:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+.pickl-sheet-close:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 767.98px) {
+  /* Thumb-sized on a phone. */
+  .pickl-sheet-close {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }
 
 .pickl-sheet-title {

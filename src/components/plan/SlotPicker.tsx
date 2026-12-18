@@ -57,7 +57,7 @@ export interface SlotPickerChips {
  * recipes is the same gesture done twice.
  *
  * Before anything is typed it offers suggestions rather than the alphabet —
- * your favourites, then things you haven't cooked in a while — because "what
+ * your favorites, then things you haven't cooked in a while — because "what
  * shall we have" is the actual question, and the answer is rarely the recipe
  * whose name starts with a number.
  *

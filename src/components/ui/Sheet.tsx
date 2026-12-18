@@ -2,11 +2,12 @@
 
 import type { ReactNode } from "react";
 import { Modal, Spinner } from "react-bootstrap";
+import { X } from "lucide-react";
 
 /**
  * A dialog that is a bottom sheet on a phone and a centred dialog at a desk.
  *
- * The header is three slots — cancel, title, action — rather than a title bar
+ * The header is three slots — close (✕), title, action — rather than a title bar
  * with buttons banished to a footer. On a phone that puts both decisions
  * within a thumb's reach of the top edge, and it lets the title carry the
  * state ("2 chosen") instead of a labelled row inside the body.
@@ -64,8 +65,18 @@ export default function Sheet({
       scrollable
     >
       <div className="pickl-sheet-head">
-        <button type="button" className="pickl-sheet-link" onClick={onClose} disabled={busy}>
-          Cancel
+        {/* A round ✕ rather than the word Cancel. Named for what it does:
+            on a sheet with a Save it discards, on one that only shows
+            things it just closes. */}
+        <button
+          type="button"
+          className="pickl-sheet-close"
+          onClick={onClose}
+          disabled={busy}
+          aria-label={onAction ? "Cancel" : "Close"}
+          title={onAction ? "Cancel" : "Close"}
+        >
+          <X size={18} strokeWidth={2.25} aria-hidden="true" />
         </button>
         <div className="pickl-sheet-title">
           <div className="pickl-sheet-title-main">{title}</div>
@@ -74,7 +85,7 @@ export default function Sheet({
         {onAction ? (
           <button
             type="button"
-            className={`pickl-sheet-link fw-semibold${actionVariant === "danger" ? " text-danger" : ""}`}
+            className={`pickl-sheet-link pickl-sheet-action fw-semibold${actionVariant === "danger" ? " text-danger" : ""}`}
             onClick={onAction}
             disabled={actionDisabled || busy}
           >

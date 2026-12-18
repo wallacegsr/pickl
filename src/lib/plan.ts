@@ -139,7 +139,7 @@ export function getAllRecipes(householdId: string): Recipe[] {
  */
 /**
  * Narrows a recipe pool beyond meal type — what the spin controls' tag and
- * favourites filters send.
+ * favorites filters send.
  *
  * Every field is optional and an absent one filters nothing, so callers that
  * pass no filter (the manual slot editor) see exactly the pool they always did.
@@ -157,8 +157,8 @@ export interface RecipePoolFilter {
    */
   tagMatch?: "any" | "all";
   /**
-   * Only recipes in this set — the spinner's favourites. Passed as ids rather
-   * than as a user so this module does not need to know how favourites are
+   * Only recipes in this set — the spinner's favorites. Passed as ids rather
+   * than as a user so this module does not need to know how favorites are
    * stored.
    */
   onlyIds?: Set<string>;

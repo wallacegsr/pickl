@@ -3,7 +3,7 @@ import { favoriteRecipeIds } from "@/lib/favorites";
 import type { RecipePoolFilter } from "@/lib/plan";
 
 /**
- * The spin controls' tag and favourites filters, turned into a pool filter
+ * The spin controls' tag and favorites filters, turned into a pool filter
  * and a description of it for the messages the spin returns.
  *
  * The description is the reason this lives in one place. Once a spin can be
@@ -36,7 +36,7 @@ export function buildSpinFilter(
   const parts: string[] = [];
 
   if (input.favoritesOnly) {
-    // The spinner's own stars, even on the shared calendar: a favourites-only
+    // The spinner's own stars, even on the shared calendar: a favorites-only
     // spin means "from what I've starred", and the stars on screen are theirs.
     filter.onlyIds = favoriteRecipeIds(user, householdId);
     parts.push("starred");

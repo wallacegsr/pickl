@@ -17,7 +17,7 @@ export interface PickerChips {
 /**
  * The tag chips the recipe picker offers.
  *
- * Favourites and "quick" are always there — they are questions, not tags — so
+ * Favorites and "quick" are always there — they are questions, not tags — so
  * this is only about which tags earn a place beside them. With no choice
  * saved, that is whichever tags this household actually uses most, counted
  * over the recipes this person can see; a household that never tags anything

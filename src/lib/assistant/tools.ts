@@ -386,7 +386,7 @@ function findRecipes(principal: ApiPrincipal, input: Record<string, unknown>): T
       .filter((r) => r.uses.length > 0);
   }
 
-  // Most of what's on hand first; then favourites; then whatever has waited
+  // Most of what's on hand first; then favorites; then whatever has waited
   // longest since it was last planned, so the same few don't come up every time.
   ranked.sort(
     (a, b) =>
