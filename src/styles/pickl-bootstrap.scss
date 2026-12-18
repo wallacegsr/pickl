@@ -832,6 +832,13 @@ $navbar-dark-active-color: $white;
     --bs-link-hover-color: #{shade-color($link, 20%)};
     --bs-emphasis-color: #{$fg};
     --bs-heading-color: #{$fg};
+    // The ink of a tinted (tonal) button and of subtle alerts and badges.
+    // Bootstrap derives these from its compiled $primary and friends, which
+    // are the default palette's, so without them a light-mode Brick button
+    // was lettered in jar green. Same formula as Bootstrap's own.
+    --bs-primary-text-emphasis: #{shade-color($primary, 60%)};
+    --bs-success-text-emphasis: #{shade-color($success, 60%)};
+    --bs-danger-text-emphasis: #{shade-color($danger, 60%)};
   }
 
   [data-pickl-palette="#{$name}"][data-bs-theme="dark"] {
@@ -882,9 +889,12 @@ $navbar-dark-active-color: $white;
     .btn-warning { @include button-variant($warning, $warning); }
     .btn-danger { @include button-variant($danger, $danger); }
 
-    .btn-outline-primary { @include button-outline-variant($primary); }
-    .btn-outline-secondary { @include button-outline-variant($secondary); }
-    .btn-outline-danger { @include button-outline-variant($danger); }
+    // No outline-button rules here. They are tonal everywhere (see
+    // .btn-outline-* above), built from --bs-*-rgb and --bs-*-text-emphasis,
+    // which this palette sets, so they follow it without a copy. A copy made
+    // with Bootstrap's button-outline-variant put the borders back for every
+    // palette but the default, and any copy here would out-rank the
+    // segmented control's transparent segments.
 
     .btn-link {
       --bs-btn-color: #{$link};
@@ -947,7 +957,6 @@ $navbar-dark-active-color: $white;
       --bs-focus-ring-color: #{rgba($primary-dark, $focus-ring-opacity)};
 
       .btn-primary { @include button-variant($primary-dark, $primary-dark); }
-      .btn-outline-primary { @include button-outline-variant($primary-dark); }
 
       .form-check-input:checked {
         background-color: $primary-dark;
