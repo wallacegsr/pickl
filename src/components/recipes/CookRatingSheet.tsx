@@ -151,7 +151,7 @@ export default function CookRatingSheet({
 export function Stars({ value, label }: { value: number; label?: string }) {
   const rounded = Math.round(value);
   return (
-    <span className="pickl-stars-static" aria-label={label ?? `${value.toFixed(1)} out of 5`} title={label ?? `${value.toFixed(1)} out of 5`}>
+    <span className="pickl-stars-static" role="img" aria-label={label ?? `${value.toFixed(1)} out of 5`} title={label ?? `${value.toFixed(1)} out of 5`}>
       {"★".repeat(rounded)}
       <span className="pickl-stars-off">{"★".repeat(5 - rounded)}</span>
     </span>

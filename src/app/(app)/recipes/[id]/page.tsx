@@ -1,6 +1,7 @@
 import { and, eq, or } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { db } from "@/db";
 import { parseRecipeMealTypes, planEntries, recipes } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -14,11 +15,10 @@ import {
 import { viewerToday } from "@/lib/viewerToday";
 import { attachTagsToRecipe } from "@/lib/tags";
 import { splitIngredients } from "@/lib/ingredients";
-import RecipeCopyButton from "@/components/recipes/RecipeCopyButton";
+import { ChevronLeft, Lock } from "lucide-react";
+import RecipeActions from "@/components/recipes/RecipeActions";
 import RecipeCookingView from "@/components/recipes/RecipeCookingView";
 import RecipePhotos from "@/components/recipes/RecipePhotos";
-import RecipeShareSheet from "@/components/recipes/RecipeShareSheet";
-import ServingsScaler from "@/components/recipes/ServingsScaler";
 import { CookHistory, CookLogProvider, CookRatingSummary, WeMadeItButton } from "@/components/recipes/CookLog";
 import { listRecipePhotos } from "@/lib/recipeImages";
 import { listCooksForRecipe, ratingSummaries } from "@/lib/cookLog";
@@ -90,17 +90,31 @@ export default async function RecipePage(props: {
     ? rateableEntryId(session.user, householdId, recipe.id, entryParam, await viewerToday())
     : null;
 
-  // A public link is only for people who could change what it shows.
+  // A public link is only for people who could change what it shows; see
+  // RecipeActions for where each action appears.
   const sharingEnabled = editable && householdSharingEnabled(householdId);
   const shareLink = editable ? getShareLink(recipe.id) : null;
 
   // Per serving, so never scaled; only the figures the recipe has.
   const nutrition = [
-    recipe.caloriesPerServing != null ? `${recipe.caloriesPerServing} kcal` : null,
-    recipe.proteinGrams != null ? `${recipe.proteinGrams} g protein` : null,
-    recipe.carbsGrams != null ? `${recipe.carbsGrams} g carbs` : null,
-    recipe.fatGrams != null ? `${recipe.fatGrams} g fat` : null,
+    recipe.caloriesPerServing != null ? { value: `${recipe.caloriesPerServing}`, unit: "kcal" } : null,
+    recipe.proteinGrams != null ? { value: `${recipe.proteinGrams} g`, unit: "protein" } : null,
+    recipe.carbsGrams != null ? { value: `${recipe.carbsGrams} g`, unit: "carbs" } : null,
+    recipe.fatGrams != null ? { value: `${recipe.fatGrams} g`, unit: "fat" } : null,
+  ].filter((n) => n !== null);
+
+  const meta = [
+    parseRecipeMealTypes(recipe.mealType)
+      .map((m) => MEAL_LABELS[m] ?? m)
+      .join(", "),
+    recipe.prepTimeMinutes != null ? `${recipe.prepTimeMinutes} min prep` : null,
+    recipe.cookTimeMinutes != null ? `${recipe.cookTimeMinutes} min cook` : null,
+    totalMinutes != null && recipe.prepTimeMinutes != null && recipe.cookTimeMinutes != null
+      ? `${totalMinutes} min total`
+      : null,
   ].filter(Boolean);
+  const tagHref = (t: string) =>
+    `/recipes?tag=${encodeURIComponent(t)}${recipe.visibility === "private" ? "&tab=mine" : ""}`;
 
   return (
     <CookLogProvider
@@ -110,106 +124,88 @@ export default async function RecipePage(props: {
       initialSummary={ratingSummary}
       planEntryId={planEntryId}
     >
-      <div style={{ maxWidth: "56rem" }}>
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-          <Link href={recipe.visibility === "private" ? "/recipes?tab=mine" : "/recipes"} className="small">
-            ← {recipe.visibility === "private" ? "Secret Stash" : "The House Jar"}
+      <article className="pickl-recipe-page">
+        <div className="pickl-recipe-topline">
+          <Link
+            href={recipe.visibility === "private" ? "/recipes?tab=mine" : "/recipes"}
+            className="pickl-recipe-back"
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+            {recipe.visibility === "private" ? "Secret Stash" : "The House Jar"}
           </Link>
-          <div className="ms-auto d-flex flex-wrap gap-2">
-            <WeMadeItButton />
-            {editable && (
-              <RecipeShareSheet
-                recipeId={recipe.id}
-                recipeName={recipe.name}
-                enabled={sharingEnabled}
-                initialLink={shareLink}
-                isAdmin={admin}
-              />
-            )}
-            {copyTarget && <RecipeCopyButton recipeId={recipe.id} target={copyTarget} />}
-            {editable && (
-              <Link href={`/recipes/${recipe.id}/edit`} className="btn btn-outline-primary">
-                Edit
-              </Link>
-            )}
-          </div>
+          <RecipeActions
+            recipeId={recipe.id}
+            recipeName={recipe.name}
+            editable={editable}
+            share={
+              // While links are on; or to an admin, who is told where to turn
+              // them on; or to withdraw one made before they were turned off.
+              editable && (sharingEnabled || admin || shareLink !== null)
+                ? { enabled: sharingEnabled, initialLink: shareLink, isAdmin: admin }
+                : null
+            }
+            copyTarget={copyTarget}
+          />
         </div>
 
-        <h2 className="mb-2 text-break">
-          {recipe.name}
-          {recipe.visibility === "private" && (
-            <span className="text-body-secondary fs-6 ms-2">Private</span>
+        {/* The cover leads, when there is one: it's what tells you at a
+            glance which recipe this is. Without one the title does. */}
+        <RecipePhotos recipeId={recipe.id} recipeName={recipe.name} photos={listRecipePhotos(recipe.id)} />
+
+        {/* Title, then one quiet line of facts with the household's rating in
+            it, then the per-serving figures and the tags. Servings aren't here:
+            they're a control, at the top of the ingredients they change. */}
+        <header className="pickl-recipe-header">
+          <h1 className="pickl-recipe-title">
+            {recipe.name}
+            {recipe.visibility === "private" && (
+              <span className="pickl-recipe-private">
+                <Lock size={12} aria-hidden="true" />
+                Private
+              </span>
+            )}
+          </h1>
+          <p className="pickl-recipe-meta">
+            {meta.map((m) => (
+              <Fragment key={m}>
+                <span>{m}</span>{" "}
+              </Fragment>
+            ))}
+            <CookRatingSummary />
+          </p>
+          {nutrition.length > 0 && (
+            <p className="pickl-recipe-nutrition">
+              <span className="pickl-recipe-nutrition-label">Per serving</span>
+              {nutrition.map((n) => (
+                <span key={n.unit}>
+                  <strong>{n.value}</strong> {n.unit}
+                </span>
+              ))}
+            </p>
           )}
-        </h2>
-
-        {/* One quiet line of facts, then the tags as links. A row of badges and
-            a row of labelled figures said the same things twice as loudly. The
-            servings are a control rather than a fact now (ServingsScaler), and
-            the household's rating sits beside them. */}
-        <div className="d-flex flex-wrap align-items-center column-gap-3 row-gap-2 mb-2">
-          <span className="text-body-secondary">
-            {[
-              parseRecipeMealTypes(recipe.mealType)
-                .map((m) => MEAL_LABELS[m] ?? m)
-                .join(", "),
-              recipe.prepTimeMinutes != null ? `${recipe.prepTimeMinutes} min prep` : null,
-              recipe.cookTimeMinutes != null ? `${recipe.cookTimeMinutes} min cook` : null,
-              totalMinutes != null && recipe.prepTimeMinutes != null && recipe.cookTimeMinutes != null
-                ? `${totalMinutes} min total`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          <ServingsScaler servings={recipe.servings} />
-          <CookRatingSummary />
-        </div>
-
-        {nutrition.length > 0 && (
-          <p className="small text-body-secondary mb-2">Per serving: {nutrition.join(" · ")}</p>
-        )}
-
-        {(withTags.tags.length > 0 || recipe.sourceUrl) && (
-          <p className="small mb-4">
-            {withTags.tags.map((t, i) => (
-              <span key={t}>
-                {i > 0 && <span className="text-body-secondary"> · </span>}
-                <Link
-                  href={`/recipes?tag=${encodeURIComponent(t)}${recipe.visibility === "private" ? "&tab=mine" : ""}`}
-                  title={`More recipes tagged ${t}`}
-                >
+          {(withTags.tags.length > 0 || recipe.sourceUrl) && (
+            <div className="pickl-recipe-tags">
+              {withTags.tags.map((t) => (
+                <Link key={t} href={tagHref(t)} className="pickl-tag" title={`More recipes tagged ${t}`}>
                   {t}
                 </Link>
-              </span>
-            ))}
-            {recipe.sourceUrl && (
-              <span>
-                {withTags.tags.length > 0 && <span className="text-body-secondary"> · </span>}
-                {sourceIsLink ? (
-                  <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-break">
+              ))}
+              {recipe.sourceUrl &&
+                (sourceIsLink ? (
+                  <a
+                    href={recipe.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pickl-recipe-source text-break"
+                  >
                     {hostOf(recipe.sourceUrl)} ↗
                   </a>
                 ) : (
-                  <span className="text-body-secondary">{recipe.sourceUrl}</span>
-                )}
-              </span>
-            )}
-          </p>
-        )}
-
-        {/* Notes come before the cooking: on a scraped recipe they hold the
-            description, calories per serving and the source site's rating,
-            which are worth reading before deciding to cook it. */}
-        {recipe.notes?.trim() && (
-          <section className="mb-4">
-            <h3 className="h5">Notes</h3>
-            <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>
-              {recipe.notes}
-            </p>
-          </section>
-        )}
-
-        <RecipePhotos recipeId={recipe.id} recipeName={recipe.name} photos={listRecipePhotos(recipe.id)} />
+                  <span className="pickl-recipe-source text-break">{recipe.sourceUrl}</span>
+                ))}
+            </div>
+          )}
+        </header>
 
         <RecipeCookingView
           recipeId={recipe.id}
@@ -217,10 +213,23 @@ export default async function RecipePage(props: {
           ingredients={splitIngredients(recipe.ingredients)}
           instructions={recipe.instructions}
           servings={recipe.servings}
-        />
+          actions={<WeMadeItButton />}
+        >
+          {/* Notes come before the cooking: on a scraped recipe they hold the
+              description, calories per serving and the source site's rating,
+              which are worth reading before deciding to cook it. */}
+          {recipe.notes?.trim() && (
+            <section className="pickl-recipe-notes" aria-labelledby="recipe-notes-heading">
+              <h2 className="h5" id="recipe-notes-heading">
+                Notes
+              </h2>
+              <p className="mb-0">{recipe.notes}</p>
+            </section>
+          )}
+        </RecipeCookingView>
 
         <CookHistory />
-      </div>
+      </article>
     </CookLogProvider>
   );
 }

@@ -7,13 +7,15 @@ import type { RecipePhoto } from "@/lib/recipeImages";
 import { recipePhotoUrl } from "@/lib/photoPrepare";
 
 /**
- * A recipe's photos on its page: the cover, a strip of the others, and a
- * full-size view that opens from either.
+ * A recipe's photos on its page: the cover as the page's hero, a strip of the
+ * others, and a full-size view that opens from either. No photos, no hero:
+ * nothing is drawn, rather than an empty box.
  *
  * The cover is shown cropped to a band rather than at its own height, so a
- * tall phone photo does not push the ingredients off the first screen. The
- * full-size view shows each photo whole. The strip draws the small copies
- * (about 320 px), which fall back to full size for a photo that has none.
+ * tall phone photo does not push the ingredients off the first screen (see
+ * .pickl-recipe-hero for the band's size). The full-size view shows each
+ * photo whole. The strip draws the small copies (about 320 px), which fall
+ * back to full size for a photo that has none.
  *
  * `photoBase` points the images somewhere other than the signed-in photo
  * route: the public share page passes its own, token-scoped one.
@@ -43,31 +45,24 @@ export default function RecipePhotos({
     setOpen((i) => (i === null ? i : (i + delta + photos.length) % photos.length));
 
   return (
-    <section className="mb-4" aria-label="Photos">
+    <section className="pickl-recipe-hero" aria-label="Photos">
       <button
         type="button"
-        className="border-0 p-0 bg-transparent d-block w-100"
+        className="pickl-recipe-hero-cover"
         onClick={() => setOpen(0)}
         aria-label={`Open the photo of ${recipeName}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- stored photos are served as they are; Next's optimiser is switched off */}
-        <img
-          src={urlOf(cover.id)}
-          alt={recipeName}
-          width={cover.width}
-          height={cover.height}
-          className="rounded d-block w-100"
-          style={{ height: "auto", maxHeight: "22rem", objectFit: "cover" }}
-        />
+        <img src={urlOf(cover.id)} alt={recipeName} width={cover.width} height={cover.height} fetchPriority="high" />
       </button>
 
       {photos.length > 1 && (
-        <ul className="list-unstyled d-flex gap-2 mt-2 mb-0 overflow-x-auto pb-1">
+        <ul className="pickl-recipe-hero-strip">
           {photos.map((photo, i) => (
-            <li key={photo.id} className="flex-shrink-0">
+            <li key={photo.id}>
               <button
                 type="button"
-                className="border-0 p-0 bg-transparent d-block"
+                className="pickl-recipe-hero-thumb"
                 onClick={() => setOpen(i)}
                 aria-label={`Open photo ${i + 1} of ${photos.length}`}
               >
@@ -78,8 +73,6 @@ export default function RecipePhotos({
                   width={photo.width}
                   height={photo.height}
                   loading="lazy"
-                  className="rounded border d-block"
-                  style={{ width: "4.5rem", height: "4.5rem", objectFit: "cover" }}
                 />
               </button>
             </li>
