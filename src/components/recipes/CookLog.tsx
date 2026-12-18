@@ -213,7 +213,7 @@ export function CookHistory() {
       </div>
       {log.error && <Alert variant="danger">{log.error}</Alert>}
       {log.cooks.length === 0 ? (
-        <p className="text-body-secondary mb-0">
+        <p className="small text-body-secondary mb-0">
           Nobody has said they made this yet. Tap &ldquo;We made it&rdquo; after you do, and rate it if you like —
           better-liked recipes come up more often when you shake.
         </p>
