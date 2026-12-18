@@ -228,6 +228,10 @@ function DeskShake({ state }: { state: ShakeState }) {
       <PickButtons state={state} />
       <Dropdown autoClose="outside" className="pickl-shake-options">
         <Dropdown.Toggle
+          // A plain <button>: the default is a Bootstrap Button, whose
+          // btn btn-primary classes leak primary-button styles into this one.
+          as="button"
+          type="button"
           bsPrefix="pickl-shake-options-button"
           title="What to shake for, and which recipes to pick from"
         >

@@ -50,6 +50,10 @@ export default function OverflowMenu({
       onTouchStart={(e: React.TouchEvent) => e.stopPropagation()}
     >
       <Dropdown.Toggle
+        // A plain <button>: the default is a Bootstrap Button, whose
+        // btn btn-primary classes leak primary-button styles into this one.
+        as="button"
+        type="button"
         bsPrefix={`pickl-overflow-toggle${text ? " has-label" : ""}`}
         aria-label={label}
         title={text ? undefined : label}

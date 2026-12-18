@@ -299,11 +299,12 @@ $navbar-dark-active-color: $white;
   > .btn.active,
   > .btn-secondary,
   > .btn-primary {
-    --bs-btn-active-bg: var(--bs-body-bg);
-    background: var(--bs-body-bg);
+    --bs-btn-active-bg: var(--pickl-segment-on);
+    background: var(--pickl-segment-on);
     color: var(--bs-emphasis-color);
     border-color: transparent;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(var(--bs-emphasis-color-rgb), 0.06);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(var(--bs-emphasis-color-rgb), 0.08);
   }
 
   > .btn-check:focus-visible + .btn {
@@ -351,11 +352,16 @@ $navbar-dark-active-color: $white;
 [data-bs-theme="light"] {
   --pickl-surface: color-mix(in srgb, var(--bs-body-bg) 30%, #fff);
   --pickl-surface-shadow: 0 1px 2px rgba(20, 30, 20, 0.05), 0 1px 1px rgba(20, 30, 20, 0.03);
+  // The chosen segment of a .pickl-segmented control. In light mode the page
+  // colour was nearly the track's own (a 7% tint of it), so the choice hardly
+  // showed; white with a firmer shadow stands up off the track.
+  --pickl-segment-on: #fff;
 }
 
 [data-bs-theme="dark"] {
   --pickl-surface: color-mix(in srgb, var(--bs-body-bg) 94%, #fff);
   --pickl-surface-shadow: none;
+  --pickl-segment-on: var(--bs-body-bg);
 }
 
 .card {

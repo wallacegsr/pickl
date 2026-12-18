@@ -101,6 +101,10 @@ export default function UserMenu({
   return (
     <Dropdown align={placement === "sidebar" ? "start" : "end"} drop={placement === "sidebar" ? "up" : "down"}>
       <Dropdown.Toggle
+        // A plain <button>: the default is a Bootstrap Button, whose
+        // btn btn-primary classes leak primary-button styles into this one.
+        as="button"
+        type="button"
         // bsPrefix drops the `dropdown-toggle` class, and with it the caret —
         // the avatar circle is the whole affordance.
         bsPrefix={placement === "sidebar" ? "pickl-avatar-toggle pickl-sidebar-user" : "pickl-avatar-toggle"}
