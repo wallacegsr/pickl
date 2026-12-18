@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Button, Dropdown } from "react-bootstrap";
+import { LayoutDashboard, RotateCcw } from "lucide-react";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import type { Layout } from "react-grid-layout";
 import WidgetFrame from "./WidgetFrame";
 import {
@@ -438,69 +441,100 @@ export default function PlanDashboard({
 
   const addable = availableWidgets(layout);
 
+  // Where the "⋯" menu goes: a slot in PlanView's tabs row. Read through
+  // useSyncExternalStore so the server renders nothing there and the client
+  // picks the element up once it exists.
+  const menuSlot = useSyncExternalStore(
+    noopSubscribe,
+    () => document.getElementById(DASHBOARD_MENU_SLOT_ID),
+    () => null
+  );
+
   return (
     <div className="pickl-dashboard">
       {/*
-        Hidden on a phone (see .pickl-dashboard-toolbar in globals.css).
-        Below the phone breakpoint the board is already rendered as a plain
-        stack with dragging and resizing switched off, so every control here
-        either does nothing or rearranges a layout the reader cannot see the
-        effect of. The arrangement is a desk decision; the phone just reads it.
+        The board's own menu lives in the page's tabs row (PlanView renders
+        the slot), beside "Repeating meals": arranging the board is something
+        done once in a while, so it is one quiet "⋯" rather than three
+        buttons above the week every day. Hidden on a phone (see
+        .pickl-dashboard-menu in globals.css): below the phone breakpoint the
+        board is a plain stack with dragging and resizing off, so every
+        control here would rearrange a layout the reader can't see.
       */}
-      <div className="pickl-dashboard-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">
-        <Button
-          variant={editing ? "primary" : "outline-secondary"}
-          size="sm"
-          onClick={() => setEditing((v) => !v)}
-          aria-pressed={editing}
-        >
-          {editing ? "Done editing" : "Edit layout"}
-        </Button>
-
-        <Dropdown>
-          <Dropdown.Toggle
-            variant="outline-secondary"
-            size="sm"
-            id="dashboard-add-widget"
-            disabled={addable.length === 0}
+      {menuSlot &&
+        createPortal(
+          <OverflowMenu
+            label="Arrange this page"
+            className="pickl-dashboard-menu"
+            icon={<LayoutDashboard size={17} aria-hidden="true" />}
           >
-            Add widget
-          </Dropdown.Toggle>
-          <Dropdown.Menu>
-            {addable.map((meta) => (
-              <Dropdown.Item key={meta.id} onClick={() => handleAdd(meta.id)}>
-                <div className="fw-semibold">{meta.title}</div>
-                <div className="small text-body-secondary">{meta.description}</div>
-              </Dropdown.Item>
-            ))}
-            {addable.length === 0 && (
-              <Dropdown.ItemText className="small text-body-secondary">
-                Every widget is already on the board.
-              </Dropdown.ItemText>
+            <OverflowMenu.Item as="button" type="button" onClick={() => setEditing(true)}>
+              Edit layout
+            </OverflowMenu.Item>
+            {addable.length > 0 && (
+              <>
+                <OverflowMenu.Divider />
+                <OverflowMenu.Header>Put back</OverflowMenu.Header>
+                {addable.map((meta) => (
+                  <OverflowMenu.Item key={meta.id} as="button" type="button" onClick={() => handleAdd(meta.id)}>
+                    {meta.title}
+                  </OverflowMenu.Item>
+                ))}
+              </>
             )}
-          </Dropdown.Menu>
-        </Dropdown>
+            <OverflowMenu.Divider />
+            <OverflowMenu.Item as="button" type="button" onClick={handleReset}>
+              <RotateCcw size={16} aria-hidden="true" />
+              Reset to default layout
+            </OverflowMenu.Item>
+          </OverflowMenu>,
+          menuSlot
+        )}
 
-        <Button variant="outline-secondary" size="sm" onClick={handleReset}>
-          Reset to default
-        </Button>
-
-        <span className="small text-body-secondary" role="status" aria-live="polite">
-          {saveState === "saving" && "Saving layout…"}
-          {saveState === "saved" && "Layout saved."}
-          {saveState === "error" && "Couldn't save your layout."}
-        </span>
-      </div>
+      {/* Saves are announced whether or not the edit bar is showing. */}
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {saveState === "saving" && "Saving layout…"}
+        {saveState === "saved" && "Layout saved."}
+        {saveState === "error" && "Couldn't save your layout."}
+      </span>
 
       {editing && (
-        <p className="small text-body-secondary">
-          {narrow === false
-            ? "Drag a widget by its title bar to move it, or drag its bottom-right corner to resize. The ↑ ↓ buttons do the same thing from the keyboard."
-            : "Use the ↑ ↓ buttons to reorder widgets."}{" "}
-          <strong>Hiding a widget doesn&apos;t delete anything</strong> — your
-          meals, ticked ingredients and recipes all stay exactly as they are,
-          and you can put the widget back from <em>Add widget</em>.
-        </p>
+        <div className="pickl-dashboard-toolbar pickl-edit-bar">
+          <div className="pickl-edit-bar-text">
+            <strong>Editing layout.</strong>{" "}
+            {narrow === false
+              ? "Drag a widget by its title to move it, or its bottom-right corner to resize. The ↑ ↓ buttons do the same from the keyboard."
+              : "Use the ↑ ↓ buttons to reorder widgets."}{" "}
+            Hiding a widget deletes nothing.
+            {saveState === "error" && <span className="text-danger"> Couldn&apos;t save your layout.</span>}
+          </div>
+          <div className="d-flex flex-wrap gap-2">
+            <Dropdown>
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                size="sm"
+                id="dashboard-add-widget"
+                disabled={addable.length === 0}
+              >
+                Add widget
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                {addable.map((meta) => (
+                  <Dropdown.Item key={meta.id} onClick={() => handleAdd(meta.id)}>
+                    <div className="fw-semibold">{meta.title}</div>
+                    <div className="small text-body-secondary">{meta.description}</div>
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown>
+            <Button variant="outline-secondary" size="sm" onClick={handleReset}>
+              Reset to default
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setEditing(false)}>
+              Done
+            </Button>
+          </div>
+        </div>
       )}
 
       {layout.items.length === 0 ? (
@@ -535,6 +569,11 @@ export default function PlanDashboard({
     </div>
   );
 }
+
+/** The element PlanView renders for the board's menu. */
+export const DASHBOARD_MENU_SLOT_ID = "pickl-dashboard-menu-slot";
+
+const noopSubscribe = () => () => {};
 
 function sameGeometry(a: DashboardLayout, b: DashboardLayout): boolean {
   if (a.items.length !== b.items.length) return false;

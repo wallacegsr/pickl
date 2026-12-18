@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
-import { Badge, Button, Table } from "react-bootstrap";
-import { StickyNote } from "lucide-react";
+import { Button, Table } from "react-bootstrap";
+import { Plus, Star, StickyNote } from "lucide-react";
 import { useResizableColumns, type ColumnSpec } from "@/components/plan/useResizableColumns";
 import type { MealType } from "@/db/schema";
 import { CakeIcon, RepeatIcon } from "@/components/nav/icons";
-import { Stars } from "@/components/recipes/CookRatingSheet";
 import type { PlanDayData } from "@/components/PlanView";
 import { usePlanContext } from "../PlanContext";
 import ExternalEventItem from "../ExternalEventItem";
@@ -56,10 +55,14 @@ interface DragInfo {
  * not a calendar is reachable, and a hung provider changes nothing here.
  *
  * A slot shows its recipes (with a cover thumbnail when there is one), or a
- * note ("Eating out") in italics with a note mark, or "Empty jar". Meals from
- * today on can be dragged to another slot; meals from today back carry the
- * viewer's own rating, or a "How was it?". The requests behind both live in
- * PlanView — this component only says what was dropped or tapped.
+ * note ("Eating out") in italics with a note mark, or — when it can still be
+ * planned — a quiet "+ Add" that a desk shows only on hover. Meals from today
+ * on can be dragged to another slot; meals from today back carry the viewer's
+ * own rating ("★ 4"), or a small star to rate them, also shown on hover at a
+ * desk so a week of past meals isn't a column of prompts. Recipe quick look
+ * asks about the latest unrated meal out loud instead. The requests behind
+ * all of this live in PlanView — this component only says what was dropped
+ * or tapped.
  */
 export default function PlanGridWidget() {
   const {
@@ -216,8 +219,6 @@ export default function PlanGridWidget() {
   return (
     <div className="table-responsive">
       <Table
-        bordered
-        hover
         ref={tableRef}
         // Fixed layout is what makes the <col> widths authoritative; with the
         // default auto layout the browser re-derives widths from content and
@@ -265,19 +266,19 @@ export default function PlanGridWidget() {
                 key={day.date}
                 ref={isToday ? todayRowRef : undefined}
                 data-today={isToday ? "true" : undefined}
-                className={isToday ? "table-warning" : isPast ? "pickl-plan-past" : undefined}
+                className={isToday ? "pickl-plan-today" : isPast ? "pickl-plan-past" : undefined}
                 title={isPast ? "This day has passed, so its meals can't be changed." : undefined}
               >
                 <td className="pickl-plan-daycell">
-                  <div className="fw-semibold">
-                    {day.dayOfWeek}
-                    {isToday && (
-                      <Badge bg="warning" text="dark" className="ms-2">
-                        Today
-                      </Badge>
-                    )}
-                  </div>
-                  <PlanDate date={day.date} className="d-block small text-muted" />
+                  {/* "WED" over "Dec 16" at a desk, where the column is
+                      narrow and "Wednesday" wrapped mid-word; the whole name
+                      on a phone, where the day heads a card. CSS picks one. */}
+                  <span className="pickl-day-short" aria-hidden="true">
+                    {day.dayOfWeek.slice(0, 3)}
+                  </span>
+                  <span className="pickl-day-full">{day.dayOfWeek}</span>
+                  <PlanDate date={day.date} className="pickl-day-date" />
+                  {isToday && <span className="pickl-today-pill">Today</span>}
                 </td>
                 {MEAL_TYPES.map((mt) => {
                   const slot = day.meals[mt];
@@ -309,8 +310,8 @@ export default function PlanGridWidget() {
                     >
                       {slot.note ? (
                         // Words instead of a recipe: italic with a note mark,
-                        // so it never reads as a recipe name or as the
-                        // muted "Empty jar".
+                        // so it never reads as a recipe name or as an
+                        // empty slot's "+ Add".
                         <span
                           className="pickl-slot-note"
                           {...(slotEditable
@@ -376,7 +377,8 @@ export default function PlanGridWidget() {
                                     aria-label={`You rated ${planned.recipe.name} ${planned.myCook.rating} out of 5. Change it`}
                                     title="Your rating — tap to change it"
                                   >
-                                    <Stars value={planned.myCook.rating} label="" />
+                                    <Star size={12} aria-hidden="true" fill="currentColor" />
+                                    {planned.myCook.rating}
                                   </button>
                                 ) : (
                                   <button
@@ -387,15 +389,26 @@ export default function PlanGridWidget() {
                                       openRating(day, planned);
                                     }}
                                     aria-label={`How was ${planned.recipe.name}?`}
+                                    title="How was it? Rate it"
                                   >
-                                    How was it?
+                                    <Star size={14} aria-hidden="true" />
                                   </button>
                                 ))}
                             </span>
                           ))}
                         </div>
+                      ) : slotEditable ? (
+                        // The cell itself is the button and carries the
+                        // accessible name ("Edit Monday lunch"), so this is
+                        // only what a sighted reader sees.
+                        <span className="pickl-slot-empty" aria-hidden="true">
+                          <Plus size={14} />
+                          Add<span className="pickl-slot-empty-meal"> {MEAL_LABELS[mt].toLowerCase()}</span>
+                        </span>
                       ) : (
-                        <span className="text-muted fst-italic">Empty jar</span>
+                        <span className="pickl-slot-empty-past">
+                          <span className="visually-hidden">Nothing planned</span>
+                        </span>
                       )}
                     </td>
                   );
@@ -409,7 +422,7 @@ export default function PlanGridWidget() {
                       {(() => {
                         const events = overlayByDate.get(day.date) ?? [];
                         if (events.length === 0) {
-                          // Not "Empty jar" — an empty day on your calendar
+                          // Not "+ Add" — an empty day on your calendar
                           // is not an unplanned meal, and the two must never
                           // read as the same kind of blank.
                           return <span className="small text-body-secondary">—</span>;

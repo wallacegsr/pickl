@@ -6,6 +6,7 @@ import {
   useContainerWidth,
   type Layout,
 } from "react-grid-layout";
+import { absoluteStrategy } from "react-grid-layout/core";
 import WidgetFrame from "./WidgetFrame";
 import {
   DASHBOARD_COLS,
@@ -84,6 +85,12 @@ export default function DashboardGrid({
         // not to work, because the reflow re-saved over it immediately.
         onDragStop={onLayoutCommit}
         onResizeStop={onLayoutCommit}
+        // top/left rather than a CSS transform per widget. A transformed box
+        // becomes the containing block for anything position: fixed inside
+        // it, so every menu in a widget (Options, This week, a shopping row's
+        // ⋯) opened relative to the widget instead of to its button. Moving a
+        // widget costs a layout rather than a composite; a board has five.
+        positionStrategy={absoluteStrategy}
         gridConfig={{
           cols: DASHBOARD_COLS,
           rowHeight: DASHBOARD_ROW_HEIGHT,

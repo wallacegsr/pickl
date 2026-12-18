@@ -7,7 +7,7 @@ import ShakeControlsWidget from "./widgets/ShakeControlsWidget";
 import ShoppingListWidget from "./widgets/ShoppingListWidget";
 import RecipeQuickLookWidget from "./widgets/RecipeQuickLookWidget";
 import CalendarEventsWidget from "./widgets/CalendarEventsWidget";
-import PlanExportFooter from "./widgets/PlanExportFooter";
+import PlanWeekMenu from "./widgets/PlanWeekMenu";
 import { WIDGET_REGISTRY, type WidgetId } from "@/lib/dashboard/widgets";
 
 /**
@@ -31,8 +31,13 @@ export const WIDGET_COMPONENTS: Record<WidgetId, () => JSX.Element> = {
  * outside the scrolling body, so it stays visible however long the content is.
  * Widgets without an entry simply have no footer.
  */
-export const WIDGET_FOOTERS: Partial<Record<WidgetId, () => JSX.Element>> = {
-  "plan-grid": PlanExportFooter,
+/**
+ * Controls that sit at the right of a widget's title, outside its scrolling
+ * body, so they stay put however long the content. Hidden while the layout is
+ * being edited, when the header holds the move and hide buttons instead.
+ */
+export const WIDGET_HEADER_ACTIONS: Partial<Record<WidgetId, () => JSX.Element>> = {
+  "plan-grid": PlanWeekMenu,
 };
 
 export interface WidgetFrameProps {
@@ -78,14 +83,19 @@ export default function WidgetFrame({
   const Component = WIDGET_COMPONENTS[id];
   // Only rendered when this widget declares one, and only when the frame is
   // showing its own component — a caller passing children owns the whole body.
-  const Footer = children ? undefined : WIDGET_FOOTERS[id];
+  const HeaderActions = children ? undefined : WIDGET_HEADER_ACTIONS[id];
 
   return (
-    <Card className="pickl-widget" role="region" aria-label={meta.title}>
+    <Card className={`pickl-widget pickl-widget--${id}`} role="region" aria-label={meta.title}>
       <Card.Header
         className={`pickl-widget-header${draggable ? " pickl-widget-handle" : ""}`}
       >
         <span className="pickl-widget-title">{meta.title}</span>
+        {!editing && HeaderActions && (
+          <span className="pickl-widget-actions">
+            <HeaderActions />
+          </span>
+        )}
         {editing && (
           <span className="pickl-widget-actions">
             <Button
@@ -134,11 +144,6 @@ export default function WidgetFrame({
       <Card.Body className="pickl-widget-body">
         {children ?? <Component />}
       </Card.Body>
-      {Footer && (
-        <Card.Footer className="pickl-widget-footer">
-          <Footer />
-        </Card.Footer>
-      )}
     </Card>
   );
 }

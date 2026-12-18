@@ -1,12 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Alert, Button, Form } from "react-bootstrap";
+import { Alert, Button, Dropdown, Form } from "react-bootstrap";
+import { SlidersHorizontal } from "lucide-react";
 import SpinTagPicker from "./SpinTagPicker";
 import type { MealType } from "@/db/schema";
 import JarShake from "@/components/JarShake";
 import PickleCrunch from "@/components/PickleCrunch";
 import { usePlanContext } from "../PlanContext";
+import { floatingPopperConfig } from "@/components/ui/OverflowMenu";
 
 /**
  * Hover text for the two pick buttons. Their names are playful, so the real
@@ -121,16 +123,10 @@ function PickButtons({ state }: { state: ShakeState }) {
   const { crunchingToday, shakingWeek, onCrunchToday, onShakeWeek } = state;
   return (
     <>
-      {/* Two different actions, two different animations: today's pick
-          crunches a pickle, the week's pick shakes the jar. */}
-      <Button
-        variant="success"
-        title={CRUNCH_TIME_HINT}
-        onClick={onCrunchToday}
-        disabled={crunchingToday || shakingWeek}
-      >
-        {crunchingToday ? <PickleCrunch label="Crunching..." /> : "🥒 Crunch Time"}
-      </Button>
+      {/* Two different actions, two different animations: the week's pick
+          shakes the jar, today's pick crunches a pickle. Filling the week is
+          the one solid button: it is what this widget is for. Today's pick is
+          the smaller job, so it is tonal beside it. */}
       <Button
         variant="primary"
         title={SHAKE_JAR_HINT}
@@ -138,6 +134,14 @@ function PickButtons({ state }: { state: ShakeState }) {
         disabled={crunchingToday || shakingWeek}
       >
         {shakingWeek ? <JarShake label="Shaking..." /> : "🫙 Weekly Picks"}
+      </Button>
+      <Button
+        variant="outline-success"
+        title={CRUNCH_TIME_HINT}
+        onClick={onCrunchToday}
+        disabled={crunchingToday || shakingWeek}
+      >
+        {crunchingToday ? <PickleCrunch label="Crunching..." /> : "🥒 Crunch Time"}
       </Button>
     </>
   );
@@ -205,7 +209,56 @@ function CompactShake({ state }: { state: ShakeState }) {
 }
 
 /**
- * The meal checkboxes and the two pick buttons.
+ * The desk version: the same two buttons and summary line, with the options
+ * in a floating panel rather than unfolding in place.
+ *
+ * The desk panel used to show every option all the time: a row of meal
+ * checkboxes, the favourites and tag filters, and "tip out" beside the
+ * buttons. That was three rows in a widget sized for two, so the buttons —
+ * the point of the widget — were the part that got clipped. Folded away, the
+ * widget is one line and its height never depends on what is chosen.
+ *
+ * A Dropdown rather than a Popover for its keyboard handling (Escape closes,
+ * focus returns to the toggle). `autoClose="outside"` keeps it open while
+ * boxes are ticked inside it.
+ */
+function DeskShake({ state }: { state: ShakeState }) {
+  return (
+    <div className="d-flex flex-wrap align-items-center gap-2">
+      <PickButtons state={state} />
+      <Dropdown autoClose="outside" className="pickl-shake-options">
+        <Dropdown.Toggle
+          bsPrefix="pickl-shake-options-button"
+          title="What to shake for, and which recipes to pick from"
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span className="fw-semibold">Options</span>
+          <span className="text-body-secondary text-truncate">{shakeOptionsSummary(state)}</span>
+        </Dropdown.Toggle>
+        <Dropdown.Menu className="pickl-shake-options-panel p-3" popperConfig={floatingPopperConfig()}>
+          <div className="pickl-shake-options-group">
+            <div className="pickl-shake-options-label">Meals to shake for</div>
+            <div className="d-flex flex-wrap gap-1">
+              <MealChecks state={state} idPrefix="spin-" />
+            </div>
+          </div>
+          <div className="pickl-shake-options-group">
+            <div className="pickl-shake-options-label">Only from</div>
+            <div className="d-flex flex-wrap align-items-start gap-2">
+              <OnlyFrom state={state} idPrefix="spin-" />
+            </div>
+          </div>
+          {/* Kept its old id, "overwrite-week", for anything that points at it. */}
+          <TipOut state={state} idPrefix="" />
+        </Dropdown.Menu>
+      </Dropdown>
+    </div>
+  );
+}
+
+/**
+ * The two pick buttons, and the options that tune them folded behind a line
+ * saying what they are set to.
  *
  * The handlers, the in-flight flags and the 409 overwrite-confirmation modal
  * all still live in PlanView; this widget only renders the controls. That is
@@ -215,11 +268,10 @@ function CompactShake({ state }: { state: ShakeState }) {
  *
  * Two renderings, switched by CSS (`d-md-none` / `d-none d-md-block`) rather
  * than a viewport test in JS: the dashboard is server-rendered, and a JS
- * switch would paint the full desk panel on a phone and then fold it away
- * after hydration. Both read and write the same context state, so ticking a
- * box in one is ticking it in the other; the hidden one is display:none and
- * so out of the tab order and the accessibility tree. Desktop is exactly the
- * panel it always was.
+ * switch would paint the wrong one first. They differ only in where the
+ * options open — in place on a phone, floating at a desk. Both read and write
+ * the same context state; the hidden one is display:none and so out of the
+ * tab order and the accessibility tree.
  */
 export default function ShakeControlsWidget() {
   const state = usePlanContext();
@@ -241,19 +293,7 @@ export default function ShakeControlsWidget() {
         <CompactShake state={state} />
       </div>
       <div className="d-none d-md-block">
-        <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <strong className="me-2">Meals to shake for:</strong>
-          <MealChecks state={state} idPrefix="spin-" />
-        </div>
-        <div className="d-flex flex-wrap align-items-start gap-2 mb-3">
-          <strong className="me-2 pt-1">Only from:</strong>
-          <OnlyFrom state={state} idPrefix="spin-" />
-        </div>
-        <div className="d-flex flex-wrap gap-2 align-items-center">
-          <PickButtons state={state} />
-          {/* Kept its old id, "overwrite-week", for anything that points at it. */}
-          <TipOut state={state} idPrefix="" />
-        </div>
+        <DeskShake state={state} />
       </div>
     </>
   );

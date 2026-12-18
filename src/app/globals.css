@@ -356,86 +356,7 @@ body.pickl-col-resizing {
  * have to reimplement all of it and then be kept in step forever. The only
  * markup this needs is the `data-label` on each cell.
  */
-@media (max-width: 767.98px) {
-  .pickl-plan-table,
-  .pickl-plan-table tbody,
-  .pickl-plan-table tr,
-  .pickl-plan-table td {
-    display: block;
-    width: 100%;
-  }
-
-  /* The header row supplied the column names; `data-label` does that job
-     per-cell now. */
-  .pickl-plan-table thead,
-  .pickl-plan-table colgroup {
-    display: none;
-  }
-
-  /* `table-layout: fixed` and the stored <col> widths are meaningless once
-     the cells are blocks, and the wrapper has nothing left to scroll. */
-  .pickl-plan-table.pickl-plan-table-fixed {
-    table-layout: auto;
-  }
-
-  .table-responsive:has(.pickl-plan-table) {
-    overflow-x: visible;
-  }
-
-  .pickl-plan-table tr {
-    margin-bottom: 0.75rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    overflow: hidden;
-  }
-
-  /* The date leads the card, so it reads as a heading rather than a cell. */
-  .pickl-plan-table .pickl-plan-daycell {
-    background-color: var(--bs-tertiary-bg);
-    border-bottom: 1px solid var(--bs-border-color);
-    padding: 0.5rem 0.75rem;
-  }
-
-  .pickl-plan-table .pickl-plan-slotcell {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    /* Comfortably past the 44px touch-target floor, since tapping one of
-       these is how a meal gets set. */
-    min-height: 48px;
-    padding: 0.5rem 0.75rem;
-    border: 0;
-    border-top: 1px solid var(--bs-border-color);
-  }
-
-  .pickl-plan-table .pickl-plan-slotcell:first-of-type {
-    border-top: 0;
-  }
-
-  .pickl-plan-table .pickl-plan-slotcell::before {
-    content: attr(data-label);
-    flex: 0 0 6.5rem;
-    font-weight: 600;
-    font-size: 0.875rem;
-    color: var(--bs-secondary-color);
-  }
-
-  /* Today's card. The row pins its text to dark ink on the mustard fill, but
-     the heading's tertiary surface and the labels' secondary grey both follow
-     the theme — in dark mode, dark ink on a dark heading and light grey on
-     cream. Inside today's card both come from the row's own colours. */
-  .pickl-plan-table tr.table-warning .pickl-plan-daycell {
-    background-color: var(--bs-table-bg);
-    background-image: linear-gradient(
-      color-mix(in srgb, currentColor 7%, transparent),
-      color-mix(in srgb, currentColor 7%, transparent)
-    );
-  }
-  .pickl-plan-table tr.table-warning .pickl-plan-slotcell::before {
-    color: inherit;
-    opacity: 0.7;
-  }
-}
+/* (The phone rules themselves are in "Meal plan grid" at the end of the file.) */
 
 /* ---------------------------------------------------------------------------
  * App shell — sidebar at a desk, top bar + bottom bar on a phone
@@ -958,76 +879,6 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
   gap: 0.25rem;
 }
 
-/* Days that have passed: still readable, clearly not the week ahead. */
-.pickl-plan-past > td {
-  opacity: 0.55;
-}
-.pickl-plan-past > td:hover,
-.pickl-plan-past > td:focus-within {
-  opacity: 0.8;
-}
-
-.pickl-slot-chip {
-  display: inline-block;
-  border-left-color: var(--bs-border-color);
-  background-color: var(--bs-tertiary-bg);
-  /* Chips are links to the recipe; they keep the cell's text colour. */
-  color: inherit;
-  text-decoration: none;
-  padding: 0.1rem 0.4rem;
-  border-left: 3px solid transparent;
-  border-radius: 0.25rem;
-  /* Long names wrap inside the chip rather than widening the column. */
-  overflow-wrap: anywhere;
-}
-
-/* A slot holding exactly one recipe gets no tint at all: the overwhelmingly
-   common case should look like plain text, not like a tagged thing. */
-a.pickl-slot-chip:hover,
-a.pickl-slot-chip:focus-visible {
-  text-decoration: underline;
-}
-
-.pickl-slot-chips:has(> :only-child) .pickl-slot-chip {
-  padding-left: 0;
-  border-left-color: transparent;
-  background-color: transparent;
-}
-
-/* Every planned recipe used to get one of three hues by its position in the
-   slot, which made a week of meals a patchwork. They now share one quiet
-   surface: the recipe's NAME is the information, and the grid is calmer for a
-   glance across seven days.
-
-   Dessert keeps a tint of its own, still paired with a cake glyph so the
-   category never depends on colour alone. */
-.pickl-slot-chip-dessert {
-  border-left-color: #a63d6d;
-  background-color: rgba(166, 61, 109, 0.12);
-}
-
-:root[data-bs-theme="dark"] .pickl-slot-chip-dessert {
-  border-left-color: #d4749d;
-  background-color: rgba(212, 116, 157, 0.18);
-}
-
-.pickl-slot-chip-icon {
-  margin-right: 0.2rem;
-  vertical-align: -0.14em;
-}
-
-/* A lone dessert still gets its tint: unlike the position colours, the
-   category is worth showing even when it is the only thing in the slot. */
-.pickl-slot-chips:has(> :only-child) .pickl-slot-chip-dessert {
-  padding-left: 0.4rem;
-  border-left-color: #a63d6d;
-  background-color: rgba(166, 61, 109, 0.12);
-}
-
-:root[data-bs-theme="dark"] .pickl-slot-chips:has(> :only-child) .pickl-slot-chip-dessert {
-  border-left-color: #d4749d;
-  background-color: rgba(212, 116, 157, 0.18);
-}
 
 /* ---------------------------------------------------------------------------
    Tag autocomplete (see src/components/TagAutocompleteField.tsx)
@@ -1971,83 +1822,6 @@ button.pickl-timer-chip:focus-visible {
  * italic like "Empty jar" but in the body colour, with a dashed outline and a
  * note glyph, so the difference never rests on colour alone.
  * ------------------------------------------------------------------------- */
-.pickl-slot-note {
-  display: inline-block;
-  font-style: italic;
-  padding: 0.1rem 0.45rem;
-  border: 1px dashed var(--bs-border-color);
-  border-radius: 0.25rem;
-  overflow-wrap: anywhere;
-}
-
-/* One recipe in a slot: its chip, then its rating (today and before). */
-.pickl-slot-item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  max-width: 100%;
-}
-
-/* The cover thumbnail. Fixed size so the row is laid out before it loads. */
-.pickl-plan-thumb {
-  display: inline-block;
-  flex-shrink: 0;
-  object-fit: cover;
-  border-radius: 0.375rem;
-  background-color: var(--bs-tertiary-bg);
-  vertical-align: middle;
-  margin-right: 0.35rem;
-}
-
-/* "How was it?" — quiet, so a week of past meals isn't a wall of buttons. */
-.pickl-slot-rate,
-.pickl-slot-rated {
-  border: 0;
-  background: none;
-  padding: 0.1rem 0.3rem;
-  min-height: 1.75rem;
-  border-radius: var(--bs-border-radius-sm);
-  font-size: 0.75rem;
-  line-height: 1.2;
-  color: var(--bs-secondary-color);
-}
-.pickl-slot-rate {
-  text-decoration: underline dotted;
-  text-underline-offset: 0.15em;
-}
-/* Today's row is .table-warning: a light mustard in both themes, with its own
-   dark text. The theme's surfaces and secondary grey assume the page
-   background, so in dark mode a chip there was a dark box of dark text and
-   "How was it?" light grey on cream. Inside that row everything is drawn from
-   the row's own text colour instead. */
-.table-warning .pickl-slot-chip {
-  background-color: color-mix(in srgb, currentColor 9%, transparent);
-}
-.table-warning .pickl-slot-rate,
-.table-warning .pickl-slot-rated {
-  color: inherit;
-  opacity: 0.75;
-}
-.table-warning .pickl-slot-rate:hover,
-.table-warning .pickl-slot-rated:hover {
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  color: inherit;
-  opacity: 1;
-}
-.table-warning .pickl-slot-note {
-  border-color: color-mix(in srgb, currentColor 35%, transparent);
-}
-.pickl-slot-rate:hover,
-.pickl-slot-rated:hover {
-  background: var(--bs-tertiary-bg);
-  color: var(--bs-body-color);
-}
-.pickl-slot-rate:focus-visible,
-.pickl-slot-rated:focus-visible {
-  outline: 2px solid var(--bs-primary);
-  outline-offset: 1px;
-}
 /* Dragging a meal: every slot it may land in is outlined, the one under the
    pointer filled, and days that have passed say no. The outline, not only
    the tint, carries it. */
@@ -2104,15 +1878,6 @@ button.pickl-timer-chip:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
   box-shadow: none;
-}
-
-@media (max-width: 767.98px) {
-  /* Thumb-sized on a phone, where these are tapped rather than clicked. */
-  .pickl-slot-rate,
-  .pickl-slot-rated {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -2390,4 +2155,486 @@ h2,
 .pickl-overflow-menu .dropdown-item.text-danger:active {
   color: #fff !important;
   background: var(--bs-danger);
+}
+
+/* ---------------------------------------------------------------------------
+ * Meal plan grid (src/components/plan/widgets/PlanGridWidget.tsx)
+ *
+ * The week should read as a list of meals, not as a spreadsheet: rules
+ * between days only, no box around every cell, a planned meal as its
+ * thumbnail and name, and an empty slot as nothing until you reach for it.
+ * ------------------------------------------------------------------------ */
+
+.pickl-plan-table {
+  --bs-table-bg: transparent;
+  margin-bottom: 0.25rem;
+}
+
+.pickl-plan-table > :not(caption) > * > * {
+  padding: 0.625rem 0.75rem;
+  border-bottom-color: var(--bs-border-color-translucent);
+}
+
+.pickl-plan-table > tbody > tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+.pickl-plan-table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+  padding-top: 0.25rem;
+  padding-bottom: 0.5rem;
+}
+
+/* The day: "WED" over "Dec 16". */
+.pickl-plan-daycell {
+  white-space: nowrap;
+}
+
+.pickl-day-short {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+.pickl-day-full {
+  display: none;
+}
+
+.pickl-day-date {
+  display: block;
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-today-pill {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--bs-primary);
+  color: #fff;
+}
+
+/* Today: a green edge and the faintest green wash, in both themes, instead
+   of a mustard row that was the brightest thing on a dark page. Through the
+   table's own state variable so Bootstrap's cell painting does the work. */
+.pickl-plan-table > tbody > tr.pickl-plan-today > * {
+  --bs-table-bg-state: rgba(var(--bs-primary-rgb), 0.08);
+}
+
+.pickl-plan-table > tbody > tr.pickl-plan-today > .pickl-plan-daycell {
+  box-shadow: inset 3px 0 0 var(--bs-primary), inset 0 0 0 9999px var(--bs-table-bg-state);
+}
+
+.pickl-plan-today .pickl-day-short {
+  color: var(--bs-primary-text-emphasis);
+}
+
+/* Days that have passed: still readable, clearly not the week ahead. */
+.pickl-plan-past > td {
+  opacity: 0.6;
+}
+
+.pickl-plan-past > td:hover,
+.pickl-plan-past > td:focus-within {
+  opacity: 0.85;
+}
+
+/* A slot that can be planned answers to the pointer. */
+.pickl-plan-slotcell[role="button"]:hover {
+  background-color: rgba(var(--bs-emphasis-color-rgb), 0.03);
+}
+
+/* Several recipes in a slot stack, one per line. */
+.pickl-slot-chips {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+/* A planned recipe: its thumbnail and name, in the text colour. Dessert and
+   repeating meals keep their glyphs, so neither depends on colour. */
+.pickl-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  color: var(--bs-emphasis-color);
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.pickl-slot-chip:hover,
+a.pickl-slot-chip:focus-visible {
+  color: var(--bs-primary-text-emphasis);
+  text-decoration: none;
+}
+
+.pickl-slot-chip-icon {
+  flex: none;
+  margin-right: 0.3rem;
+  color: var(--bs-secondary-color);
+}
+
+/* A note: italic, in the secondary colour, with its glyph. Neither a recipe
+   (not emphasis, not a link) nor an empty slot (it has words). */
+.pickl-slot-note {
+  display: inline-flex;
+  align-items: center;
+  font-style: italic;
+  color: var(--bs-secondary-color);
+  overflow-wrap: anywhere;
+}
+
+.pickl-slot-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+}
+
+/* The cover thumbnail. Fixed size so the row is laid out before it loads. */
+.pickl-plan-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 0.375rem;
+  background-color: var(--bs-tertiary-bg);
+  vertical-align: middle;
+  margin-right: 0.5rem;
+}
+
+/* An empty slot: "+ Add", faint. At a desk it waits for the pointer or the
+   keyboard; on a touch screen there is no hover to wait for, so it shows. */
+.pickl-slot-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+  opacity: 0.75;
+}
+
+.pickl-slot-empty-meal {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pickl-slot-empty {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  .pickl-plan-slotcell:hover .pickl-slot-empty,
+  .pickl-plan-slotcell:focus-visible .pickl-slot-empty {
+    opacity: 1;
+  }
+}
+
+/* Rating: "★ 4" once rated; a hollow star to rate, which a desk shows on
+   hover or focus. Recipe quick look asks about the latest meal in words. */
+.pickl-slot-rate,
+.pickl-slot-rated {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0.15rem 0.3rem;
+  border-radius: var(--bs-border-radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+}
+
+.pickl-slot-rated {
+  color: var(--bs-warning-text-emphasis);
+}
+
+.pickl-slot-rate:hover,
+.pickl-slot-rated:hover {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.08);
+  color: var(--bs-emphasis-color);
+}
+
+.pickl-slot-rate:focus-visible,
+.pickl-slot-rated:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pickl-slot-rate {
+    opacity: 0;
+  }
+
+  .pickl-plan-slotcell:hover .pickl-slot-rate,
+  .pickl-plan-slotcell:focus-within .pickl-slot-rate {
+    opacity: 1;
+  }
+}
+
+/* --- The dashboard's own controls ------------------------------------------ */
+
+.pickl-dashboard-menu-slot:empty {
+  display: none;
+}
+
+/* While a layout is being edited: what to do, and the way out. */
+.pickl-edit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--bs-border-radius-lg);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+}
+
+.pickl-edit-bar-text {
+  flex: 1 1 24rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 767.98px) {
+  .pickl-dashboard-menu {
+    display: none !important;
+  }
+}
+
+/* A widget's header actions ("This week ▾") are smaller than page buttons. */
+.pickl-widget-actions .pickl-overflow-toggle.has-label {
+  min-height: 1.875rem;
+  font-size: 0.875rem;
+}
+
+/* An open menu inside a widget paints over the widgets after it, whatever
+   the order they were laid out in. */
+.react-grid-item:has(.dropdown-menu.show) {
+  z-index: 5;
+}
+
+/* Shake things up is two buttons and a line: in the grid's fixed height they
+   sit in the middle of the space rather than at the top of a gap. */
+@media (min-width: 768px) {
+  .react-grid-item .pickl-widget--shake-controls .pickl-widget-body,
+  .pickl-dashboard-static-item .pickl-widget--shake-controls .pickl-widget-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+/* Shake things up: the buttons, then "Options · Dinner · any recipe". */
+.pickl-shake-options {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.pickl-shake-options-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  min-height: 2.375rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: var(--bs-body-color);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.pickl-shake-options-button:hover,
+.pickl-shake-options-button[aria-expanded="true"] {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.06);
+}
+
+.pickl-shake-options-button:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+
+.pickl-shake-options-panel {
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.pickl-shake-options-group + .pickl-shake-options-group,
+.pickl-shake-options-group + .form-check {
+  margin-top: 0.875rem;
+}
+
+.pickl-shake-options-label {
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+/* --- Phones: an agenda, one day after another --------------------------------
+ *
+ * Four columns across seven rows don't fit a 375px screen, so each row becomes
+ * a day and each cell a line in it. Done in CSS against the same markup rather
+ * than a second component: these cells carry the editable-slot handler, drag
+ * and drop's refusals and the calendar overlay, and a parallel phone renderer
+ * would have to reimplement all of it and then be kept in step forever. The
+ * only markup this needs is the `data-label` on each cell.
+ *
+ * A day is a heading and its meals, with no box around it: the widget is
+ * already a card, and cards inside it were boxes inside a box.
+ * ------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .pickl-plan-table,
+  .pickl-plan-table tbody,
+  .pickl-plan-table tr,
+  .pickl-plan-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .pickl-plan-table thead,
+  .pickl-plan-table colgroup {
+    display: none;
+  }
+
+  .pickl-plan-table.pickl-plan-table-fixed {
+    table-layout: auto;
+  }
+
+  .table-responsive:has(.pickl-plan-table) {
+    overflow-x: visible;
+  }
+
+  .pickl-plan-table > tbody > tr {
+    padding: 0.25rem 0 0.75rem;
+  }
+
+  .pickl-plan-table > tbody > tr + tr {
+    border-top: 1px solid var(--bs-border-color-translucent);
+    padding-top: 0.75rem;
+  }
+
+  .pickl-plan-table > :not(caption) > * > * {
+    border-bottom-width: 0;
+  }
+
+  /* The day heads its meals: "Thursday  Dec 17  [Today]" on one line. */
+  .pickl-plan-table .pickl-plan-daycell {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.25rem 0.25rem 0.375rem;
+  }
+
+  .pickl-plan-table .pickl-day-short {
+    display: none;
+  }
+
+  .pickl-plan-table .pickl-day-full {
+    display: inline;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+  }
+
+  .pickl-plan-table .pickl-day-date {
+    display: inline;
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+  }
+
+  .pickl-plan-table .pickl-today-pill {
+    margin-top: 0;
+    align-self: center;
+  }
+
+  /* A meal: its label in a narrow column, then the meal. Past the 44px
+     touch floor, since tapping one is how a meal gets set. */
+  .pickl-plan-table .pickl-plan-slotcell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.25rem 0.25rem;
+    border-radius: var(--bs-border-radius);
+  }
+
+  .pickl-plan-table .pickl-plan-slotcell::before {
+    content: attr(data-label);
+    flex: 0 0 4.75rem;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+  }
+
+  /* An empty slot says "+ Add lunch" itself, so it drops the label. */
+  .pickl-plan-table .pickl-plan-slotcell:has(.pickl-slot-empty)::before {
+    display: none;
+  }
+
+  .pickl-slot-empty-meal {
+    display: inline;
+  }
+
+  /* A day gone by shows what was eaten, not what wasn't. */
+  .pickl-plan-table .pickl-plan-past .pickl-plan-slotcell:has(.pickl-slot-empty-past) {
+    display: none;
+  }
+
+  /* Today: the same green edge and wash as at a desk, around the whole day. */
+  .pickl-plan-table > tbody > tr.pickl-plan-today {
+    width: auto;
+    margin: 0 -0.5rem;
+    padding: 0.5rem 0.5rem 0.75rem;
+    border-radius: var(--bs-border-radius-lg);
+    background: rgba(var(--bs-primary-rgb), 0.08);
+    box-shadow: inset 3px 0 0 var(--bs-primary);
+  }
+
+  .pickl-plan-table > tbody > tr.pickl-plan-today + tr,
+  .pickl-plan-table > tbody > tr.pickl-plan-today {
+    border-top-color: transparent;
+  }
+
+  .pickl-plan-table > tbody > tr.pickl-plan-today > * {
+    --bs-table-bg-state: transparent;
+    box-shadow: none !important;
+  }
+
+  .pickl-plan-thumb {
+    margin-right: 0.625rem;
+  }
+
+  .pickl-slot-rate,
+  .pickl-slot-rated {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  /* Whatever the pointer, a phone-width plan has no hover to wait for: a
+     tablet with a mouse narrowed to this width still needs to see these. */
+  .pickl-slot-empty,
+  .pickl-slot-rate {
+    opacity: 0.75 !important;
+  }
 }

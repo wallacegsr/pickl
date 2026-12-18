@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
+import { CalendarRange, CopyPlus } from "lucide-react";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import Sheet from "@/components/ui/Sheet";
 import ListRow, { ListRows, ListSection } from "@/components/ui/ListRow";
 import { usePlanContext } from "@/components/plan/PlanContext";
@@ -14,8 +16,9 @@ interface TemplateSummary {
 }
 
 /**
- * "Copy last week" and "Saved weeks", beside the export buttons under the
- * meal plan.
+ * The "This week" menu in the Meal plan widget's header: "Copy last week" and
+ * "Saved weeks…", then whatever `exportItems` the caller adds (see
+ * PlanWeekMenu).
  *
  * Both only ever fill EMPTY slots from today on, so neither needs an undo:
  * nothing already planned is touched, repeating meals included. Applying a
@@ -27,7 +30,7 @@ interface TemplateSummary {
  * through the page's message area, and the grid and shopping list are
  * refreshed through refreshPlan, exactly as after any other edit.
  */
-export default function PlanWeekTools() {
+export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode }) {
   const { week, scope, requestedUserId, isEditable, refreshPlan, showMessage } = usePlanContext();
 
   const [copying, setCopying] = useState(false);
@@ -41,7 +44,15 @@ export default function PlanWeekTools() {
   const [confirming, setConfirming] = useState<TemplateSummary | null>(null);
   const [deleting, setDeleting] = useState<TemplateSummary | null>(null);
 
-  if (!isEditable) return null;
+  const menu = (planning: ReactNode) => (
+    <OverflowMenu label="Actions for this week" text="This week" className="pickl-week-menu">
+      {planning}
+      {exportItems}
+    </OverflowMenu>
+  );
+
+  // A plan the viewer can only look at can still be exported.
+  if (!isEditable) return menu(null);
 
   const calendar = {
     scope,
@@ -186,23 +197,30 @@ export default function PlanWeekTools() {
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline-secondary"
-        onClick={() => void copyLastWeek()}
-        disabled={copying}
-        title="Copy last week's meals and notes into this week's empty slots, from today on."
-      >
-        {copying ? "Copying…" : "Copy last week"}
-      </Button>
-      <Button
-        size="sm"
-        variant="outline-secondary"
-        onClick={openSheet}
-        title="Save this week to reuse later, or fill this week from one you saved."
-      >
-        Saved weeks
-      </Button>
+      {menu(
+        <>
+          <OverflowMenu.Item
+            as="button"
+            type="button"
+            onClick={() => void copyLastWeek()}
+            disabled={copying}
+            title="Copy last week's meals and notes into this week's empty slots, from today on."
+          >
+            <CopyPlus size={16} aria-hidden="true" />
+            {copying ? "Copying…" : "Copy last week"}
+          </OverflowMenu.Item>
+          <OverflowMenu.Item
+            as="button"
+            type="button"
+            onClick={openSheet}
+            title="Save this week to reuse later, or fill this week from one you saved."
+          >
+            <CalendarRange size={16} aria-hidden="true" />
+            Saved weeks…
+          </OverflowMenu.Item>
+          {exportItems && <OverflowMenu.Divider />}
+        </>
+      )}
 
       <Sheet
         show={open}

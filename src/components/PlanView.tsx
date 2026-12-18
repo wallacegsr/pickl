@@ -21,7 +21,7 @@ import {
   type RecipeSearchFields,
 } from "@/lib/recipeSearch";
 import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
-import PlanDashboard from "@/components/plan/PlanDashboard";
+import PlanDashboard, { DASHBOARD_MENU_SLOT_ID } from "@/components/plan/PlanDashboard";
 import { RepeatIcon } from "@/components/nav/icons";
 import SlotPicker, { type SlotPickerChips } from "@/components/plan/SlotPicker";
 import CookRatingSheet, { COOK_SAVED_EVENT, type SavedCook } from "@/components/recipes/CookRatingSheet";
@@ -693,14 +693,20 @@ export default function PlanView({
         <Nav.Item>
           <Nav.Link eventKey="private">My Private Plan</Nav.Link>
         </Nav.Item>
-        <Nav.Item className="ms-auto align-self-center">
+        <Nav.Item className="ms-auto align-self-center d-flex align-items-center gap-1">
           <Link
             href={`/plan/repeating?scope=${scope}${scope === "private" ? `&userId=${encodeURIComponent(requestedUserId)}` : ""}`}
-            className="small d-inline-flex align-items-center gap-1 px-2"
+            className="small d-inline-flex align-items-center gap-1 px-2 pickl-repeating-link"
+            title="Repeating meals"
           >
             <RepeatIcon size={14} />
-            Repeating meals
+            {/* Icon alone on a narrow phone, where the words pushed the
+                link onto a line of its own under the tabs. */}
+            <span className="d-none d-sm-inline">Repeating meals</span>
+            <span className="visually-hidden d-sm-none">Repeating meals</span>
           </Link>
+          {/* PlanDashboard portals its "Arrange this page" menu in here. */}
+          <span id={DASHBOARD_MENU_SLOT_ID} className="pickl-dashboard-menu-slot" />
         </Nav.Item>
       </Nav>
 
