@@ -57,6 +57,9 @@ these repository secrets exist:
 | `ANDROID_KEY_ALIAS` | key alias |
 | `ANDROID_KEY_PASSWORD` | key password |
 
+A PKCS12 keystore (one made with `openssl pkcs12` rather than `keytool`) also
+needs the repository variable `ANDROID_KEYSTORE_TYPE` set to `PKCS12`.
+
 Without them the release steps are skipped and the debug APK is still produced,
 so forks and PRs are never broken by missing signing material.
 
@@ -85,9 +88,11 @@ installed copy — Android requires the same signing key.
 
 ## Installing
 
-Sideload the APK: transfer it to the phone and open it, allowing installs from
-your file manager when prompted. Play Store distribution is possible but not
-required, and sideloading is the normal route for self-hosted software.
+Download `app-release.apk` from the latest GitHub release, or add the
+repository to Obtainium so updates arrive on their own; both are linked from
+[docs/setup.md](../docs/setup.md#get-the-phone-app). F-Droid and IzzyOnDroid
+listings are described in
+[docs/android-app-stores.md](../docs/android-app-stores.md).
 
 ### Updating a debug build requires uninstalling first
 

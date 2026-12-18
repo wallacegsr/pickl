@@ -11,6 +11,27 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Added
+
+- Releases carry a signed Android APK, `app-release.apk`, which also
+  installs through Obtainium. The signing certificate's fingerprint is in
+  `docs/setup.md`.
+- `fastlane/metadata/android/` holds the app-store listing (descriptions,
+  icon, screenshots, changelogs), and `docs/android-app-stores.md` describes
+  what an F-Droid or IzzyOnDroid listing needs.
+
+### Changed
+
+- The README is shorter, with links to set up Pickl and download the Android
+  app at the top. Setup moved to `docs/setup.md` and the full feature tour to
+  `docs/features.md`. The screenshots show the Fresh & Crisp scheme.
+
+### Fixed
+
+- Outline buttons are soft fills with no border in every colour scheme, and
+  lettered in that scheme's colour. Outside Jar & Brine they had kept their
+  borders, and their text was Jar & Brine's green.
+
 ## [2.10.4] - 2026-12-17
 
 ### Changed

@@ -1,0 +1,22 @@
+Pickl is the phone app for a Pickl server: a self-hosted meal planner for a household. It needs a Pickl server to connect to, either your own or one someone runs for you; the server is free software too (https://github.com/wallacegsr/pickl).
+
+<b>Plan the week</b>
+<ul>
+<li>A Sunday-to-Saturday plan, shared by the household, plus a private one for each person.</li>
+<li>Weekly Picks fills the empty slots and Crunch Time decides tonight, favoring what the household rated well.</li>
+<li>Notes instead of recipes ("Eating out"), repeating meals, and copy last week.</li>
+</ul>
+
+<b>Keep the recipes</b>
+<ul>
+<li>Import from a link: share a recipe page from your browser to Pickl.</li>
+<li>Photos straight from the camera, tags, favorites and nutrition per serving.</li>
+</ul>
+
+<b>Cook and shop</b>
+<ul>
+<li>Cook mode: one step at a time in large type, with timers, and the screen kept on.</li>
+<li>A shopping list built from the week, added up across recipes and sorted by aisle.</li>
+</ul>
+
+The app is a thin shell around your server's web app. It remembers which server to open, and adds sharing a recipe page to Pickl and taking photos with the camera. The server must be reachable over HTTPS with a certificate the phone trusts. No ads, no tracking, no analytics.

@@ -1,0 +1,5 @@
+- Sheets close with a round × in the corner.
+- Calendar events on the plan show on the right day when the server is in another time zone.
+- Meals pushed to your calendar are timed in your household's time zone.
+- The account menu works with the sidebar collapsed.
+- A quieter look throughout, with a new recipe page, shopping list and recipe tiles.
