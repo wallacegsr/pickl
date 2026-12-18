@@ -11,6 +11,18 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.4] - 2026-12-17
+
+### Changed
+
+- Sheets, such as a calendar event's details or the slot picker, close with
+  a round ✕ in the top-left corner instead of the word Cancel.
+
+### Fixed
+
+- Shake things up's Options line said "favourites" beside the "My
+  favorites" checkbox. It is "favorites" everywhere now.
+
 ## [2.10.3] - 2026-12-17
 
 ### Fixed
@@ -994,7 +1006,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.3...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.4...HEAD
+[2.10.4]: https://github.com/wallacegsr/pickl/compare/v2.10.3...v2.10.4
 [2.10.3]: https://github.com/wallacegsr/pickl/compare/v2.10.2...v2.10.3
 [2.10.2]: https://github.com/wallacegsr/pickl/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/wallacegsr/pickl/compare/v2.10.0...v2.10.1
