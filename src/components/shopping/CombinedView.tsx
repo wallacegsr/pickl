@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { MealType } from "@/db/schema";
 import {
-  sourcesSummary,
   type CombinedShoppingItem,
   type CombinedShoppingList,
   type ShoppingSource,
@@ -88,7 +87,6 @@ export default function CombinedView({
     const id = idOf.get(item.key)!;
     const expanded = open.has(item.key);
     const summary = shortSummary(item.sources);
-    const fullSummary = sourcesSummary(item.sources);
     const actions: ShoppingItemAction[] = [{ label: "Move to aisle…", onSelect: () => onMoveAisle(item) }];
     // A staple only ever covers recipes' lines (extras are always to
     // buy), so an item made only of extras has nothing it could hide.
@@ -128,10 +126,8 @@ export default function CombinedView({
         detail={
           expanded && (
             <div id={`${id}-detail`} className="pickl-shop-detail">
-              {/* Only when the line under the row was a count ("For 3 meals"). */}
-              {summary.toLowerCase() !== fullSummary.toLowerCase() && (
-                <div className="pickl-shop-sub">For {fullSummary}</div>
-              )}
+              {/* No summary line ("For Roast · Sun, Bolognese · Mon"): each
+                  line below already names its meal and day, with the amount. */}
               <ul className="pickl-shop-sources">
                 {item.sources.map((s, n) =>
                   s.kind === "extra" ? (
