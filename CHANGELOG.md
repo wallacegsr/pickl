@@ -11,6 +11,14 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-17
+
+### Fixed
+
+- The Android app builds again. A comment in its manifest broke the 2.10.0
+  build, so 2.10.0 has no APK; this release carries 2.10.0's changes to the
+  app (share a recipe page to Pickl to import it).
+
 ## [2.10.0] - 2026-12-17
 
 ### Added
@@ -962,7 +970,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.1...HEAD
+[2.10.1]: https://github.com/wallacegsr/pickl/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/wallacegsr/pickl/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/wallacegsr/pickl/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/wallacegsr/pickl/compare/v2.7.4...v2.8.0
