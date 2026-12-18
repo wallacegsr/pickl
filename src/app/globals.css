@@ -2293,6 +2293,16 @@ h2,
   background: rgba(var(--bs-emphasis-color-rgb), 0.06);
 }
 
+/* Fixed before Popper first measures, not only once it has. Popper reads the
+   menu's offset parent to place it; while the menu is still Bootstrap's
+   position: absolute that parent is the .dropdown wrapper, so it measured the
+   toggle as sitting at (0, 0) and the menu opened at the top of the window.
+   See floatingPopperConfig() in OverflowMenu.tsx. */
+.pickl-overflow-menu,
+.pickl-shake-options-panel {
+  position: fixed;
+}
+
 .pickl-overflow-menu .dropdown-item {
   display: flex;
   align-items: center;
