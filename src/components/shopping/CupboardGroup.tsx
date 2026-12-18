@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { sourcesSummary, type CombinedShoppingItem } from "@/lib/shoppingCombine";
+import ShoppingRow from "./ShoppingRow";
 
 /**
  * "Already in the cupboard (n)": the lines a pantry staple covers, at the
@@ -25,7 +26,7 @@ export default function CupboardGroup({
   if (items.length === 0) return null;
 
   return (
-    <section className="pickl-shop-cupboard mt-3">
+    <section className="pickl-shop-cupboard">
       <button
         type="button"
         className="pickl-shop-disclosure"
@@ -39,23 +40,21 @@ export default function CupboardGroup({
       {open && (
         <div id={listId}>
           <ul className="pickl-shop-list">
-            {items.map((item) => (
-              <li key={item.key} className="pickl-shop-item is-on">
-                <input
-                  type="checkbox"
-                  className="form-check-input pickl-shop-check"
-                  checked
-                  disabled
-                  aria-label={`${item.label}: always in the cupboard`}
-                />
-                <div className="pickl-shop-text">
-                  <span>{item.label}</span>
-                  <span className="pickl-shop-sub">
+            {items.map((item, n) => (
+              <ShoppingRow
+                key={item.key}
+                id={`${listId}-${n}`}
+                checked
+                disabled
+                ariaLabel={`${item.label}: always in the cupboard`}
+                label={item.label}
+                sub={
+                  <>
                     {sourcesSummary(item.sources)}
                     {item.staple ? ` · you always have ${item.staple.name.toLowerCase()}` : ""}
-                  </span>
-                </div>
-              </li>
+                  </>
+                }
+              />
             ))}
           </ul>
           {footer}

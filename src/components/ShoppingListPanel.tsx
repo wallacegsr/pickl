@@ -2,15 +2,8 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Alert,
-  Button,
-  ButtonGroup,
-  Card,
-  Form,
-  Table,
-  ToggleButton,
-} from "react-bootstrap";
+import { Alert, Button, ButtonGroup, Card, Form, ToggleButton } from "react-bootstrap";
+import { ClipboardCopy, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import type { MealType, Scope } from "@/db/schema";
 import type { AisleId } from "@/lib/aisles";
 import { parseIngredient } from "@/lib/ingredientParse";
@@ -35,6 +28,10 @@ import CombinedView from "@/components/shopping/CombinedView";
 import CupboardGroup from "@/components/shopping/CupboardGroup";
 import PantryStaplesManager from "@/components/shopping/PantryStaplesManager";
 import { useShoppingView } from "@/components/shopping/useShoppingView";
+import OverflowMenu from "@/components/ui/OverflowMenu";
+// Global, but only this panel (and what it renders) uses it; imported here so
+// the shopping list's look travels with the shopping list.
+import "@/styles/ui-shopping.css";
 
 export interface ShoppingListIngredientData {
   ingredientText: string;
@@ -142,7 +139,6 @@ export default function ShoppingListPanel({
   const [view, setView] = useShoppingView();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
-  const [exportFormat, setExportFormat] = useState<"txt" | "csv">("txt");
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [stapleBusy, setStapleBusy] = useState(false);
   const [aisleTarget, setAisleTarget] = useState<CombinedShoppingItem | null>(null);
@@ -459,7 +455,7 @@ export default function ShoppingListPanel({
     setAisleTarget(null);
   }
 
-  function handleDownload() {
+  function handleDownload(exportFormat: "txt" | "csv") {
     // Navigating to a route that answers with Content-Disposition, rather than
     // building a Blob here. A `blob:` URL never reaches an Android WebView's
     // DownloadListener, so the in-browser version of this button silently did
@@ -508,245 +504,190 @@ export default function ShoppingListPanel({
   const nothingToExport =
     view === "combined" ? combined.groups.length === 0 : visibleDays.length === 0 && extras.length === 0;
 
-  const addForm = (
-    <Form onSubmit={addExtraItem} className="d-flex gap-2" style={{ maxWidth: "28rem" }}>
-      <Form.Control
-        size="sm"
-        value={newExtra}
-        onChange={(e) => setNewExtra(e.target.value)}
-        placeholder="Add something — milk, bin bags…"
-        aria-label="Add an item to this week's list"
-        maxLength={200}
-      />
-      <Button type="submit" size="sm" variant="outline-secondary" disabled={adding || !newExtra.trim()}>
-        Add
-      </Button>
-    </Form>
+  const radio = (group: string, value: string, label: string, checked: boolean, onChange: () => void) => (
+    <ToggleButton
+      id={`${ids}-${group}-${value}`}
+      type="radio"
+      variant="outline-secondary"
+      size="sm"
+      name={`${ids}-${group}`}
+      value={value}
+      checked={checked}
+      onChange={onChange}
+    >
+      {label}
+    </ToggleButton>
   );
 
   const body = (
-    <>
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          {!bare && <Card.Title className="mb-0">🛒 Shopping List</Card.Title>}
-          <div className="d-flex flex-wrap gap-2">
-            <ButtonGroup className="pickl-segmented" aria-label="Which days">
-              <ToggleButton
-                id={`${ids}-mode-today`}
-                type="radio"
-                variant="outline-secondary"
-                size="sm"
-                name={`${ids}-mode`}
-                value="today"
-                checked={mode === "today"}
-                onChange={() => setMode("today")}
-              >
-                Today
-              </ToggleButton>
-              <ToggleButton
-                id={`${ids}-mode-week`}
-                type="radio"
-                variant="outline-secondary"
-                size="sm"
-                name={`${ids}-mode`}
-                value="week"
-                checked={mode === "week"}
-                onChange={() => setMode("week")}
-              >
-                Full Week
-              </ToggleButton>
-            </ButtonGroup>
-            <ButtonGroup className="pickl-segmented" aria-label="How the list is arranged">
-              <ToggleButton
-                id={`${ids}-view-meal`}
-                type="radio"
-                variant="outline-secondary"
-                size="sm"
-                name={`${ids}-view`}
-                value="meal"
-                checked={view === "meal"}
-                onChange={() => setView("meal")}
-              >
-                By meal
-              </ToggleButton>
-              <ToggleButton
-                id={`${ids}-view-combined`}
-                type="radio"
-                variant="outline-secondary"
-                size="sm"
-                name={`${ids}-view`}
-                value="combined"
-                checked={view === "combined"}
-                onChange={() => setView("combined")}
-              >
-                Combined
-              </ToggleButton>
-            </ButtonGroup>
-          </div>
-        </div>
-
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <Form.Select
-            size="sm"
-            style={{ width: "auto" }}
-            value={exportFormat}
-            onChange={(e) => setExportFormat(e.target.value as "txt" | "csv")}
-            aria-label="Export file format"
+    // A size container: the same panel is a full page on /shopping and a
+    // column a quarter of the screen wide on /plan, and it lays itself out by
+    // the room it has rather than by the window (see ui-shopping.css).
+    <div className="pickl-shop-panel">
+      {!bare && <Card.Title className="mb-3">🛒 Shopping List</Card.Title>}
+      <div className="pickl-shop-controls">
+        <ButtonGroup className="pickl-segmented pickl-shop-days" aria-label="Which days">
+          {radio("mode", "today", "Today", mode === "today", () => setMode("today"))}
+          {radio("mode", "week", "Full Week", mode === "week", () => setMode("week"))}
+        </ButtonGroup>
+        <ButtonGroup className="pickl-segmented pickl-shop-views" aria-label="How the list is arranged">
+          {radio("view", "meal", "By meal", view === "meal", () => setView("meal"))}
+          {radio("view", "combined", "Combined", view === "combined", () => setView("combined"))}
+        </ButtonGroup>
+        {/* Copy and both downloads take the list as it is shown: these days,
+            this arrangement. The header says which, since the menu hides the
+            switches it follows. */}
+        <OverflowMenu
+          label="Export this list"
+          text={<span className="pickl-shop-export-text">Export</span>}
+          className="pickl-shop-export"
+        >
+          <OverflowMenu.Header>
+            {mode === "today" ? "Today" : "The full week"}, {view === "combined" ? "by aisle" : "by meal"}
+          </OverflowMenu.Header>
+          <OverflowMenu.Item as="button" type="button" onClick={handleCopy} disabled={nothingToExport}>
+            <ClipboardCopy size={16} aria-hidden="true" />
+            Copy to clipboard
+          </OverflowMenu.Item>
+          <OverflowMenu.Divider />
+          <OverflowMenu.Item
+            as="button"
+            type="button"
+            onClick={() => handleDownload("txt")}
+            disabled={nothingToExport}
           >
-            <option value="txt">Text (.txt)</option>
-            <option value="csv">CSV (.csv)</option>
-          </Form.Select>
-          <Button size="sm" variant="outline-secondary" onClick={handleDownload} disabled={nothingToExport}>
-            ⬇️ Download
-          </Button>
-          <Button size="sm" variant="outline-secondary" onClick={handleCopy} disabled={nothingToExport}>
-            📋 Copy
-          </Button>
-          {copyStatus === "copied" && (
-            <span className="text-success small">Copied to clipboard!</span>
+            <FileText size={16} aria-hidden="true" />
+            Download text (.txt)
+          </OverflowMenu.Item>
+          <OverflowMenu.Item
+            as="button"
+            type="button"
+            onClick={() => handleDownload("csv")}
+            disabled={nothingToExport}
+          >
+            <FileSpreadsheet size={16} aria-hidden="true" />
+            Download CSV (.csv)
+          </OverflowMenu.Item>
+        </OverflowMenu>
+      </div>
+
+      {/* Always mounted, so a screen reader hears the result of a copy from a
+          menu that has already closed. */}
+      <div role="status" className="pickl-shop-status">
+        {copyStatus === "copied" && <span className="text-success">Copied to clipboard!</span>}
+        {copyStatus === "failed" && (
+          <span className="text-danger">Could not copy — your browser may block clipboard access here.</span>
+        )}
+      </div>
+
+      {error && (
+        <Alert variant="danger" dismissible onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      {notice && (
+        <Alert variant="success" dismissible onClose={() => setNotice(null)} className="py-2">
+          <span className="me-2">{notice.text}</span>
+          {notice.undo && (
+            <Button variant="link" size="sm" className="p-0 align-baseline" onClick={notice.undo} disabled={stapleBusy}>
+              Undo
+            </Button>
           )}
-          {copyStatus === "failed" && (
-            <span className="text-danger small">
-              Could not copy — your browser may block clipboard access here.
-            </span>
+        </Alert>
+      )}
+
+      {/* At the top, where a list app keeps it: adding is the one thing done
+          to the whole list. What is added lands in its aisle (Combined) or
+          under "Added by hand" (By meal). */}
+      <section aria-labelledby={`${ids}-add-heading`}>
+        <h6 id={`${ids}-add-heading`} className="visually-hidden">
+          Add to this week&rsquo;s list
+        </h6>
+        <Form onSubmit={addExtraItem} className="pickl-shop-add">
+          <Plus size={18} className="pickl-shop-add-icon" aria-hidden="true" />
+          <Form.Control
+            value={newExtra}
+            onChange={(e) => setNewExtra(e.target.value)}
+            placeholder="Add something — milk, bin bags…"
+            aria-label="Add an item to this week's list"
+            maxLength={200}
+            enterKeyHint="done"
+          />
+          <Button type="submit" size="sm" variant="outline-primary" disabled={adding || !newExtra.trim()}>
+            Add
+          </Button>
+        </Form>
+      </section>
+
+      {visibleDays.length === 0 && (
+        <p className="pickl-shop-empty pickl-shop-empty-lead">
+          {mode === "today"
+            ? "Nothing planned today — the jar's still shut."
+            : "Nothing planned this week — the jar's still shut."}
+        </p>
+      )}
+
+      {view === "combined" ? (
+        <>
+          {visibleDays.length > 0 && combined.groups.length === 0 && (
+            <p className="pickl-shop-empty pickl-shop-empty-lead">Nothing to buy — it&rsquo;s all in the cupboard.</p>
           )}
-        </div>
-
-        {error && (
-          <Alert variant="danger" dismissible onClose={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
-        {notice && (
-          <Alert variant="success" dismissible onClose={() => setNotice(null)} className="py-2">
-            <span className="me-2">{notice.text}</span>
-            {notice.undo && (
-              <Button variant="link" size="sm" className="p-0 align-baseline" onClick={notice.undo} disabled={stapleBusy}>
-                Undo
-              </Button>
-            )}
-          </Alert>
-        )}
-
-        {visibleDays.length === 0 && (
-          <p className="text-muted fst-italic mb-3">
-            {mode === "today"
-              ? "Nothing planned today — the jar's still shut."
-              : "Nothing planned this week — the jar's still shut."}
-          </p>
-        )}
-
-        {view === "combined" ? (
-          <>
-            {visibleDays.length > 0 && combined.groups.length === 0 && (
-              <p className="text-muted fst-italic mb-3">Nothing to buy — it&rsquo;s all in the cupboard.</p>
-            )}
-            <CombinedView
-              list={combined}
-              onToggle={toggleCombined}
-              onMoveAisle={setAisleTarget}
-              onAlwaysHave={alwaysHaveItem}
-              onRemoveExtra={removeExtra}
-            />
-            {/* Extras are in their aisles above; this is only the way in. */}
-            <section aria-labelledby={`${ids}-add-heading`} className="mt-3">
-              <h6 id={`${ids}-add-heading`} className="visually-hidden">
-                Add to this week&rsquo;s list
-              </h6>
-              {addForm}
-            </section>
-          </>
-        ) : (
-          <>
-            <ByMealView
-              days={visibleDays}
-              showDayHeadings={mode === "week"}
-              stapleOf={stapleOf}
-              onToggle={toggleIngredient}
-              onAlwaysHave={(text) => void addStaple(stapleNameFor(text))}
-            />
-
-            {/* Extras belong to the week, not a day, so they show in both views:
-                on today's trip to the shop they are still what you went for. */}
-            <section aria-labelledby={`${ids}-extras-heading`} className="mt-3">
-              <h6 id={`${ids}-extras-heading`} className="border-bottom pb-1 mb-2">
-                Extras
-              </h6>
-              {extras.length > 0 && (
-                <div className="table-responsive mb-2">
-                  <Table size="sm" bordered className="mb-0 align-middle">
-                    <tbody>
-                      {extras.map((extra) => (
-                        <tr key={extra.id}>
-                          <td style={{ width: 32 }}>
-                            <Form.Check
-                              type="checkbox"
-                              checked={extra.onHand}
-                              onChange={(e) => toggleExtra(extra.id, e.target.checked)}
-                              aria-label={extra.onHand ? `Mark ${extra.text} as need to buy` : `Mark ${extra.text} as on hand`}
-                            />
-                          </td>
-                          <td className={extra.onHand ? "text-muted text-decoration-line-through" : undefined}>
-                            {extra.text}
-                          </td>
-                          <td style={{ width: 40 }} className="text-end">
-                            <Button
-                              size="sm"
-                              variant="link"
-                              className="text-body-secondary p-0 px-1 text-decoration-none"
-                              onClick={() => removeExtra(extra.id)}
-                              aria-label={`Remove ${extra.text}`}
-                              title="Remove"
-                            >
-                              ✕
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
-              )}
-              {addForm}
-            </section>
-          </>
-        )}
-
-        <CupboardGroup
-          items={combined.cupboard}
-          footer={
-            showStaplesManager ? null : (
-              <p className="small text-body-secondary mt-2 mb-0">
-                Change what&rsquo;s always in the cupboard on the{" "}
-                <Link href="/shopping">Shopping page</Link>.
-              </p>
-            )
-          }
+          <CombinedView
+            list={combined}
+            onToggle={toggleCombined}
+            onMoveAisle={setAisleTarget}
+            onAlwaysHave={alwaysHaveItem}
+            onRemoveExtra={removeExtra}
+          />
+        </>
+      ) : (
+        <ByMealView
+          days={visibleDays}
+          showDayHeadings={mode === "week"}
+          stapleOf={stapleOf}
+          extras={extras}
+          onToggle={toggleIngredient}
+          onToggleExtra={toggleExtra}
+          onRemoveExtra={removeExtra}
+          onAlwaysHave={(text) => void addStaple(stapleNameFor(text))}
         />
+      )}
 
-        {showStaplesManager && (
-          <PantryStaplesManager
-            staples={staples}
-            busy={stapleBusy}
-            onAdd={addStaple}
-            onRemove={(staple) => void removeStaple(staple)}
-          />
-        )}
+      <CupboardGroup
+        items={combined.cupboard}
+        footer={
+          showStaplesManager ? null : (
+            <p className="small text-body-secondary mt-2 mb-0">
+              Change what&rsquo;s always in the cupboard on the <Link href="/shopping">Shopping page</Link>.
+            </p>
+          )
+        }
+      />
 
-        {aisleTarget && (
-          <AisleSheet
-            key={aisleTarget.key}
-            show
-            itemLabel={aisleTarget.label}
-            foodKey={aisleTarget.foodKey}
-            current={aisleTarget.aisle}
-            corrected={aisleTarget.aisleCorrected}
-            busy={aisleBusy}
-            onClose={() => setAisleTarget(null)}
-            onMove={(aisle) => void moveAisle(aisleTarget, aisle)}
-            onReset={() => void moveAisle(aisleTarget, null)}
-          />
-        )}
-    </>
+      {showStaplesManager && (
+        <PantryStaplesManager
+          staples={staples}
+          busy={stapleBusy}
+          onAdd={addStaple}
+          onRemove={(staple) => void removeStaple(staple)}
+        />
+      )}
+
+      {aisleTarget && (
+        <AisleSheet
+          key={aisleTarget.key}
+          show
+          itemLabel={aisleTarget.label}
+          foodKey={aisleTarget.foodKey}
+          current={aisleTarget.aisle}
+          corrected={aisleTarget.aisleCorrected}
+          busy={aisleBusy}
+          onClose={() => setAisleTarget(null)}
+          onMove={(aisle) => void moveAisle(aisleTarget, aisle)}
+          onReset={() => void moveAisle(aisleTarget, null)}
+        />
+      )}
+    </div>
   );
 
   if (bare) return body;

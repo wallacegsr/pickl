@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Button, Form } from "react-bootstrap";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { SUGGESTED_STAPLES, type StapleLike } from "@/lib/pantryStapleMatch";
 
 /**
@@ -37,13 +37,13 @@ export default function PantryStaplesManager({
   }
 
   return (
-    <section aria-labelledby={headingId} className="mt-4">
-      <h6 id={headingId} className="border-bottom pb-1 mb-2">
+    <section aria-labelledby={headingId} className="pickl-shop-staples">
+      <h6 id={headingId} className="pickl-shop-staples-title">
         Always in the cupboard
       </h6>
-      <p className="small text-body-secondary mb-2">
-        Things your household always has. A recipe that needs them doesn&rsquo;t put them on the
-        list — they wait under &ldquo;Already in the cupboard&rdquo; instead.
+      <p className="pickl-shop-staples-help">
+        Things your household always has. They stay off the list, under &ldquo;Already in the
+        cupboard&rdquo;.
       </p>
       {staples.length > 0 && (
         <ul className="pickl-staples" aria-label="Your staples">
@@ -80,7 +80,8 @@ export default function PantryStaplesManager({
           ))}
         </div>
       )}
-      <Form onSubmit={submit} className="d-flex gap-2" style={{ maxWidth: "28rem" }}>
+      <Form onSubmit={submit} className="pickl-shop-add pickl-shop-add-sm">
+        <Plus size={16} className="pickl-shop-add-icon" aria-hidden="true" />
         <Form.Control
           size="sm"
           value={name}
