@@ -11,6 +11,15 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.10.2] - 2026-12-17
+
+### Fixed
+
+- With the sidebar collapsed, the account menu was cut to the sidebar's
+  width, so User Settings, Back of House and the theme switch showed as a
+  few letters and could not be clicked. The menu now opens in full over the
+  page.
+
 ## [2.10.1] - 2026-12-17
 
 ### Fixed
@@ -970,7 +979,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.1...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.10.2...HEAD
+[2.10.2]: https://github.com/wallacegsr/pickl/compare/v2.10.1...v2.10.2
 [2.10.1]: https://github.com/wallacegsr/pickl/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/wallacegsr/pickl/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/wallacegsr/pickl/compare/v2.8.0...v2.9.0
