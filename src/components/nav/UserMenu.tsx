@@ -12,6 +12,7 @@ import {
   type ResolvedTheme,
 } from "@/lib/theme";
 import { getPicklShell, type PicklShellBridge } from "@/lib/shell";
+import { floatingPopperConfig } from "@/components/ui/OverflowMenu";
 import {
   GearIcon,
   MoonIcon,
@@ -122,7 +123,10 @@ export default function UserMenu({
         )}
       </Dropdown.Toggle>
 
-      <Dropdown.Menu className="pickl-user-menu shadow">
+      {/* Floating (fixed, kept on screen against the page): the sidebar
+          clips its overflow, so a menu anchored inside it was cut to the
+          collapsed sidebar's 3.75rem. */}
+      <Dropdown.Menu className="pickl-user-menu shadow" popperConfig={floatingPopperConfig()}>
         <div className="px-3 py-2">
           <div className="fw-semibold text-truncate">{user?.name || "Signed in"}</div>
           <div className="small text-body-secondary text-truncate">{user?.email}</div>

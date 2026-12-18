@@ -497,6 +497,11 @@ html[data-pickl-sidebar="collapsed"] {
 .pickl-sidebar {
   position: sticky;
   top: 0;
+  /* Sticky makes the sidebar its own stacking context, so the account menu's
+     z-index only counted inside it, and the page (later in the document)
+     painted over a menu wider than the collapsed sidebar. Bootstrap's sticky
+     level: above page content, below modals and offcanvas sheets. */
+  z-index: 1020;
   flex: 0 0 var(--pickl-sidebar-w);
   width: var(--pickl-sidebar-w);
   height: 100vh;
@@ -1891,7 +1896,8 @@ h2,
    toggle as sitting at (0, 0) and the menu opened at the top of the window.
    See floatingPopperConfig() in OverflowMenu.tsx. */
 .pickl-overflow-menu,
-.pickl-shake-options-panel {
+.pickl-shake-options-panel,
+.pickl-user-menu {
   position: fixed;
 }
 
