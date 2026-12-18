@@ -1,4 +1,5 @@
 import { toDateString } from "@/lib/dates";
+import { dateInTimeZone } from "@/lib/viewerToday";
 import {
   EventNotFoundError,
   type CalendarProvider,
@@ -106,11 +107,17 @@ function hasDeclined(item: GoogleEventItem): boolean {
   );
 }
 
-/** Adds `days` to a YYYY-MM-DD string without going through a Date. */
+/** Adds `days` to a YYYY-MM-DD string: calendar arithmetic, in no time zone. */
 function addDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const dt = new Date(y, (m ?? 1) - 1, (d ?? 1) + days);
-  return toDateString(dt);
+  return new Date(Date.UTC(y, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
+}
+
+/** The date of the instant `d` in `zone` (YYYY-MM-DD). */
+function dayIn(d: Date, zone: string): string {
+  // The zone was validated before it got here; the server's date is only a
+  // last resort so a bad name can't throw away the whole read.
+  return dateInTimeZone(d, zone) ?? toDateString(d);
 }
 
 /**
@@ -121,7 +128,8 @@ function addDays(dateStr: string, days: number): string {
 function toExternalEvents(
   item: GoogleEventItem,
   rangeStart: Date,
-  rangeEnd: Date
+  rangeEnd: Date,
+  zone: string
 ): ExternalEvent[] {
   const summary = (item.summary || "(busy)").trim() || "(busy)";
   const location = item.location?.trim().slice(0, MAX_DETAIL_LENGTH) || null;
@@ -131,9 +139,9 @@ function toExternalEvents(
     item.htmlLink && /^https:\/\/(www|calendar)\.google\.com\//.test(item.htmlLink)
       ? item.htmlLink
       : null;
-  const firstDay = toDateString(rangeStart);
+  const firstDay = dayIn(rangeStart, zone);
   // rangeEnd is exclusive, so the last renderable day is the day before it.
-  const lastDay = toDateString(new Date(rangeEnd.getTime() - 1));
+  const lastDay = dayIn(new Date(rangeEnd.getTime() - 1), zone);
 
   const clampAndBuild = (
     startDay: string,
@@ -179,9 +187,10 @@ function toExternalEvents(
     );
   }
 
-  // Timed: RFC3339 with the instance's own offset. `new Date` resolves it,
-  // and toDateString renders it in the server's local zone — the same zone
-  // the plan grid's dates are in, which is what keeps the two aligned.
+  // Timed: RFC3339 with the instance's own offset. `new Date` resolves it to
+  // an instant, and its day is read in the viewer's zone, the zone the plan
+  // grid's dates are in. Never the server's: on a UTC server a 5:30 PM
+  // Thursday event in California is 01:30 Friday.
   if (!item.start?.dateTime) return [];
   const startDate = new Date(item.start.dateTime);
   if (Number.isNaN(startDate.getTime())) return [];
@@ -192,8 +201,8 @@ function toExternalEvents(
     usableEnd > startDate ? new Date(usableEnd.getTime() - 1) : startDate;
 
   return clampAndBuild(
-    toDateString(startDate),
-    toDateString(endForDay),
+    dayIn(startDate, zone),
+    dayIn(endForDay, zone),
     startDate.toISOString(),
     usableEnd.toISOString(),
     false
@@ -373,7 +382,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
         if (!item?.id || item.status === "cancelled") continue;
         if (isPicklEvent(item)) continue;
         if (hasDeclined(item)) continue;
-        const mapped = toExternalEvents(item, input.rangeStart, input.rangeEnd);
+        const mapped = toExternalEvents(item, input.rangeStart, input.rangeEnd, input.timeZone);
         out.push(...mapped);
       }
       return out;

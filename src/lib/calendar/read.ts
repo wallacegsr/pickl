@@ -7,6 +7,7 @@ import {
   type Scope,
 } from "@/db/schema";
 import { getSundayOfWeek, toDateString } from "@/lib/dates";
+import { zonedTime } from "@/lib/householdTime";
 import {
   accountHasCredentials,
   getAccountById,
@@ -100,6 +101,17 @@ export interface OverlayRequest {
   planOwnerUserId: string;
   /** Any date in the week being displayed. */
   week: string;
+  /**
+   * The zone the plan's days are in for this viewer, which decides which row
+   * an event is drawn on. See src/app/api/calendar/overlay/route.ts.
+   */
+  timeZone: string;
+}
+
+/** `days` after a YYYY-MM-DD date, as YYYY-MM-DD. Calendar arithmetic only. */
+function addDaysToDateString(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 /**
@@ -178,8 +190,16 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
-function cacheKey(userId: string, targetId: string, calendarId: string, weekStart: string) {
-  return `${userId}|${targetId}|${calendarId}|${weekStart}`;
+function cacheKey(
+  userId: string,
+  targetId: string,
+  calendarId: string,
+  weekStart: string,
+  timeZone: string
+) {
+  // The zone is part of the key: the same week read in another zone puts
+  // evening events on different days.
+  return `${userId}|${targetId}|${calendarId}|${weekStart}|${timeZone}`;
 }
 
 function readCache(key: string): OverlayResult | null {
@@ -258,15 +278,18 @@ export async function getOverlayEvents(
       request.viewerUserId,
       target.id,
       target.calendarId,
-      weekStartStr
+      weekStartStr,
+      request.timeZone
     );
     const cached = readCache(key);
     if (cached) return cached;
 
-    const rangeStart = new Date(weekStart);
-    rangeStart.setHours(0, 0, 0, 0);
-    const rangeEnd = new Date(rangeStart);
-    rangeEnd.setDate(rangeEnd.getDate() + 7);
+    // Midnight to midnight where the viewer is, not where the server is. On
+    // a UTC server the old local-midnight range began at 4 PM Saturday in
+    // California, and every event was filed under its UTC date: a 5:30 PM
+    // Thursday dinner drew on Friday's row.
+    const rangeStart = zonedTime(weekStartStr, 0, request.timeZone);
+    const rangeEnd = zonedTime(addDaysToDateString(weekStartStr, 7), 0, request.timeZone);
 
     const provider = getProviderForTarget(target, account);
     if (typeof provider.listEvents !== "function") {
@@ -292,7 +315,12 @@ export async function getOverlayEvents(
     let fetched: ExternalEvent[];
     try {
       fetched = await Promise.race([
-        provider.listEvents({ rangeStart, rangeEnd, timeoutMs: READ_TIMEOUT_MS }),
+        provider.listEvents({
+          rangeStart,
+          rangeEnd,
+          timeZone: request.timeZone,
+          timeoutMs: READ_TIMEOUT_MS,
+        }),
         deadline,
       ]);
     } finally {

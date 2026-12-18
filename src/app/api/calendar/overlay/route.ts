@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getOverlayEvents } from "@/lib/calendar/read";
-import { viewerToday } from "@/lib/viewerToday";
+import { viewerTimeZone, viewerToday } from "@/lib/viewerToday";
+import { householdTimeZone, serverTimeZone } from "@/lib/householdTime";
 import type { Scope } from "@/db/schema";
 
 /**
@@ -37,11 +38,20 @@ export async function GET(req: NextRequest) {
   const planOwnerUserId =
     req.nextUrl.searchParams.get("userId") || session.user.id;
 
+  // The days events are drawn on are the viewer's days: the zone their
+  // browser reports, which is also the zone the plan's "today" and the
+  // event's own detail window use. Without that cookie (a first visit), the
+  // household's zone, then the server's.
+  const householdId = session.user.householdId;
+  const timeZone =
+    (await viewerTimeZone()) ?? (householdId ? householdTimeZone(householdId) : serverTimeZone());
+
   const result = await getOverlayEvents({
     viewerUserId: session.user.id,
     scope,
     planOwnerUserId,
     week,
+    timeZone,
   });
 
   return NextResponse.json(result, {

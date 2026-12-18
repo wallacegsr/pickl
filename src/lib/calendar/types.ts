@@ -65,7 +65,7 @@ export interface ExternalEvent {
   id: string;
   /** Event title. Never logged, never written to the database. */
   summary: string;
-  /** Local calendar date this occurrence is drawn on (YYYY-MM-DD). */
+  /** The date this occurrence is drawn on (YYYY-MM-DD), in the read's time zone. */
   date: string;
   /** Local start/end times as ISO strings, or null for an all-day event. */
   start: string | null;
@@ -85,10 +85,16 @@ export interface ExternalEvent {
 }
 
 export interface ListEventsInput {
-  /** Inclusive lower bound (local time). */
+  /** Inclusive lower bound: midnight on the week's Sunday in `timeZone`. */
   rangeStart: Date;
-  /** Exclusive upper bound (local time). */
+  /** Exclusive upper bound: midnight seven days later in `timeZone`. */
   rangeEnd: Date;
+  /**
+   * The zone whose calendar days the events are drawn on (an IANA name such
+   * as "America/Los_Angeles"). Not the server's: a server in a container is
+   * usually on UTC, where a US evening is already tomorrow.
+   */
+  timeZone: string;
   /** Hard deadline; the provider must abort rather than exceed it. */
   timeoutMs: number;
 }
