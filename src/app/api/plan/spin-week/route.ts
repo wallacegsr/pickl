@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { getRemainingDaysInWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
 import { spinWeekSchema } from "@/lib/validators";
 import { resolvePlanContext } from "@/lib/planContext";
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const {
+    weekOf,
     mealTypes,
     includeDessert,
     scope,
@@ -35,11 +37,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
+  const today = await viewerToday();
+  if (getRemainingDaysInWeek(today, weekOf).length === 0) {
+    return NextResponse.json({ error: "That week has passed, so its meals can't be changed." }, { status: 409 });
+  }
+
   return NextResponse.json(
     spinWeek({
       user: session.user,
       context: resolved.context,
-      today: await viewerToday(),
+      today,
+      weekOf,
       mealTypes,
       includeDessert,
       filter: { tags, tagMatch, favoritesOnly },

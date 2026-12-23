@@ -104,6 +104,9 @@ export function moveEntry(input: {
     return { ok: true, moved: false, label };
   }
 
+  // A later week may not have its repeating meals yet, and the slot has to be
+  // read with them in it: the meal joins Pizza Friday rather than taking its place.
+  ensureRecurringThrough(householdId, input.toDate);
   const target = getSlotEntries(householdId, input.toDate, scope, userId, input.toMealType);
   const targetRecipeIds = target.filter((e) => e.recipeId).map((e) => e.recipeId!);
   if (note && targetRecipeIds.length > 0) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, ButtonGroup, Card, Form, ToggleButton } from "react-bootstrap";
 import { ClipboardCopy, FileSpreadsheet, FileText, Plus } from "lucide-react";
@@ -34,6 +34,7 @@ import OverflowMenu from "@/components/ui/OverflowMenu";
 import "@/styles/ui-shopping.css";
 import { apiFetch, errorFrom } from "@/lib/apiFetch";
 import { showToast } from "@/lib/toast";
+import { weeksFromNow } from "@/lib/planLinks";
 
 export interface ShoppingListIngredientData {
   ingredientText: string;
@@ -137,7 +138,10 @@ export default function ShoppingListPanel({
   const [aisleCorrections, setAisleCorrections] = useState<Record<string, string>>(initialAisleCorrections);
   const [newExtra, setNewExtra] = useState("");
   const [adding, setAdding] = useState(false);
-  const [mode, setMode] = useState<ViewMode>("today");
+  const [chosenMode, setMode] = useState<ViewMode>("today");
+  // "Today" is only a choice in the week that has today in it.
+  const isThisWeek = weeksFromNow(week, today) === 0;
+  const mode: ViewMode = isThisWeek ? chosenMode : "week";
   const [view, setView] = useShoppingView();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [stapleBusy, setStapleBusy] = useState(false);
@@ -165,6 +169,11 @@ export default function ShoppingListPanel({
     synced.requestedUserId !== requestedUserId ||
     synced.week !== week
   ) {
+    // Items added by hand belong to one week of one plan. The fetch below
+    // brings the right ones; until then, none beats another week's.
+    if (synced.scope !== scope || synced.requestedUserId !== requestedUserId || synced.week !== week) {
+      setExtras(initialExtras);
+    }
     setSynced({ initialDays, scope, requestedUserId, week });
     setDays(initialDays);
   }
@@ -314,6 +323,13 @@ export default function ShoppingListPanel({
     return params.toString();
   }
 
+  // Which list is on screen, for an answer that arrives after it has changed.
+  const listKey = `${week}|${scope}|${requestedUserId}`;
+  const currentList = useRef(listKey);
+  useEffect(() => {
+    currentList.current = listKey;
+  }, [listKey]);
+
   async function addExtraItem(e: React.FormEvent) {
     e.preventDefault();
     const text = newExtra.trim();
@@ -336,7 +352,7 @@ export default function ShoppingListPanel({
       showToast("error", await errorFrom(res, "Could not add that."));
       return;
     }
-    setExtras((prev) => [...prev, added]);
+    if (currentList.current === listKey) setExtras((prev) => [...prev, added]);
     setNewExtra("");
   }
 
@@ -511,10 +527,12 @@ export default function ShoppingListPanel({
     <div className="pickl-shop-panel">
       {!bare && <Card.Title className="mb-3">🛒 Shopping List</Card.Title>}
       <div className="pickl-shop-controls">
-        <ButtonGroup className="pickl-segmented pickl-shop-days" aria-label="Which days">
-          {radio("mode", "today", "Today", mode === "today", () => setMode("today"))}
-          {radio("mode", "week", "Full Week", mode === "week", () => setMode("week"))}
-        </ButtonGroup>
+        {isThisWeek && (
+          <ButtonGroup className="pickl-segmented pickl-shop-days" aria-label="Which days">
+            {radio("mode", "today", "Today", mode === "today", () => setMode("today"))}
+            {radio("mode", "week", "Full Week", mode === "week", () => setMode("week"))}
+          </ButtonGroup>
+        )}
         <ButtonGroup className="pickl-segmented pickl-shop-views" aria-label="How the list is arranged">
           {radio("view", "meal", "By meal", view === "meal", () => setView("meal"))}
           {radio("view", "combined", "Combined", view === "combined", () => setView("combined"))}
@@ -570,7 +588,7 @@ export default function ShoppingListPanel({
           under "Added by hand" (By meal). */}
       <section aria-labelledby={`${ids}-add-heading`}>
         <h6 id={`${ids}-add-heading`} className="visually-hidden">
-          Add to this week&rsquo;s list
+          Add to the week&rsquo;s list
         </h6>
         <Form onSubmit={addExtraItem} className="pickl-shop-add">
           <Plus size={18} className="pickl-shop-add-icon" aria-hidden="true" />
@@ -578,7 +596,7 @@ export default function ShoppingListPanel({
             value={newExtra}
             onChange={(e) => setNewExtra(e.target.value)}
             placeholder="Add something — milk, bin bags…"
-            aria-label="Add an item to this week's list"
+            aria-label="Add an item to the week's list"
             maxLength={200}
             enterKeyHint="done"
           />
@@ -592,7 +610,9 @@ export default function ShoppingListPanel({
         <p className="pickl-shop-empty pickl-shop-empty-lead">
           {mode === "today"
             ? "Nothing planned today — the jar's still shut."
-            : "Nothing planned this week — the jar's still shut."}
+            : weeksFromNow(week, today) < 0
+              ? "Nothing was planned that week."
+              : "Nothing planned this week — the jar's still shut."}
         </p>
       )}
 

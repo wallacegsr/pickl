@@ -27,7 +27,7 @@ export interface SlotMoveSource {
   label: string;
 }
 
-/** A day "Move to…" may send a meal to: today onwards, this week. */
+/** A day "Move to…" may send a meal to: today onwards, this week or one beside it. */
 export interface SlotMoveTarget {
   date: string;
   label: string;
@@ -258,7 +258,7 @@ export default function SlotPicker({
 
   /** Opens "Move to…" for one saved meal, defaulting to the next slot along. */
   function startMove(entryId: string) {
-    const first = moveTargets.find((t) => t.date !== slotDate) ?? moveTargets[0];
+    const first = moveTargets.find((t) => slotDate && t.date > slotDate) ?? moveTargets[0];
     setMovingId(entryId);
     setMoveDate(first?.date ?? "");
     setMoveMeal(slotMealType ?? "dinner");

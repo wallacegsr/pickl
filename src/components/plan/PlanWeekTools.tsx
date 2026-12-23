@@ -9,6 +9,7 @@ import ListRow, { ListRows, ListSection } from "@/components/ui/ListRow";
 import { usePlanContext } from "@/components/plan/PlanContext";
 import { MAX_TEMPLATE_NAME_LENGTH } from "@/lib/planSlots";
 import { apiFetch } from "@/lib/apiFetch";
+import { weekName, weeksFromNow } from "@/lib/planLinks";
 
 interface TemplateSummary {
   id: string;
@@ -17,7 +18,7 @@ interface TemplateSummary {
 }
 
 /**
- * The "This week" menu in the Meal plan widget's header: "Copy last week" and
+ * The menu named after the week in the Meal plan widget's header: "Copy last week" and
  * "Saved weeks…", then whatever `exportItems` the caller adds (see
  * PlanWeekMenu).
  *
@@ -32,7 +33,7 @@ interface TemplateSummary {
  * refreshed through refreshPlan, exactly as after any other edit.
  */
 export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode }) {
-  const { week, scope, requestedUserId, isEditable, refreshPlan, showMessage } = usePlanContext();
+  const { week, today, scope, requestedUserId, isEditable, refreshPlan, showMessage } = usePlanContext();
 
   const [copying, setCopying] = useState(false);
   const [open, setOpen] = useState(false);
@@ -45,8 +46,13 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
   const [confirming, setConfirming] = useState<TemplateSummary | null>(null);
   const [deleting, setDeleting] = useState<TemplateSummary | null>(null);
 
+  const shownWeek = weekName(week, today);
+  const isThisWeek = weeksFromNow(week, today) === 0;
+  // A week that has passed can be saved to reuse, but not planned.
+  const isOver = weeksFromNow(week, today) < 0;
+
   const menu = (planning: ReactNode) => (
-    <OverflowMenu label="Actions for this week" text="This week" className="pickl-week-menu">
+    <OverflowMenu label={`Actions for the week: ${shownWeek}`} text={shownWeek} className="pickl-week-menu">
       {planning}
       {exportItems}
     </OverflowMenu>
@@ -60,7 +66,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     userId: scope === "private" ? requestedUserId : undefined,
   };
 
-  async function copyLastWeek() {
+  async function copyPreviousWeek() {
     setCopying(true);
     try {
       const res = await apiFetch("/api/plan/copy-week", {
@@ -70,7 +76,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showMessage("error", data.error || "Couldn't copy last week.");
+        showMessage("error", data.error || "Couldn't copy that week.");
         return;
       }
       showMessage(data.placed > 0 ? "success" : "info", data.message);
@@ -200,21 +206,23 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     <>
       {menu(
         <>
-          <OverflowMenu.Item
-            as="button"
-            type="button"
-            onClick={() => void copyLastWeek()}
-            disabled={copying}
-            title="Copy last week's meals and notes into this week's empty slots, from today on."
-          >
-            <CopyPlus size={16} aria-hidden="true" />
-            {copying ? "Copying…" : "Copy last week"}
-          </OverflowMenu.Item>
+          {!isOver && (
+            <OverflowMenu.Item
+              as="button"
+              type="button"
+              onClick={() => void copyPreviousWeek()}
+              disabled={copying}
+              title="Copy the meals and notes of the week before into this week's empty slots, from today on."
+            >
+              <CopyPlus size={16} aria-hidden="true" />
+              {copying ? "Copying…" : isThisWeek ? "Copy last week" : "Copy the week before"}
+            </OverflowMenu.Item>
+          )}
           <OverflowMenu.Item
             as="button"
             type="button"
             onClick={openSheet}
-            title="Save this week to reuse later, or fill this week from one you saved."
+            title="Save the week on screen to reuse later, or fill it from one you saved."
           >
             <CalendarRange size={16} aria-hidden="true" />
             Saved weeks…
@@ -226,7 +234,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
       <Sheet
         show={open}
         title={confirming ? "Apply this week?" : deleting ? "Delete this saved week?" : "Saved weeks"}
-        subtitle={confirming?.name ?? deleting?.name ?? "For the week on screen"}
+        subtitle={confirming?.name ?? deleting?.name ?? shownWeek}
         onClose={() => {
           if (confirming || deleting) {
             setConfirming(null);
@@ -284,7 +292,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
               Saving under a name you already use updates that one.
             </p>
 
-            <ListSection>Use a saved week</ListSection>
+            <ListSection>{isOver ? "Saved weeks" : "Use a saved week"}</ListSection>
             {loadError && <p className="text-danger small px-3">{loadError}</p>}
             {!templates && !loadError && (
               <div className="py-3 text-center">
@@ -305,8 +313,8 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
                     <ListRow
                       title={t.name}
                       meta={meals(t.mealCount)}
-                      trailing="Apply"
-                      onClick={() => setConfirming(t)}
+                      trailing={isOver ? "" : "Apply"}
+                      onClick={isOver ? undefined : () => setConfirming(t)}
                     />
                     <Button
                       size="sm"

@@ -50,6 +50,7 @@ export interface OverlayResponse {
  */
 export interface PlanContextValue {
   // --- Identity of what is on screen ---
+  /** The Sunday of the week on screen, which may not be this week (see src/lib/planLinks.ts). */
   week: string;
   scope: Scope;
   requestedUserId: string;

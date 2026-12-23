@@ -56,6 +56,22 @@ export function formatPlanDate(
   }
 }
 
+/** "Dec 13 – 19" / "13–19 Dec" for two dates, as the locale joins them. */
+export function formatPlanDateRange(from: string, to: string, locale: string): string {
+  // Left to itself, a range over New Year spells out both years. In a week
+  // that is two long numbers to say what nobody was wondering.
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${formatPlanDate(from, locale)} – ${formatPlanDate(to, locale)}`;
+  const utc = (date: string) => new Date(`${date}T00:00:00Z`);
+  try {
+    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).formatRange(
+      utc(from),
+      utc(to)
+    );
+  } catch {
+    return `${from} – ${to}`;
+  }
+}
+
 export default function PlanDate({
   date,
   className,

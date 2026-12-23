@@ -9,6 +9,7 @@ import type { PlanDayData } from "@/components/PlanView";
 import RecipeThumb from "@/components/recipes/RecipeThumb";
 import { usePlanContext } from "../PlanContext";
 import CookNudge from "./CookNudge";
+import PlanDate from "../PlanDate";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -124,7 +125,15 @@ export default function RecipeQuickLookWidget() {
           <div className="d-flex align-items-start gap-2">
             <div className="flex-grow-1" style={{ minWidth: 0 }}>
               <div className="text-uppercase small text-body-secondary fw-semibold">
-                {whenLabel(next.day.date, today, next.meal, next.day.dayOfWeek)} — {MEAL_LABELS[next.meal]}
+                {whenLabel(next.day.date, today, next.meal, next.day.dayOfWeek)}
+                {/* Another week's "Sunday" needs its date to be told from this one. */}
+                {!viewingThisWeek && (
+                  <>
+                    {" "}
+                    <PlanDate date={next.day.date} />
+                  </>
+                )}{" "}
+                — {MEAL_LABELS[next.meal]}
               </div>
               {/* If a planned recipe has since gone private, the plan still
                   carries its name; its details are not this viewer's to see. */}
@@ -172,9 +181,11 @@ export default function RecipeQuickLookWidget() {
         <>
           <div className="text-uppercase small text-body-secondary fw-semibold">Next meal</div>
           <div className="text-muted fst-italic">
-            {viewingThisWeek || days.some((d) => d.date > today)
+            {viewingThisWeek
               ? "Nothing else planned this week — the jar's still shut."
-              : "This week is over. Switch to the current week to see what's next."}
+              : days.some((d) => d.date > today)
+                ? "Nothing planned for this week yet — the jar's still shut."
+                : "This week is over. Go back to the current one to see what's next."}
           </div>
         </>
       )}

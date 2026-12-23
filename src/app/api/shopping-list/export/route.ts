@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { requestedWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
 import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
 import { listExtras } from "@/lib/shoppingExtras";
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
   }
 
   const params = req.nextUrl.searchParams;
-  const week = params.get("week") || (await viewerToday());
+  const week = requestedWeek(params.get("week"), await viewerToday());
 
   const modeParam = params.get("mode") || "week";
   if (modeParam !== "today" && modeParam !== "week") {
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
     body = formatParam === "csv" ? buildShoppingListCsv(toBuy, extras) : buildShoppingListText(toBuy, extras);
   }
   const mime = formatParam === "csv" ? "text/csv" : "text/plain";
-  const filename = shoppingListFilename(week, modeParam, formatParam, viewParam);
+  const filename = shoppingListFilename(modeParam === "today" ? today : week, modeParam, formatParam, viewParam);
 
   return new NextResponse(body, {
     headers: {

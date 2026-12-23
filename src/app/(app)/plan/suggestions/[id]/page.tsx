@@ -5,6 +5,7 @@ import { householdScope } from "@/lib/permissions";
 import { resolvePlanContext } from "@/lib/planContext";
 import { getSuggestion, viewSuggestion } from "@/lib/suggestions";
 import { viewerToday } from "@/lib/viewerToday";
+import { planHref } from "@/lib/planLinks";
 import SuggestionReview from "@/components/plan/SuggestionReview";
 
 export const metadata = { title: "Suggested meals" };
@@ -26,17 +27,20 @@ export default async function SuggestionPage(props: { params: Promise<{ id: stri
     notFound();
   }
   const canEdit = resolvePlanContext(session.user, suggestion.scope, calendarUser, "write").ok;
-  const view = viewSuggestion(suggestion, await viewerToday());
+  const today = await viewerToday();
+  const view = viewSuggestion(suggestion, today);
 
-  const isOwnPrivate = suggestion.scope === "private" && suggestion.userId === session.user.id;
-  const planHref =
-    suggestion.scope === "shared"
-      ? "/plan?scope=shared"
-      : `/plan?scope=private${isOwnPrivate ? "" : `&userId=${encodeURIComponent(suggestion.userId)}`}`;
+  // To the week the meals are for, so accepting them shows them.
+  const backHref = planHref("/plan", {
+    week: view.items[0]?.date ?? today,
+    today,
+    scope: suggestion.scope === "private" ? "private" : "shared",
+    userId: suggestion.userId,
+  });
 
   return (
     <div style={{ maxWidth: "40rem" }}>
-      <Link href={planHref} className="small">
+      <Link href={backHref} className="small">
         ← The Menu
       </Link>
       <h2 className="mt-2 mb-1">Suggested meals</h2>
@@ -44,7 +48,7 @@ export default async function SuggestionPage(props: { params: Promise<{ id: stri
         From {suggestion.source}, for {suggestion.scope === "shared" ? "the household plan" : "a private plan"}.
         Nothing has been planned yet: tick the meals you want and accept them.
       </p>
-      <SuggestionReview suggestion={view} canEdit={canEdit} planHref={planHref} />
+      <SuggestionReview suggestion={view} canEdit={canEdit} planHref={backHref} />
     </div>
   );
 }

@@ -117,7 +117,11 @@ const PLAN_CONTEXT_PATHS = ["/plan", "/shopping"];
 const PLAN_CONTEXT_TARGETS = [...PLAN_CONTEXT_PATHS, "/cook"];
 const PLAN_CONTEXT_PARAMS = ["week", "scope", "userId"];
 
-/** An item's link, carrying the plan context across when both ends have one. */
+/**
+ * An item's link, carrying the plan context across when both ends have one.
+ * The page you're already on leaves the week out, so tapping Plan while
+ * looking at another week comes back to this one.
+ */
 export function itemHref(
   item: SidebarItem,
   pathname: string | null,
@@ -129,6 +133,7 @@ export function itemHref(
   }
   const carried = new URLSearchParams();
   for (const key of PLAN_CONTEXT_PARAMS) {
+    if (key === "week" && item.href === pathname) continue;
     const value = search.get(key);
     if (value) carried.set(key, value);
   }

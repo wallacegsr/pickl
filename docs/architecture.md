@@ -7,9 +7,9 @@ The dashboard, migrations and the shape of the source tree. Part of
 
 `/plan` is a **configurable dashboard**: a board of draggable, resizable
 widgets whose arrangement is saved per user. The page chrome around it —
-the Household / My Private Plan tabs and the admin's "viewing calendar for"
-picker — is *not* a widget, because those decide what the whole board is
-showing and must never be something you can accidentally hide.
+the Household / My Private Plan tabs, the week bar and the admin's "viewing
+calendar for" picker — is *not* a widget, because those decide what the whole
+board is showing and must never be something you can accidentally hide.
 
 The default arrangement is a wide left column for the week itself and a
 narrow right column for what you consult while planning it:
@@ -26,8 +26,9 @@ only the page scrolls. The heights in the registry are where **Edit layout**
 starts from. On a board someone has arranged, their sizes are kept, and a
 widget smaller than its content scrolls inside.
 
-**Export lives in the Meal plan widget**, in its **This week** menu at the
-right of the widget's title, with **Copy last week** and **Saved weeks**. All
+**Export lives in the Meal plan widget**, in the menu at the right of the
+widget's title named after the week on screen (**This week**, **Next week**),
+with **Copy last week** and **Saved weeks**. All
 of them act on whatever week and scope the grid is showing, so they belong to
 it. One consequence worth knowing: hide that widget and that menu goes with
 it.
@@ -35,6 +36,22 @@ it.
 Arranging the board is in a menu of its own, the layout icon at the right of
 the Household / My Private Plan tabs, beside Repeating meals: **Edit layout**,
 widgets to put back, and **Reset to default layout**.
+
+### Which week
+
+`?week=` holds any day of the week to show, and `requestedWeek()`
+(`src/lib/dates.ts`) turns it into that week's Sunday; missing or not a real
+date means this week. Links come from `planHref()` (`src/lib/planLinks.ts`),
+which leaves the current week out of the address, so a page left open over the
+weekend doesn't stay on the old one.
+
+The week bar (`WeekNav.tsx`) is on `/plan` and `/shopping`, and the menu
+carries the week between them. Tapping the page you are already on comes back
+to this week. Everything on the board follows the week on screen, with three
+differences outside this week: Weekly Picks fills all seven days, Crunch Time
+is hidden because it is only ever about today, and the shopping list has no
+**Today** switch. A past week can be read, saved to reuse and exported, not
+changed.
 
 ### The widgets
 
@@ -44,7 +61,7 @@ widgets to put back, and **Reset to default layout**.
 | **Shake things up** | 🫙 Weekly Picks and 🥒 Crunch Time, with their animations, and an **Options** line saying what they'll pick ("Dinner · any recipe") that opens the meal checkboxes and the "Only from" filters — favorites and a tag search — as a floating panel at a desk, or in place on a phone. Both picks are weighted by the household's ratings (an average of 1 star is a quarter as likely as an unrated recipe, 5 stars three times as likely), and Weekly Picks never replaces a note or a repeating meal, even when told to replace the week. |
 | **Shopping list** | The Today / Full Week ingredient checklist, **By meal** or **Combined** by aisle, with download and copy. |
 | **Recipe quick look** | The next planned meal — the rest of today, then the coming days — with its cover, tags and ingredients, and its name linking to the recipe. Above it, "How was … last night?" for the latest meal nobody has rated, with Rate and Dismiss. Deliberately compact: it is a glance, not a second `/recipes`. |
-| **Calendar events** | This week's external calendar events as a list. Same opt-in and privacy rules as the grid's overlay column (see below). |
+| **Calendar events** | The week's external calendar events as a list. Same opt-in and privacy rules as the grid's overlay column (see below). |
 
 The registry that defines them lives in `src/lib/dashboard/widgets.ts`
 (ids, titles, default geometry, size minimums) with the id → component map

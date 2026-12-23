@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MEAL_TYPES, RECIPE_MEAL_TYPES } from "@/db/schema";
+import { isRealDate } from "@/lib/dates";
 import { MAX_PLAN_NOTE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from "@/lib/planSlots";
 
 export const signupSchema = z
@@ -410,7 +411,11 @@ export const calendarSyncNowSchema = z.object({
     .optional(),
 });
 
+const planDateSchema = z.string().refine(isRealDate, "Give the date as YYYY-MM-DD.");
+
 export const spinWeekSchema = z.object({
+  /** Any day of the week to fill. This week when not given. */
+  weekOf: planDateSchema.optional(),
   mealTypes: z.array(mealTypeSchema).min(1, "Pick at least one meal"),
   /**
    * Also pick a dessert. Separate from `mealTypes` because a dessert is not a
@@ -503,8 +508,6 @@ export const recurringRuleSchema = z
 // thing. Either way it is only a request: resolvePlanContext decides whether
 // the session may see or change that calendar.
 // ---------------------------------------------------------------------------
-
-const planDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date as YYYY-MM-DD.");
 
 const planCalendarFields = {
   scope: scopeSchema.default("shared"),

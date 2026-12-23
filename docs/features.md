@@ -5,10 +5,12 @@ screenshots; [setup.md](setup.md) covers installing it.
 
 **Plan the week.** A Sunday–Saturday grid you fill by tapping a slot, or by
 letting the app choose: **🥒 Crunch Time** picks for today, **🫙 Weekly Picks**
-fills the rest of the week. Either can be limited to your starred recipes and
+fills the rest of the week. Step to any other week with the arrows above the
+plan, or pick a date; the shopping list follows. Either pick can be limited to your starred recipes and
 to chosen tags, and both favor what your household rated well. A slot can
 hold a note instead of a recipe ("Eating out", "Leftovers"). Drag a meal to
-another day, or use **Move to…** in the slot; **Copy last week** and **Saved
+another day, or use **Move to…** in the slot, which also reaches the weeks on
+either side; **Copy last week** and **Saved
 weeks** refill the empty slots of a week in one go. Days that have passed are
 dimmed and read-only, so the history the reports read stays true. Repeating
 meals keep a standing night in the plan, such as pizza every Friday, taking

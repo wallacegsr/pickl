@@ -152,12 +152,4 @@ export function apiPlanContext(
   return resolvePlanContext(principal.user, scope ?? "shared", null, mode);
 }
 
-export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A YYYY-MM-DD that is also a real calendar date. */
-export function isRealDate(value: string): boolean {
-  if (!DATE_RE.test(value)) return false;
-  const [y, m, d] = value.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-}
+export { isRealDate } from "@/lib/dates";

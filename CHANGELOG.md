@@ -13,6 +13,13 @@ changes with it — the two must never disagree about what is running.
 
 ### Added
 
+- **Planning other weeks.** Arrows above the plan step to the next or previous
+  week, a tap on the dates opens a calendar, and **This week** comes back. Next
+  week can be filled by hand, with Weekly Picks, or from the week before.
+  - The shopping list follows to the week you're planning and has the same
+    arrows. Items you add by hand stay with their week.
+  - **Move to…** reaches the weeks on either side.
+  - Past weeks can be looked back on, exported, and saved to use again.
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for
@@ -46,6 +53,9 @@ changes with it — the two must never disagree about what is running.
 - On a phone, the recipe list's filters are in one sheet, so recipes start
   higher up the page. Tags look the same everywhere.
 - The menu marks the page you tapped straight away, before it has loaded.
+- Weekly Picks says so when there is nothing left to fill.
+- The shopping list and calendar events write dates the way you do ("Dec 27"),
+  like the plan.
 
 ### Fixed
 

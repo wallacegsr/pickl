@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { MealType } from "@/db/schema";
 import type { StapleLike } from "@/lib/pantryStapleMatch";
 import type { DayInput, ExtraInput } from "@/lib/shoppingCombine";
+import PlanDate from "@/components/plan/PlanDate";
 import CrossedOffGroup from "./CrossedOffGroup";
 import ShoppingItemMenu from "./ShoppingItemMenu";
 import ShoppingRow from "./ShoppingRow";
@@ -58,7 +59,7 @@ export default function ByMealView({
     <div key={day.date} className="pickl-shop-day-block">
       {showDayHeadings && (
         <h6 className="pickl-shop-day">
-          {day.dayOfWeek} <span className="pickl-shop-day-date">{day.date}</span>
+          {day.dayOfWeek} <PlanDate date={day.date} className="pickl-shop-day-date" />
         </h6>
       )}
       {day.meals.map((meal, m) => {

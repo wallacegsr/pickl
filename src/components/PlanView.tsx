@@ -23,6 +23,10 @@ import type { PlannedRecipeDetail } from "@/lib/planRecipes";
 import { tagOptionsFor, type TagMealCounts } from "@/lib/mealMask";
 import { apiFetch, errorFrom, wasUnreachable } from "@/lib/apiFetch";
 import { clearToasts, showToast } from "@/lib/toast";
+import { getWeekDays } from "@/lib/dates";
+import { planHref, weeksFromNow } from "@/lib/planLinks";
+import { shiftDate } from "@/lib/planSlots";
+import WeekNav from "@/components/plan/WeekNav";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -99,6 +103,7 @@ export default function PlanView({
   overlayEnabled,
   dashboardLayout,
 }: {
+  /** The Sunday of the week on screen. */
   week: string;
   /** Today where the viewer is, from the server (see src/lib/viewerToday.ts). */
   today: string;
@@ -277,8 +282,8 @@ export default function PlanView({
   } | null>(null);
 
   // What "Move to…" in the slot picker offers: what is saved in the slot
-  // being edited (not the unsaved picks), and the days of this week from
-  // today on.
+  // being edited (not the unsaved picks), and the days from today on in the
+  // week on screen and the ones either side of it.
   const editingSaved = editingSlot
     ? days.find((d) => d.date === editingSlot.date)?.meals[editingSlot.mealType]
     : undefined;
@@ -287,7 +292,8 @@ export default function PlanView({
       ? [{ entryId: editingSaved.note.entryId, label: `“${editingSaved.note.text}”` }]
       : editingSaved.recipes.map((p) => ({ entryId: p.entryId, label: p.recipe.name }))
     : [];
-  const moveTargets = days
+  const moveTargets = [-7, 0, 7]
+    .flatMap((shift) => getWeekDays(shiftDate(week, shift)))
     .filter((d) => d.date >= today)
     .map((d) => ({
       date: d.date,
@@ -295,11 +301,7 @@ export default function PlanView({
     }));
 
   function navScope(nextScope: Scope, userId?: string) {
-    const params = new URLSearchParams({ week, scope: nextScope });
-    if (nextScope === "private") {
-      params.set("userId", userId || currentUserId);
-    }
-    router.push(`/plan?${params.toString()}`);
+    router.push(planHref("/plan", { week, today, scope: nextScope, userId: userId || currentUserId }));
   }
 
   // Which plan is on screen, for an answer that arrives after it has changed.
@@ -392,6 +394,7 @@ export default function PlanView({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        weekOf: week,
         mealTypes: selectedMeals,
         includeDessert,
         scope,
@@ -405,7 +408,7 @@ export default function PlanView({
 
     if (!res.ok) {
       setShakingWeek(false);
-      showToast("error", await errorFrom(res, "Could not fill the rest of the week."));
+      showToast("error", await errorFrom(res, "Could not fill the week."));
       return;
     }
 
@@ -414,8 +417,11 @@ export default function PlanView({
     setShakingWeek(false);
 
     const filled: number = (data.filledDates ?? []).length;
+    const isThisWeek = weeksFromNow(week, today) === 0;
     if (filled > 0) {
-      showToast("success", `Shaken out ${filled} meal${filled === 1 ? "" : "s"} through Saturday.`);
+      showToast("success", `Shaken out ${filled} meal${filled === 1 ? "" : "s"}${isThisWeek ? " through Saturday" : ""}.`);
+    } else if (!data.note) {
+      showToast("info", `Nothing to fill — ${isThisWeek ? "the rest of the week" : "the whole week"} is already planned.`);
     }
     if (data.note) showToast("info", data.note);
     await refreshPlan();
@@ -624,6 +630,8 @@ export default function PlanView({
           You have view-only access to the household calendar.
         </Alert>
       )}
+
+      <WeekNav path="/plan" week={week} today={today} scope={scope} userId={requestedUserId} />
 
       <PlanContextProvider
         value={{

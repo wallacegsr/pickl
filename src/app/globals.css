@@ -275,6 +275,123 @@ a.pickl-tag:hover {
 
 
 /* ---------------------------------------------------------------------------
+   Which week (WeekNav.tsx)
+   ------------------------------------------------------------------------- */
+
+.pickl-weeknav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.pickl-weeknav-step,
+.pickl-weeknav-dates {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: none;
+  color: var(--bs-body-color);
+}
+
+.pickl-weeknav-step {
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.pickl-weeknav-step:hover,
+.pickl-weeknav-dates:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.pickl-weeknav-where {
+  position: relative;
+  min-width: 0;
+}
+
+.pickl-weeknav-dates {
+  flex-wrap: wrap;
+  column-gap: 0.625rem;
+  padding: 0.25rem 0.5rem;
+  text-align: start;
+  transition: opacity 150ms ease-out;
+}
+
+.pickl-weeknav-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.pickl-weeknav-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--bs-secondary-color);
+}
+
+.pickl-weeknav-range svg,
+.pickl-weeknav-step,
+.pickl-weeknav-back {
+  flex-shrink: 0;
+}
+
+/* Sits under the dates so the browser hangs its calendar there. */
+.pickl-weeknav-picker {
+  position: absolute;
+  bottom: 0;
+  left: 0.5rem;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pickl-weeknav-back {
+  margin-inline-start: 0.5rem;
+  white-space: nowrap;
+}
+
+/* Another week is on its way. Late enough that a quick one never flickers. */
+.pickl-weeknav:has(.pickl-nav-pending) .pickl-weeknav-dates,
+.pickl-weeknav-jumping .pickl-weeknav-dates {
+  opacity: 0.5;
+  transition-delay: 200ms;
+}
+
+.pickl-plan-following {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 767.98px) {
+  .pickl-weeknav-step {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .pickl-weeknav-where {
+    flex: 1;
+  }
+
+  .pickl-weeknav-back {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
    Resizable meal-plan columns
    ------------------------------------------------------------------------- */
 

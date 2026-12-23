@@ -6,6 +6,9 @@ import { resolvePlanContext } from "@/lib/planContext";
 import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
 import { listExtras } from "@/lib/shoppingExtras";
 import { viewerToday } from "@/lib/viewerToday";
+import { requestedWeek } from "@/lib/dates";
+import { planHref } from "@/lib/planLinks";
+import WeekNav from "@/components/plan/WeekNav";
 import ShoppingListPanel from "@/components/ShoppingListPanel";
 import { Nav, NavItem } from "react-bootstrap";
 
@@ -30,7 +33,7 @@ export default async function ShoppingPage(
   if (!session?.user) redirect("/login");
 
   const today = (await viewerToday());
-  const week = searchParams.week || today;
+  const week = requestedWeek(searchParams.week, today);
 
   if (!householdScope(session.user)) {
     return (
@@ -72,7 +75,7 @@ export default async function ShoppingPage(
       <h2 className="mb-1">Shopping List</h2>
       {/* One line: the switches below say the rest ("By meal", "Combined"). */}
       <p className="pickl-shop-intro">
-        What this week&rsquo;s meals need, plus anything you add. Combined sorts
+        What the week&rsquo;s meals need, plus anything you add. Combined sorts
         it by aisle for the shop.
       </p>
       {/* Which plan's list: the same choice the Plan page offers, carried
@@ -80,7 +83,7 @@ export default async function ShoppingPage(
       <Nav variant="tabs" className="mb-3" activeKey={scope}>
         <NavItem>
           <Link
-            href={`/shopping?${new URLSearchParams({ week, scope: "shared" })}`}
+            href={planHref("/shopping", { week, today, scope: "shared" })}
             className={`nav-link${scope === "shared" ? " active" : ""}`}
             aria-current={scope === "shared" ? "page" : undefined}
           >
@@ -89,7 +92,7 @@ export default async function ShoppingPage(
         </NavItem>
         <NavItem>
           <Link
-            href={`/shopping?${new URLSearchParams({ week, scope: "private", userId: session.user.id })}`}
+            href={planHref("/shopping", { week, today, scope: "private", userId: session.user.id })}
             className={`nav-link${scope === "private" ? " active" : ""}`}
             aria-current={scope === "private" ? "page" : undefined}
           >
@@ -97,6 +100,7 @@ export default async function ShoppingPage(
           </Link>
         </NavItem>
       </Nav>
+      <WeekNav path="/shopping" week={week} today={today} scope={scope} userId={userId} />
       <ShoppingListPanel
         week={week}
         today={today}

@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { Button, Table } from "react-bootstrap";
-import { Plus, Star, StickyNote } from "lucide-react";
+import { ChevronRight, Plus, Star, StickyNote } from "lucide-react";
 import { useResizableColumns, type ColumnSpec } from "@/components/plan/useResizableColumns";
 import type { MealType } from "@/db/schema";
 import { CakeIcon, RepeatIcon } from "@/components/nav/icons";
+import NavPending from "@/components/nav/NavPending";
+import { planHref, weekName } from "@/lib/planLinks";
+import { shiftDate } from "@/lib/planSlots";
 import type { PlanDayData } from "@/components/PlanView";
 import { usePlanContext } from "../PlanContext";
 import ExternalEventItem from "../ExternalEventItem";
@@ -66,6 +69,9 @@ interface DragInfo {
  */
 export default function PlanGridWidget() {
   const {
+    week,
+    scope,
+    requestedUserId,
     days,
     today,
     isEditable,
@@ -80,6 +86,7 @@ export default function PlanGridWidget() {
     openRating,
     warmPicker,
   } = usePlanContext();
+  const following = shiftDate(week, 7);
 
   // --- Drag a meal to another slot (desktop) ---------------------------------
   // HTML5 drag-and-drop, so a mouse can move a recipe or a note in one
@@ -480,6 +487,17 @@ export default function PlanGridWidget() {
       {overlayApplies && overlay && overlay.status !== "ok" && overlay.message && (
         <div className="small text-body-secondary mb-1">{overlay.message}</div>
       )}
+
+      {/* A phone opens on today, with the week's own controls scrolled off the
+          top. Late in the week the way on is wanted here, after Saturday. */}
+      <Link
+        href={planHref("/plan", { week: following, today, scope, userId: requestedUserId })}
+        className="pickl-plan-following d-md-none"
+      >
+        {weekName(following, today)}
+        <ChevronRight size={18} aria-hidden="true" />
+        <NavPending />
+      </Link>
     </div>
   );
 }

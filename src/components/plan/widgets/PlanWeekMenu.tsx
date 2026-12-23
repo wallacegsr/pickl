@@ -6,8 +6,8 @@ import { usePlanContext } from "@/components/plan/PlanContext";
 import PlanWeekTools from "@/components/plan/PlanWeekTools";
 
 /**
- * "This week ▾" in the Meal plan widget's header: everything that acts on the
- * whole week on screen, in one menu.
+ * "This week ▾" (or "Next week", …) in the Meal plan widget's header:
+ * everything that acts on the whole week on screen, in one menu.
  *
  * These were four buttons in a footer under the grid (Copy last week, Saved
  * weeks, JSON, iCal), each as loud as the others and none of them what you
@@ -29,7 +29,7 @@ export default function PlanWeekMenu() {
     <PlanWeekTools
       exportItems={
         <>
-          <OverflowMenu.Header>Export this week</OverflowMenu.Header>
+          <OverflowMenu.Header>Export</OverflowMenu.Header>
           <OverflowMenu.Item
             href={`/api/export/ical?${qs}`}
             target="_blank"

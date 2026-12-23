@@ -2,10 +2,11 @@ import { makeHousehold, makeRecipe } from "@/test/database";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { MealType } from "@/db/schema";
-import { getRemainingDaysInWeek } from "@/lib/dates";
+import { getRemainingDaysInWeek, getWeekDays } from "@/lib/dates";
 import { householdToday } from "@/lib/householdTime";
 import type { SessionUser } from "@/lib/permissions";
 import { getSlotEntries, setPlanEntry } from "@/lib/plan";
+import { shiftDate } from "@/lib/planSlots";
 import { spinToday, spinWeek } from "@/lib/spin";
 
 const DINNER: MealType = "dinner";
@@ -87,5 +88,21 @@ describe("spinWeek", () => {
     put(days.at(-1)!, { recipeIds: [ids[0]!, ids[1]!] });
     spinWeek({ ...input, overwriteExisting: false });
     assert.deepEqual(at(days.at(-1)!), [ids[0], ids[1]]);
+  });
+
+  it("fills all seven days of a later week and leaves this one alone", async () => {
+    const { input, today, days, at } = await setUp(["A", "B", "C", "D", "E", "F", "G"]);
+    const next = getWeekDays(shiftDate(today, 7)).map((d) => d.date);
+    const result = spinWeek({ ...input, weekOf: next[3], overwriteExisting: false });
+    assert.deepEqual(result.filledDates.map((f) => f.date).sort(), next);
+    for (const day of days) assert.deepEqual(at(day), []);
+  });
+
+  it("touches nothing in a week that has passed", async () => {
+    const { input, today, at } = await setUp(["A", "B"]);
+    const last = shiftDate(today, -7);
+    const result = spinWeek({ ...input, weekOf: last, overwriteExisting: true });
+    assert.deepEqual(result, { filledDates: [], unfilledCount: 0, note: null });
+    for (const day of getWeekDays(last)) assert.deepEqual(at(day.date), []);
   });
 });

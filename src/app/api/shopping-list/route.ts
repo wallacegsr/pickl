@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { requestedWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
 import { shoppingListStatusSchema } from "@/lib/validators";
 import { buildShoppingListWeek, setOnHand, shoppingListSupport } from "@/lib/shoppingList";
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const week = req.nextUrl.searchParams.get("week") || (await viewerToday());
+  const week = requestedWeek(req.nextUrl.searchParams.get("week"), await viewerToday());
   const scopeParam = req.nextUrl.searchParams.get("scope");
   const targetUserId = req.nextUrl.searchParams.get("userId");
 

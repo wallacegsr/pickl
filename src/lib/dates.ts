@@ -30,6 +30,27 @@ export function getSundayOfWeek(dateStr: string): Date {
   return sunday;
 }
 
+/** The Sunday of the week holding `dateStr`, which is what names a week everywhere. */
+export function weekStartOf(dateStr: string): string {
+  return toDateString(getSundayOfWeek(dateStr));
+}
+
+/** Whether `value` is YYYY-MM-DD and a day that exists (not 30 February). */
+export function isRealDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/**
+ * The week a `?week=` parameter asks for, as its Sunday. Any day of the week
+ * will do; a missing one, or something that isn't a date, means this week.
+ */
+export function requestedWeek(param: unknown, today: string): string {
+  return weekStartOf(isRealDate(param) ? param : today);
+}
+
 export const DAY_NAMES = [
   "Sunday",
   "Monday",
@@ -57,10 +78,12 @@ export function getWeekDays(dateStr: string): WeekDay[] {
   return days;
 }
 
-/** Returns remaining days (inclusive of today) through Saturday of the current week. */
-export function getRemainingDaysInWeek(todayStr: string): WeekDay[] {
-  const allDays = getWeekDays(todayStr);
-  return allDays.filter((d) => d.date >= todayStr);
+/**
+ * The days of a week that can still be planned: from today through Saturday
+ * for this week, all seven for a later one, none for one that has passed.
+ */
+export function getRemainingDaysInWeek(todayStr: string, weekOf: string = todayStr): WeekDay[] {
+  return getWeekDays(weekOf).filter((d) => d.date >= todayStr);
 }
 
 /** Default local start hour used when exporting each meal type to iCal. */

@@ -12,7 +12,7 @@ import {
 } from "@/lib/plan";
 import { ratingSummaries, ratingWeight, weightedShuffle } from "@/lib/cookLog";
 import type { PlanContext } from "@/lib/planContext";
-import { applyRecurringMeals } from "@/lib/recurring";
+import { applyRecurringMeals, ensureRecurringThrough } from "@/lib/recurring";
 import type { SessionUser } from "@/lib/permissions";
 import {
   buildSpinFilter,
@@ -178,17 +178,22 @@ export interface SpinWeekResult {
   note: string | null;
 }
 
-/** Fills the rest of the week, today included. Without `overwriteExisting` only empty slots are filled. */
-export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): SpinWeekResult {
+/**
+ * Fills the rest of this week, today included, or the whole of the later week
+ * holding `weekOf`. Without `overwriteExisting` only empty slots are filled.
+ */
+export function spinWeek(input: SpinBase & { overwriteExisting: boolean; weekOf?: string }): SpinWeekResult {
   const { householdId, scope, userId } = input.context;
   const { today, mealTypes } = input;
 
   // Same filter for mains and desserts; see spinToday for why.
   const spin = buildSpinFilter(input.user, householdId, input.filter);
-  const remainingDays = getRemainingDaysInWeek(today);
+  const remainingDays = getRemainingDaysInWeek(today, input.weekOf);
   // Repeating meals first, so the shake fills around them rather than taking
   // their slot because the hourly pass has not run since the rule was made.
   applyRecurringMeals({ householdId });
+  const lastDay = remainingDays.at(-1);
+  if (lastDay) ensureRecurringThrough(householdId, lastDay.date);
 
   const filledDates: { mealType: MealType; date: string }[] = [];
   let unfilledCount = 0;

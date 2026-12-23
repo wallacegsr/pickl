@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Spinner } from "react-bootstrap";
 import { usePlanContext } from "../PlanContext";
 import ExternalEventItem from "../ExternalEventItem";
+import PlanDate from "../PlanDate";
 
 /**
  * This week's external calendar events as a standalone widget.
@@ -80,7 +81,7 @@ export default function CalendarEventsWidget() {
   if (daysWithEvents.length === 0) {
     return (
       <p className="text-body-secondary mb-0">
-        Nothing on your calendar this week.
+        Nothing on your calendar for these days.
       </p>
     );
   }
@@ -92,7 +93,7 @@ export default function CalendarEventsWidget() {
         <div key={day.date} className="mb-3">
           <div className="fw-semibold small border-bottom pb-1 mb-1">
             {day.dayOfWeek}{" "}
-            <span className="text-body-secondary fw-normal">({day.date})</span>
+            <PlanDate date={day.date} className="text-body-secondary fw-normal" />
           </div>
           {(byDate.get(day.date) ?? []).map((event) => (
             <ExternalEventItem key={event.id} event={event} />

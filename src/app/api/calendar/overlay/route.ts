@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { requestedWeek } from "@/lib/dates";
 import { getOverlayEvents } from "@/lib/calendar/read";
 import { viewerTimeZone, viewerToday } from "@/lib/viewerToday";
 import { householdTimeZone, serverTimeZone } from "@/lib/householdTime";
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const week = req.nextUrl.searchParams.get("week") || (await viewerToday());
+  const week = requestedWeek(req.nextUrl.searchParams.get("week"), await viewerToday());
   const scope: Scope =
     req.nextUrl.searchParams.get("scope") === "private" ? "private" : "shared";
   const planOwnerUserId =

@@ -7,7 +7,7 @@ import { planEntrySchema } from "@/lib/validators";
 import { getWeekPlan, normalizePlanNote, setPlanEntry } from "@/lib/plan";
 import { attachMyCooks, forPlanGrid } from "@/lib/planRatings";
 import { viewerToday } from "@/lib/viewerToday";
-import { getWeekDays } from "@/lib/dates";
+import { getWeekDays, requestedWeek } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
 import { resolvePlanContext } from "@/lib/planContext";
 
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const week = req.nextUrl.searchParams.get("week") || (await viewerToday());
+  const week = requestedWeek(req.nextUrl.searchParams.get("week"), await viewerToday());
   const scopeParam = req.nextUrl.searchParams.get("scope");
   const targetUserId = req.nextUrl.searchParams.get("userId");
 

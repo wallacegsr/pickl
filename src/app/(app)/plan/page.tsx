@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getWeekPlan } from "@/lib/plan";
-import { getWeekDays } from "@/lib/dates";
+import { getWeekDays, requestedWeek } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
 import { listPendingSuggestions, parseItems } from "@/lib/suggestions";
 import { pickerChipsFor } from "@/lib/pickerChips";
@@ -32,7 +32,7 @@ export default async function PlanPage(
   if (!session?.user) redirect("/login");
 
   const today = (await viewerToday());
-  const week = searchParams.week || today;
+  const week = requestedWeek(searchParams.week, today);
 
   // Handled before the resolver, and NOT with a redirect. A platform operator
   // belongs to no household, so no query string gets them a calendar —

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { shoppingListItems } from "@/db/schema";
-import { getSundayOfWeek, toDateString } from "@/lib/dates";
+import { weekStartOf } from "@/lib/dates";
 import { ownerKey } from "@/lib/plan";
 import type { PlanContext } from "@/lib/planContext";
 
@@ -27,7 +27,7 @@ export interface ShoppingExtra {
 
 /** The Sunday that starts the week containing `date`: the key extras are stored under. */
 export function weekKey(date: string): string {
-  return toDateString(getSundayOfWeek(date));
+  return weekStartOf(date);
 }
 
 function calendarMatch(context: PlanContext, week: string) {

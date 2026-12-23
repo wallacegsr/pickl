@@ -8,6 +8,7 @@ import type { MealType } from "@/db/schema";
 import JarShake from "@/components/JarShake";
 import PickleCrunch from "@/components/PickleCrunch";
 import { usePlanContext } from "../PlanContext";
+import { weeksFromNow } from "@/lib/planLinks";
 import { floatingPopperConfig } from "@/components/ui/OverflowMenu";
 
 /**
@@ -18,8 +19,10 @@ import { floatingPopperConfig } from "@/components/ui/OverflowMenu";
  */
 const CRUNCH_TIME_HINT =
   "Pick a random recipe for each meal ticked above, for today only. Prefers recipes not already used elsewhere this week, and asks before replacing a meal you've already planned.";
-const SHAKE_JAR_HINT =
-  "Fill each meal ticked above for every remaining day of this week — today through Saturday — with random recipes, without repeating a recipe within the same meal, and leaning towards the ones your household rates highly. Skips days that already have a pick unless you tip them out. Repeating meals and notes such as \"Eating out\" always stay.";
+const shakeJarHint = (isThisWeek: boolean) =>
+  `Fill each meal ticked above for ${
+    isThisWeek ? "every remaining day of this week — today through Saturday —" : "every day of the week on screen"
+  } with random recipes, without repeating a recipe within the same meal, and leaning towards the ones your household rates highly. Skips days that already have a pick unless you tip them out. Repeating meals and notes such as "Eating out" always stay.`;
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
 const MEAL_LABELS: Record<MealType, string> = {
@@ -120,29 +123,33 @@ function OnlyFrom({ state, idPrefix }: { state: ShakeState; idPrefix: string }) 
 }
 
 function PickButtons({ state }: { state: ShakeState }) {
-  const { crunchingToday, shakingWeek, onCrunchToday, onShakeWeek } = state;
+  const { crunchingToday, shakingWeek, onCrunchToday, onShakeWeek, week, today } = state;
+  const isThisWeek = weeksFromNow(week, today) === 0;
   return (
     <>
       {/* Two different actions, two different animations: the week's pick
           shakes the jar, today's pick crunches a pickle. Filling the week is
           the one solid button: it is what this widget is for. Today's pick is
-          the smaller job, so it is tonal beside it. */}
+          the smaller job, so it is tonal beside it, and it is only there with
+          today on screen: what it picked would be out of sight otherwise. */}
       <Button
         variant="primary"
-        title={SHAKE_JAR_HINT}
+        title={shakeJarHint(isThisWeek)}
         onClick={onShakeWeek}
         disabled={crunchingToday || shakingWeek}
       >
         {shakingWeek ? <JarShake label="Shaking..." /> : "🫙 Weekly Picks"}
       </Button>
-      <Button
-        variant="outline-success"
-        title={CRUNCH_TIME_HINT}
-        onClick={onCrunchToday}
-        disabled={crunchingToday || shakingWeek}
-      >
-        {crunchingToday ? <PickleCrunch label="Crunching..." /> : "🥒 Crunch Time"}
-      </Button>
+      {isThisWeek && (
+        <Button
+          variant="outline-success"
+          title={CRUNCH_TIME_HINT}
+          onClick={onCrunchToday}
+          disabled={crunchingToday || shakingWeek}
+        >
+          {crunchingToday ? <PickleCrunch label="Crunching..." /> : "🥒 Crunch Time"}
+        </Button>
+      )}
     </>
   );
 }
@@ -279,7 +286,7 @@ function DeskShake({ state }: { state: ShakeState }) {
  */
 export default function ShakeControlsWidget() {
   const state = usePlanContext();
-  const { isEditable, scope } = state;
+  const { isEditable, scope, week, today } = state;
 
   if (!isEditable) {
     return (
@@ -289,6 +296,10 @@ export default function ShakeControlsWidget() {
           : "This plan is read-only."}
       </Alert>
     );
+  }
+
+  if (weeksFromNow(week, today) < 0) {
+    return <p className="text-body-secondary mb-0">This week has passed, so there&apos;s nothing left to shake for.</p>;
   }
 
   return (
