@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 /** Every zone this browser knows, for the picker. Falls back to a short list in an old browser. */
 function timeZoneOptions(current: string | null): string[] {
@@ -49,7 +50,7 @@ export default function HouseholdSettingsPanel({
     setSaving(which);
     setError(null);
     setSaved(null);
-    const res = await fetch("/api/household", {
+    const res = await apiFetch("/api/household", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

@@ -47,7 +47,9 @@ covered in [deployment.md](deployment.md).
 
 Open the address and sign up. **The first account ever created becomes the
 admin**, and its admin rights can never be removed, so the server always has
-one. Everyone after that signs up as a member, or is added by an admin.
+one. Everyone after that signs up into a household of their own, or is added
+or invited to yours by an admin. When everyone is in, the first admin can turn
+off **Anyone can sign up** under Back of House → Households; invites still work.
 
 In **Back of House** (the account menu at the foot of the sidebar), an admin:
 
@@ -75,6 +77,15 @@ password signs out every other device. A forgotten password is reset from the
 sign-in page by an emailed link that works once, for an hour, and signs out
 every device when used. Without SMTP that link is only written to the server
 log.
+
+**Two-factor sign-in** is under Preferences → Password & security. Scan the
+code with an authenticator app and save the ten recovery codes it gives you:
+each signs you in once if you lose your phone. Someone who has lost both can
+be let back in by whoever runs the server:
+
+```bash
+docker compose exec pickl node scripts/reset-two-factor.mjs someone@example.com
+```
 
 Calendar sync is set up per person; see [calendars.md](calendars.md). Home
 Assistant and the API: [api.md](api.md).

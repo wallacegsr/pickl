@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, SMTP_SETTINGS_ID } from "@/db/schema";
+import { getAppBaseUrl } from "@/lib/appUrl";
 import { decrypt } from "@/lib/crypto";
 
 interface SmtpConfig {
@@ -99,7 +100,7 @@ function getTransport(): { transport: Transporter; from: string } | null {
 }
 
 export async function sendVerificationEmail(to: string, token: string) {
-  const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
+  const baseUrl = getAppBaseUrl();
   const verifyUrl = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(
     token
   )}`;
@@ -123,9 +124,47 @@ export async function sendVerificationEmail(to: string, token: string) {
   await result.transport.sendMail({ from: result.from, to, subject, text, html });
 }
 
+/**
+ * To someone whose address was just typed into the sign-up page but already
+ * has an account. The page itself says only "check your email", so that it
+ * can't be used to find out who has one; this is where the answer goes.
+ */
+export async function sendAlreadyRegisteredEmail(to: string) {
+  const baseUrl = getAppBaseUrl();
+  const loginUrl = `${baseUrl}/login`;
+  const forgotUrl = `${baseUrl}/forgot-password`;
+
+  const subject = "You already have a Pickl account";
+  const text = `Someone tried to sign up for Pickl with this address, which already has an account or an invitation waiting.
+
+If it was you, log in here:
+${loginUrl}
+
+Forgotten the password? Choose a new one here:
+${forgotUrl}
+
+If you were invited, use the link in the invitation email instead.
+
+If it wasn't you, ignore this email. Nothing about your account has changed.`;
+  const html = `
+    <p>Someone tried to sign up for <strong>Pickl</strong> with this address, which already has an account or an invitation waiting.</p>
+    <p>If it was you, <a href="${escapeHtml(loginUrl)}">log in</a>, or <a href="${escapeHtml(forgotUrl)}">choose a new password</a> if you've forgotten it.</p>
+    <p>If you were invited, use the link in the invitation email instead.</p>
+    <p>If it wasn't you, ignore this email. Nothing about your account has changed.</p>
+  `;
+
+  const result = getTransport();
+  if (!result) {
+    console.log(`[mail:dev] Already-registered email for ${to}`);
+    return;
+  }
+
+  await result.transport.sendMail({ from: result.from, to, subject, text, html });
+}
+
 /** A link to choose a new password, valid for one hour and one use. */
 export async function sendPasswordResetEmail(to: string, token: string) {
-  const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
+  const baseUrl = getAppBaseUrl();
   const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
   const subject = "Reset your Pickl password";
@@ -158,7 +197,7 @@ export async function sendInviteEmail(
   token: string,
   invitedByName: string
 ) {
-  const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
+  const baseUrl = getAppBaseUrl();
   const acceptUrl = `${baseUrl}/invite/accept?token=${encodeURIComponent(
     token
   )}`;
@@ -194,7 +233,7 @@ export async function sendEmailChangeVerificationEmail(
   token: string,
   currentEmail: string
 ) {
-  const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
+  const baseUrl = getAppBaseUrl();
   const confirmUrl = `${baseUrl}/api/auth/confirm-email-change?token=${encodeURIComponent(
     token
   )}`;

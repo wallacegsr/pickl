@@ -6,7 +6,7 @@ import { householdScope, isAdmin } from "@/lib/permissions";
 import ReportsView from "@/components/ReportsView";
 import { listVisibleTags } from "@/lib/tags";
 
-export const metadata = { title: "Past Preserves · Pickl" };
+export const metadata = { title: "Past Preserves" };
 
 export default async function ReportsPage() {
   const session = await auth();

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Form, InputGroup, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 export interface GoogleOAuthSettingsInitial {
   clientId: string;
@@ -44,7 +45,7 @@ export default function GoogleOAuthSettingsPanel({
     setError(null);
     setSuccess(false);
 
-    const res = await fetch("/api/admin/google-oauth", {
+    const res = await apiFetch("/api/admin/google-oauth", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId, clientSecret, enabled }),

@@ -6,6 +6,7 @@ import { suspensionError } from "@/lib/households";
 import { importRecipes, readRecipeArray } from "@/lib/recipeImport";
 import { logAuditEntry } from "@/lib/audit";
 import { readBodyCapped } from "@/lib/requestBody";
+import { FOREIGN_WRITE_ERROR, isForeignWrite } from "@/lib/requestGuards";
 
 /**
  * Bulk recipe import.
@@ -30,6 +31,10 @@ const MAX_ITEMS = 500;
 const MAX_BODY_BYTES = 100 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
+  // Checked here because src/proxy.ts leaves this route out; see its matcher.
+  if (isForeignWrite(req.method, req.headers)) {
+    return NextResponse.json({ error: FOREIGN_WRITE_ERROR }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

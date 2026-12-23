@@ -4,6 +4,8 @@ import { isAdmin } from "@/lib/permissions";
 import RecipeForm from "@/components/RecipeForm";
 import { listVisibleTags } from "@/lib/tags";
 
+export const metadata = { title: "New recipe" };
+
 export default async function NewRecipePage() {
   const session = await auth();
 

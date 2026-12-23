@@ -1,5 +1,5 @@
-import { getRecipePool, getWeekPlan, lastPlannedByRecipe, MEAL_TYPE_LIST } from "@/lib/plan";
-import { favoriteRecipeIds } from "@/lib/favorites";
+import type { Metadata } from "next";
+import { getWeekPlan } from "@/lib/plan";
 import { getWeekDays } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
 import { listPendingSuggestions, parseItems } from "@/lib/suggestions";
@@ -11,15 +11,16 @@ import { canEditSharedCalendar, householdScope, isAdmin } from "@/lib/permission
 import { resolvePlanContext } from "@/lib/planContext";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users, type MealType } from "@/db/schema";
-import PlanView, { type RecipeOption } from "@/components/PlanView";
+import { users } from "@/db/schema";
+import PlanView from "@/components/PlanView";
 import { isOverlayEnabledForUser } from "@/lib/calendar/read";
 import { getDashboardLayout } from "@/lib/dashboard/store";
-import { getTagsForRecipes } from "@/lib/tags";
-import { attachMyCooks } from "@/lib/planRatings";
-import { coverPhotoIds } from "@/lib/recipeImages";
+import { attachMyCooks, forPlanGrid } from "@/lib/planRatings";
+import { plannedRecipeDetails, tagMealCounts } from "@/lib/planRecipes";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = { title: "The Menu" };
 
 export default async function PlanPage(
   props: {
@@ -82,59 +83,16 @@ export default async function PlanPage(
   const days = getWeekPlan(householdId, week, scope, effectiveUserId);
   // The viewer's own ratings of meals already eaten, for the grid's stars and
   // "How was it?". Kept off `days` itself, which the shopping list also reads.
-  const daysWithCooks = attachMyCooks(days, session.user.id, today);
+  const gridDays = forPlanGrid(attachMyCooks(days, session.user.id, today));
   const shoppingListDays = buildShoppingListWeek(householdId, week, scope, effectiveUserId);
 
-  // Recipe pool for the manual editor: union across all meal types eligible
-  // for this calendar; PlanView filters further by the specific slot's meal.
-  const poolsByMeal = MEAL_TYPE_LIST.map(
-    (mt) =>
-      [mt, getRecipePool(householdId, scope, effectiveUserId, mt)] as const
-  );
-  // One tag lookup for the union of all three pools — never one per recipe.
-  const poolTags = getTagsForRecipes(householdId, [
-    ...new Set(poolsByMeal.flatMap(([, pool]) => pool.map((r) => r.id))),
-  ]);
-  // The picker shows a star, when a recipe was last cooked and how long it
-  // takes, so those come along with the pool rather than being fetched per row.
-  const favorites = favoriteRecipeIds(session.user, householdId);
-  const lastPlanned = lastPlannedByRecipe(householdId, scope, effectiveUserId);
-  // Each recipe is sent ONCE, with the meal pools as lists of ids. It used to
-  // go out in full per meal it suited — an "any meal" recipe three times — and
-  // with its whole ingredient list every time, which on a real jar of scraped
-  // recipes made this page megabytes. Ingredient text now comes only for the
-  // recipes planned this week (the quick look shows those); the picker asks
-  // the server when it needs to search ingredients.
-  const plannedIds = new Set(
+  // Tags and ingredients for this week's recipes only, which is what the
+  // "next meal" widget shows. The slot picker asks for the rest when it opens
+  // (see src/lib/planRecipes.ts).
+  const plannedRecipes = plannedRecipeDetails(
+    resolved.context,
     days.flatMap((d) => Object.values(d.meals).flatMap((m) => m.recipes.map((r) => r.recipe.id)))
   );
-  // The picker's thumbnails: one query for the whole pool.
-  const covers = coverPhotoIds([...new Set(poolsByMeal.flatMap(([, pool]) => pool.map((r) => r.id)))]);
-  const recipeById = new Map<string, RecipeOption>();
-  for (const [meal, pool] of poolsByMeal) {
-    for (const r of pool) {
-      const seen = recipeById.get(r.id);
-      if (seen) {
-        seen.pools.push(meal);
-        continue;
-      }
-      recipeById.set(r.id, {
-        pools: [meal],
-        id: r.id,
-        name: r.name,
-        tags: poolTags.get(r.id) ?? [],
-        ingredients: plannedIds.has(r.id) ? r.ingredients : "",
-        mealType: r.mealType,
-        isFavorite: favorites.has(r.id),
-        coverPhotoId: covers.get(r.id) ?? null,
-        lastPlanned: lastPlanned.get(r.id) ?? null,
-        totalMinutes:
-          r.prepTimeMinutes == null && r.cookTimeMinutes == null
-            ? null
-            : (r.prepTimeMinutes ?? 0) + (r.cookTimeMinutes ?? 0),
-      });
-    }
-  }
 
   // Chips for the slot picker: the person's own choice, or the household's
   // most-used tags when they have not chosen.
@@ -189,10 +147,11 @@ export default async function PlanPage(
         scope={scope}
         targetUserId={effectiveUserId}
         requestedUserId={requestedUserId}
-        initialDays={daysWithCooks}
+        initialDays={gridDays}
         shoppingListDays={shoppingListDays}
         dashboardLayout={dashboardLayout}
-        recipes={[...recipeById.values()]}
+        plannedRecipes={plannedRecipes}
+        tagCounts={tagMealCounts(resolved.context)}
         pickerChips={pickerChips}
         canEditShared={canEditSharedCalendar(session.user)}
         isAdmin={admin}

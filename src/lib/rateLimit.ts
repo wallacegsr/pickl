@@ -9,12 +9,19 @@
  * ever scaled out, this needs to move into the database.
  */
 
+import { isIPv6 } from "node:net";
+
 interface Window {
   count: number;
   resetAt: number;
 }
 
-const windows = new Map<string, Window>();
+// On globalThis because the build may give two routes a copy of this module
+// each, and a limit counted in two places is two limits.
+declare global {
+  var __picklRateWindows: Map<string, Window> | undefined;
+}
+const windows = (globalThis.__picklRateWindows ??= new Map<string, Window>());
 
 /** Past this many keys, expired windows are swept on the next check. */
 const SWEEP_AT = 5000;
@@ -61,7 +68,29 @@ function trustedProxyHops(): number {
 }
 
 /**
- * The caller's address, as the reverse proxy reports it.
+ * An address as the limiter counts it.
+ *
+ * An IPv6 connection is given a whole /64 (18 quintillion addresses) rather
+ * than one, so counting single addresses would count nothing: each attempt can
+ * come from a fresh one. The first four groups name the connection. IPv4 is
+ * used as it is, including when written as an IPv6 address.
+ */
+export function limiterAddress(address: string): string {
+  const bare = address.replace(/^\[|\](:\d+)?$/g, "").replace(/%.*$/, "");
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(bare);
+  if (mapped) return mapped[1]!;
+  if (!isIPv6(bare)) return address;
+  const [head, tail] = bare.toLowerCase().split("::") as [string, string | undefined];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined ? left : [...left, ...Array(Math.max(8 - left.length - right.length, 0)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * The caller's address, as the reverse proxy reports it, in the form the
+ * limiter counts (see limiterAddress).
  *
  * Read from the right of X-Forwarded-For, never the left. Each proxy appends
  * the address it was connected from, so the last entry is the one our own
@@ -76,7 +105,8 @@ export function clientIp(headers: Headers): string {
     .map((part) => part.trim())
     .filter(Boolean);
   if (forwarded.length > 0) {
-    return forwarded[Math.max(forwarded.length - trustedProxyHops(), 0)];
+    return limiterAddress(forwarded[Math.max(forwarded.length - trustedProxyHops(), 0)]!);
   }
-  return headers.get("x-real-ip")?.trim() || "unknown";
+  const real = headers.get("x-real-ip")?.trim();
+  return real ? limiterAddress(real) : "unknown";
 }

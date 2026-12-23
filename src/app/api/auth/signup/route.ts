@@ -7,9 +7,51 @@ import { db } from "@/db";
 import { households, users } from "@/db/schema";
 import { signupSchema } from "@/lib/validators";
 import { generateToken, hashToken, tokenExpiryDate } from "@/lib/tokens";
-import { sendVerificationEmail } from "@/lib/mail";
+import { sendAlreadyRegisteredEmail, sendVerificationEmail } from "@/lib/mail";
+import { noAccountsYet, signupOpen } from "@/lib/signupSettings";
+
+/**
+ * Said for a new address and for one that already has an account, so this
+ * page can't be used to test who has one. The email says which it was.
+ */
+const CHECK_EMAIL = {
+  message:
+    "Check your email for a link to finish signing up. If you already have an account, the email will say so.",
+};
+
+/** In the background: waiting for it would give the two cases different timings. */
+function sendLater(email: Promise<void>) {
+  void email.catch((err) => console.error("[mail] sign-up email failed:", err));
+}
+
+/**
+ * Somebody signed up with an address that is already here. The account isn't
+ * touched, whatever password they typed; its owner gets an email.
+ */
+function greetExisting(user: typeof users.$inferSelect) {
+  // Not more than a few an hour to one inbox, however many addresses ask.
+  if (!hit(`signup:email:${user.email}`, 3, 60 * 60 * 1000).allowed) return;
+  if (user.emailVerified || user.inviteToken) {
+    sendLater(sendAlreadyRegisteredEmail(user.email));
+    return;
+  }
+  // Signed up before and never opened the link: send another.
+  const token = generateToken();
+  db.update(users)
+    .set({ verificationToken: hashToken(token), verificationTokenExpires: tokenExpiryDate(24) })
+    .where(eq(users.id, user.id))
+    .run();
+  sendLater(sendVerificationEmail(user.email, token));
+}
 
 export async function POST(req: NextRequest) {
+  if (!signupOpen()) {
+    return NextResponse.json(
+      { error: "Sign-up is closed here. Ask the person who runs this Pickl for an invitation." },
+      { status: 403 }
+    );
+  }
+
   // Ten sign-ups an hour from one address: plenty for a family, and a wall
   // for a script creating accounts to send verification mail at strangers.
   const limit = hit(`signup:${clientIp(req.headers)}`, 10, 60 * 60 * 1000);
@@ -33,28 +75,22 @@ export async function POST(req: NextRequest) {
   const { name, password } = parsed.data;
   const email = parsed.data.email.toLowerCase();
 
-  const existing = db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .get();
+  // Before looking the address up, so both answers take this long.
+  const passwordHash = await bcrypt.hash(password, 10);
 
+  const existing = db.select().from(users).where(eq(users.email, email)).get();
   if (existing) {
-    return NextResponse.json(
-      { error: "An account with that email already exists." },
-      { status: 409 }
-    );
+    greetExisting(existing);
+    return NextResponse.json(CHECK_EMAIL);
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
   const token = generateToken();
 
   // Bootstrap problem: no admin exists until someone signs up. The very
   // first user ever created automatically becomes admin AND the permanent
   // global admin (isGlobalAdmin is fixed forever at this moment — see
   // src/db/schema.ts).
-  const userCount = db.select().from(users).all().length;
-  const isFirstUser = userCount === 0;
+  const isFirstUser = noAccountsYet();
 
   // Every self-signup gets its OWN household, and is its admin.
   //
@@ -103,17 +139,12 @@ export async function POST(req: NextRequest) {
     })
     .run();
 
-  if (!isFirstUser) {
-    try {
-      await sendVerificationEmail(email, token);
-    } catch (err) {
-      console.error("Failed to send verification email:", err);
-    }
+  if (isFirstUser) {
+    return NextResponse.json({
+      message:
+        "Admin account created. You can log in now — no email verification needed for the first account. Set up email under Back of House once you are in.",
+    });
   }
-
-  return NextResponse.json({
-    message: isFirstUser
-      ? "Admin account created. You can log in now — no email verification needed for the first account. Set up email under Back of House once you are in."
-      : "Account created. Please check your email for a verification link.",
-  });
+  sendLater(sendVerificationEmail(email, token));
+  return NextResponse.json(CHECK_EMAIL);
 }

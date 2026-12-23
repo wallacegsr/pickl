@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
 import Sheet from "@/components/ui/Sheet";
 import type { BulkSummary } from "@/lib/recipeBulk";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * Which recipes: explicit ids, or `matching` — a Recipes page query meaning
@@ -58,7 +59,7 @@ export default function RecipeBulkConfirm({
 
     let cancelled = false;
     (async () => {
-      const res = await fetch("/api/recipes/bulk", {
+      const res = await apiFetch("/api/recipes/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...request, preview: true }),
@@ -88,7 +89,7 @@ export default function RecipeBulkConfirm({
       request.matching !== undefined && preview
         ? { ...request, matching: undefined, ids: preview.rows.map((r) => r.id) }
         : request;
-    const res = await fetch("/api/recipes/bulk", {
+    const res = await apiFetch("/api/recipes/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -113,9 +114,6 @@ export default function RecipeBulkConfirm({
         : "the House Jar"
       : "";
 
-  // Until a "matching" preview arrives, the count is not known yet.
-  const selectionSize = request?.ids?.length ?? preview?.rows.length;
-  const countLabel = selectionSize === undefined ? "the matching recipes" : plural(selectionSize, "recipe");
 
   // The title names the action, the button carries the count, and the body
   // explains the consequence — each said once.

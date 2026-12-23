@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import NavPending from "./NavPending";
 import { isItemActive, itemHref, itemsFor } from "./navItems";
 
 /**
@@ -39,6 +40,7 @@ export default function SidebarNav({
             >
               <item.Icon size={20} className="pickl-sidebar-icon" />
               <span className="pickl-sidebar-label">{item.label}</span>
+              <NavPending />
             </Link>
           </li>
         );

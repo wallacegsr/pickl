@@ -29,8 +29,28 @@ security releases; fixes land on `main` and you redeploy.
 
 - **Passwords** are hashed with bcrypt and never stored or logged in plain
   text.
+- **Two-factor sign-in** is there for anyone who turns it on (Preferences →
+  Password & security): a six-digit code from an authenticator app after the
+  password. Each code works once. Ten recovery codes, stored as hashes, cover
+  a lost phone. A password reset by email doesn't skip the code.
+- **Guessing is limited**, per 15 minutes: 8 wrong passwords for one account
+  from one address, 30 from one address whatever the account, and 100 for one
+  account from anywhere. The first two don't affect anyone at another
+  address, so a stranger who knows your email address can't easily lock you
+  out. An IPv6 /64 counts as one address. Wrong two-factor codes stop at 10
+  per account. Counts are kept in memory and a restart clears them.
+- **Sign-up doesn't say who has an account.** It answers the same for a known
+  address as for a new one; the known address is emailed instead.
+- **Only Pickl's own scripts run on its pages.** Every page is sent with a
+  Content-Security-Policy that names its scripts by a nonce made for that
+  response, so markup smuggled into a recipe can't bring a script along.
+- **Other sites can't act for you.** A request that changes something is
+  refused when the browser says it came from another origin, including other
+  apps on the same domain (`src/proxy.ts`). API tokens aren't cookies and are
+  not affected.
 - **Third-party credentials at rest** — the SMTP password, Google OAuth
-  refresh tokens, the Google client secret, and CalDAV app passwords — are
+  refresh tokens, the Google client secret, CalDAV app passwords and
+  two-factor secrets — are
   encrypted with AES-256-GCM using a key derived from `NEXTAUTH_SECRET`
   (`src/lib/crypto.ts`). No endpoint ever returns them to the browser.
 - **Authorization is enforced server-side**, in the route handlers, not
@@ -58,9 +78,10 @@ Being straight about the boundaries matters more than a longer list above.
   `NEXTAUTH_SECRET` live on the host, so anyone with host or file access can
   decrypt stored credentials. The admin lockout on members' calendars is an
   application boundary, not a cryptographic one.
-- **There is no rate limiting** on login or any other endpoint. If you
-  expose Pickl to the public internet, put it behind a reverse proxy that
-  provides throttling.
+- **Only sign-in, sign-up and the other pages anyone can reach are rate
+  limited.** Nothing limits how often someone signed in may call the rest. If
+  you expose Pickl to the public internet, a reverse proxy that throttles is
+  still worth having.
 - **Pickl does not terminate TLS.** Run it behind a proxy that does. Auth
   cookies assume HTTPS in production.
 - **A DNS-rebinding race remains theoretically possible** in CalDAV
@@ -72,8 +93,11 @@ Being straight about the boundaries matters more than a longer list above.
 ## Deployment advice
 
 - Generate a strong, unique `NEXTAUTH_SECRET` and treat it like a password.
-  Rotating it invalidates every stored credential — SMTP settings and every
-  user's calendar connection would need re-entering.
+  Rotating it invalidates every stored credential: SMTP settings and every
+  user's calendar connection would need re-entering, and two-factor sign-in
+  takes only recovery codes until it is set up again.
+- Once everyone you want has an account, turn off **Anyone can sign up** in
+  Back of House → Households. Invites still work.
 - Keep `AUTH_TRUST_HOST=true` only because a reverse proxy sits in front.
 - Back up the `/data` volume. It is the entire application state.
 - The first account to sign up becomes that deployment's permanent global

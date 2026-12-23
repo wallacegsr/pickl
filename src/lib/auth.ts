@@ -4,7 +4,17 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { clear, clientIp, hit, isLimited } from "@/lib/rateLimit";
+import { logAuditEntry } from "@/lib/audit";
+import {
+  codeBlocked,
+  codeFailed,
+  codeSucceeded,
+  loginBlocked,
+  loginFailed,
+  loginSucceeded,
+} from "@/lib/loginLimits";
+import { clientIp } from "@/lib/rateLimit";
+import { checkSecondFactor, redeemReturnPass, twoFactorOn } from "@/lib/twoFactor";
 
 export class EmailNotVerifiedError extends CredentialsSignin {
   code = "EmailNotVerified";
@@ -22,10 +32,14 @@ export class TooManyAttemptsError extends CredentialsSignin {
   code = "TooManyAttempts";
 }
 
-/** Failed logins allowed per email address, and per client address, per window. */
-const LOGIN_FAILURES_PER_EMAIL = 8;
-const LOGIN_FAILURES_PER_IP = 30;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+/** The password was right and the account also wants a code. */
+export class TwoFactorRequiredError extends CredentialsSignin {
+  code = "TwoFactorRequired";
+}
+
+export class WrongCodeError extends CredentialsSignin {
+  code = "WrongCode";
+}
 
 /**
  * Compared against when the email has no account, so a wrong address takes as
@@ -45,6 +59,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        code: { label: "Two-factor code", type: "text" },
+        returnPass: {},
       },
       async authorize(credentials, request) {
         const email = String(credentials?.email || "")
@@ -54,19 +70,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (!email || !password) throw new InvalidCredentialsError();
 
-        // Only failures count, so a person who types their password right is
-        // never slowed by someone else guessing at their address.
         const ip = request ? clientIp(request.headers) : "unknown";
-        const emailKey = `login:email:${email}`;
-        const ipKey = `login:ip:${ip}`;
-        if (isLimited(emailKey, LOGIN_FAILURES_PER_EMAIL) || isLimited(ipKey, LOGIN_FAILURES_PER_IP)) {
-          throw new TooManyAttemptsError();
-        }
-        const fail = () => {
-          hit(emailKey, LOGIN_FAILURES_PER_EMAIL, LOGIN_WINDOW_MS);
-          hit(ipKey, LOGIN_FAILURES_PER_IP, LOGIN_WINDOW_MS);
-          return new InvalidCredentialsError();
-        };
+        if (loginBlocked(email, ip)) throw new TooManyAttemptsError();
 
         const user = db
           .select()
@@ -78,8 +83,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           password,
           user?.passwordHash ?? DUMMY_HASH
         );
-        if (!user || !passwordMatches) throw fail();
-        clear(emailKey);
+        if (!user || !passwordMatches) {
+          loginFailed(email, ip);
+          throw new InvalidCredentialsError();
+        }
+        loginSucceeded(email, ip);
 
         if (!user.emailVerified) {
           throw new EmailNotVerifiedError();
@@ -87,6 +95,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (!user.active) {
           throw new AccountDeactivatedError();
+        }
+
+        // Only now, so nobody without the password learns that the account
+        // has a second factor.
+        if (twoFactorOn(user) && !redeemReturnPass(user.id, String(credentials?.returnPass || ""))) {
+          const code = String(credentials?.code || "").trim();
+          if (!code) throw new TwoFactorRequiredError();
+          if (codeBlocked(user.id)) throw new TooManyAttemptsError();
+          const used = checkSecondFactor(user.id, code);
+          if (!used) {
+            codeFailed(user.id);
+            throw new WrongCodeError();
+          }
+          codeSucceeded(user.id);
+          if (used === "recovery") {
+            logAuditEntry({
+              userId: user.id,
+              targetUserId: user.id,
+              action: "two_factor_recovery_used",
+              notes: "Signed in with a recovery code",
+            });
+          }
         }
 
         return {

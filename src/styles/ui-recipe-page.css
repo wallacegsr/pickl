@@ -222,21 +222,9 @@
   margin-top: 0.75rem;
 }
 
-.pickl-tag {
-  display: inline-flex;
-  align-items: center;
+/* They are links here, so a little taller to press. */
+.pickl-recipe-tags .pickl-tag {
   min-height: 1.75rem;
-  padding: 0.125rem 0.625rem;
-  border-radius: 999px;
-  background: rgba(var(--bs-emphasis-color-rgb), 0.06);
-  color: var(--bs-body-color);
-  font-size: 0.8125rem;
-  text-decoration: none;
-}
-
-a.pickl-tag:hover {
-  background: rgba(var(--bs-primary-rgb), 0.14);
-  color: var(--bs-primary-text-emphasis);
 }
 
 .pickl-recipe-source {

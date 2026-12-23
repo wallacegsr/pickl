@@ -2,7 +2,8 @@
 
 import { createContext, useContext } from "react";
 import type { MealType, Scope } from "@/db/schema";
-import type { PlanDayData, PlannedRecipeData, RecipeOption } from "@/components/PlanView";
+import type { PlanDayData, PlannedRecipeData } from "@/components/PlanView";
+import type { PlannedRecipeDetail } from "@/lib/planRecipes";
 import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 
 /**
@@ -57,7 +58,16 @@ export interface PlanContextValue {
 
   // --- The plan itself ---
   days: PlanDayData[];
-  recipePoolByMeal: Record<MealType, RecipeOption[]>;
+  /**
+   * Tags and ingredients of this week's recipes, by id. A recipe this
+   * calendar can no longer plan (gone private since) has no entry.
+   */
+  plannedRecipes: Record<string, PlannedRecipeDetail>;
+  /**
+   * Starts fetching the slot picker's recipes, if they aren't here yet. The
+   * grid calls it when a pointer or the keyboard reaches it.
+   */
+  warmPicker: () => void;
   openSlotEditor: (day: PlanDayData, mealType: MealType) => void;
 
   // --- Shake controls ---
@@ -120,7 +130,7 @@ export interface PlanContextValue {
   openRating: (day: PlanDayData, planned: PlannedRecipeData) => void;
   /** Refetches the week and rebuilds the shopping list, as after any edit. */
   refreshPlan: () => Promise<void>;
-  /** Shows a message above the board: what copy-week or a template placed, say. */
+  /** Shows a short message over the page: what copy-week or a template placed, say. */
   showMessage: (kind: "success" | "info" | "error", text: string) => void;
 }
 

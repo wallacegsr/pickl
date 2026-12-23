@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import PicklMark from "@/components/brand/PicklMark";
 
-export const metadata: Metadata = { title: "Offline · Pickl" };
+export const metadata: Metadata = { title: "Offline" };
 
 /**
  * Where a navigation lands when the network is gone.

@@ -9,6 +9,10 @@ import TagAutocompleteField from "@/components/TagAutocompleteField";
 import RecipePhotoEditor, { photoKey, type PhotoItem } from "@/components/recipes/RecipePhotoEditor";
 import type { RecipePhoto } from "@/lib/recipeImages";
 import { uploadPhotoThumb, type PreparedPhoto } from "@/lib/photoPrepare";
+import { apiFetch } from "@/lib/apiFetch";
+
+/** A photo over a slow phone connection takes longer than an ordinary save. */
+const PHOTO_UPLOAD_TIMEOUT_MS = 90_000;
 
 const MEAL_TYPE_OPTIONS = [
   { value: "breakfast", label: "Breakfast" },
@@ -232,7 +236,7 @@ export default function RecipeForm({
     const url = isEdit ? `/api/recipes/${savedId}` : "/api/recipes";
     const method = isEdit ? "PUT" : "POST";
 
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -276,7 +280,7 @@ export default function RecipeForm({
 
     const keep = new Set(items.filter((i) => i.kind === "saved").map((i) => photoKey(i)));
     for (const photoId of stored.filter((p) => !keep.has(p))) {
-      const res = await fetch(`/api/recipes/${id}/images/${photoId}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/recipes/${id}/images/${photoId}`, { method: "DELETE" });
       if (res.ok || res.status === 404) stored = stored.filter((p) => p !== photoId);
       else failure ??= "a photo could not be removed.";
     }
@@ -284,7 +288,8 @@ export default function RecipeForm({
     for (let i = 0; i < items.length && !failure; i++) {
       const item = items[i];
       if (item.kind !== "new") continue;
-      const res = await fetch(`/api/recipes/${id}/images`, {
+      const res = await apiFetch(`/api/recipes/${id}/images`, {
+        timeoutMs: PHOTO_UPLOAD_TIMEOUT_MS,
         method: "POST",
         headers: { "Content-Type": item.blob.type || "image/jpeg" },
         body: item.blob,
@@ -310,7 +315,7 @@ export default function RecipeForm({
     // "Make cover", where the list says.
     const order = items.map((i) => photoKey(i));
     if (order.length > 1 && order.join() !== stored.join()) {
-      const res = await fetch(`/api/recipes/${id}/images`, {
+      const res = await apiFetch(`/api/recipes/${id}/images`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ order }),

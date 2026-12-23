@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { getAppBaseUrl } from "@/lib/appUrl";
 import { hashToken } from "@/lib/tokens";
 
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
-  const baseUrl = req.nextUrl.origin;
+  // Not the request's own origin: in the container that is the address the
+  // server is bound to, http://0.0.0.0:3000, which no browser can open.
+  const baseUrl = getAppBaseUrl();
 
   if (!token) {
     return NextResponse.redirect(

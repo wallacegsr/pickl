@@ -1,4 +1,4 @@
-import { recipePhotoUrl } from "@/lib/photoPrepare";
+import { recipePhotoUrl, THUMB_MAX_EDGE } from "@/lib/photoPrepare";
 
 /**
  * Which palette colour a photo-less recipe's placeholder is tinted with.
@@ -75,9 +75,11 @@ export default function RecipeThumb({
  * The picture across the top of a recipe tile: a 4:3 box the photo fills
  * (cropped, never letterboxed), or the recipe's tint and initial.
  *
- * The small copy is about 320 px wide, which is sharp on a phone's two-column
- * grid but soft on a desktop tile at 2×; the full photo is offered beside it
- * through srcset so the browser can take whichever the tile actually needs.
+ * The small copy is up to THUMB_MAX_EDGE wide, sharp on every tile size there
+ * is short of a very wide one on a dense screen; the full photo is offered
+ * beside it through srcset so the browser can take that where it is needed.
+ * The width given here has to be the real one: declared too small, the browser
+ * fetched the full photo for every tile.
  * A photo with no small copy yet still shows: its thumb URL falls back to the
  * full image.
  */
@@ -107,7 +109,7 @@ export function RecipeCover({
       {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route, already resized; next/image would re-encode it */}
       <img
         src={thumb}
-        srcSet={`${thumb} 320w, ${full} 1600w`}
+        srcSet={`${thumb} ${THUMB_MAX_EDGE}w, ${full} 1600w`}
         sizes={sizes}
         alt=""
         loading="lazy"

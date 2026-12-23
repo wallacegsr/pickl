@@ -1,7 +1,7 @@
 import type { Session } from "next-auth";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users, recipes, type Recipe } from "@/db/schema";
+import { users, type Recipe } from "@/db/schema";
 
 export type SessionUser = Session["user"];
 

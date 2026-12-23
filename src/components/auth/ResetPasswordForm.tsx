@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 /** Choosing a new password from an emailed link. */
 export default function ResetPasswordForm({
@@ -43,14 +44,14 @@ export default function ResetPasswordForm({
     e.preventDefault();
     setSaving(true);
     setError(null);
-    const res = await fetch("/api/auth/reset-password", {
+    const res = await apiFetch("/api/auth/reset-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password, confirmPassword }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
+    });
+    const data = await res.json().catch(() => ({}));
     setSaving(false);
-    if (!res || !res.ok) {
+    if (!res.ok) {
       setError(data?.error || "Could not reset the password. Try again.");
       return;
     }

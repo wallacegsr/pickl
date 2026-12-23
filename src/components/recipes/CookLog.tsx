@@ -7,6 +7,7 @@ import OverflowMenu from "@/components/ui/OverflowMenu";
 import CookRatingSheet, { Stars } from "@/components/recipes/CookRatingSheet";
 import type { CookRecord, RatingSummary } from "@/lib/cookLog";
 import { parseDateString, toDateString } from "@/lib/dates";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * "We made it" on the recipe page: the household's average in the header, the
@@ -75,7 +76,7 @@ export function CookLogProvider({
 
   async function refresh() {
     try {
-      const res = await fetch(`/api/recipes/${encodeURIComponent(recipeId)}/cooks`, { cache: "no-store" });
+      const res = await apiFetch(`/api/recipes/${encodeURIComponent(recipeId)}/cooks`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { cooks: CookRecord[]; summary: RatingSummary | null };
       setCooks(data.cooks);
@@ -88,7 +89,7 @@ export function CookLogProvider({
   async function remove(cook: CookRecord) {
     setError(null);
     try {
-      const res = await fetch(`/api/cooks/${encodeURIComponent(cook.id)}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/cooks/${encodeURIComponent(cook.id)}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Couldn't remove that. Try again.");

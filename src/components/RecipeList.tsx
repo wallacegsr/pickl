@@ -2,9 +2,10 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Alert, Badge, Button, ButtonGroup, Col, Form, Nav, Pagination, Row } from "react-bootstrap";
+import { Badge, Button, ButtonGroup, Col, Form, Nav, Pagination, Row } from "react-bootstrap";
 import { usePathname, useRouter } from "next/navigation";
-import { Download, LayoutGrid, List, ListChecks, Search, SlidersHorizontal } from "lucide-react";
+import { Download, Import, LayoutGrid, List, ListChecks, Search, SlidersHorizontal } from "lucide-react";
+import { TagIcon } from "@/components/nav/icons";
 import { RecipeCards, RecipeTable } from "@/components/recipes/recipeViews";
 import RecipeBulkConfirm, { type BulkRequest } from "@/components/recipes/RecipeBulkConfirm";
 import RecipeTagPicker from "@/components/recipes/RecipeTagPicker";
@@ -25,6 +26,8 @@ import {
 } from "@/lib/recipeQueryParams";
 import { tagKey } from "@/lib/tagNames";
 import "@/styles/ui-recipes-list.css";
+import { apiFetch, errorFrom } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 type View = "cards" | "list";
 
@@ -142,14 +145,14 @@ export default function RecipeList({
     const next = !isFavorite(recipe);
     const apply = (on: boolean) => setStarOverride((prev) => new Map(prev).set(recipe.id, on));
     apply(next);
-    const res = await fetch(`/api/recipes/${recipe.id}/favorite`, {
+    const res = await apiFetch(`/api/recipes/${recipe.id}/favorite`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ favorite: next }),
     });
     if (!res.ok) {
       apply(!next);
-      setNotice({ variant: "danger", text: "Could not save that star." });
+      showToast("error", await errorFrom(res, "Could not save that star."));
     }
   }
 
@@ -184,7 +187,6 @@ export default function RecipeList({
 
   const [request, setRequest] = useState<BulkRequest | null>(null);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
-  const [notice, setNotice] = useState<{ variant: string; text: string } | null>(null);
 
   // --- Select mode ---
   // Checkboxes on every recipe are clutter most visits, so they appear only
@@ -211,7 +213,12 @@ export default function RecipeList({
     const target = focusAfterRef.current;
     focusAfterRef.current = null;
     if (target === "bar") selectAllRef.current?.focus();
-    else if (target === "button") selectButtonRef.current?.focus();
+    else if (target === "button") {
+      // On a phone Select is an item in the ⋯ menu, so that gets it instead.
+      const button = selectButtonRef.current;
+      if (button?.offsetParent) button.focus();
+      else document.querySelector<HTMLElement>(".pickl-rl-actions .pickl-overflow-toggle")?.focus();
+    }
   }, [selecting]);
   useEffect(() => {
     if (!selecting) return;
@@ -281,32 +288,29 @@ export default function RecipeList({
     if (selecting) stopSelecting();
     const leftAlone = summary.skipped + summary.failed;
     if (done.action === "delete") {
-      setNotice({
-        variant: "success",
-        text:
+      showToast(
+        "success",
           `Deleted ${plural(summary.ok, "recipe")}` +
           (summary.plannedMeals ? ` and ${plural(summary.plannedMeals, "planned meal")}` : "") +
           "." +
-          (leftAlone > 0 ? ` ${leftAlone} left alone.` : ""),
-      });
+          (leftAlone > 0 ? ` ${leftAlone} left alone.` : "")
+      );
     } else if (done.action === "tag") {
-      setNotice({
-        variant: "success",
-        text:
+      showToast(
+        "success",
           `${done.mode === "add" ? "Added" : "Removed"} ${done.tags.join(", ")} ${done.mode === "add" ? "to" : "from"} ${plural(summary.ok, "recipe")}.` +
           (summary.newTags?.length ? ` New tag${summary.newTags.length === 1 ? "" : "s"}: ${summary.newTags.join(", ")}.` : "") +
-          (leftAlone > 0 ? ` ${leftAlone} left alone.` : ""),
-      });
+          (leftAlone > 0 ? ` ${leftAlone} left alone.` : "")
+      );
     } else {
       const where = done.target === "private" ? "your Secret Stash" : "the House Jar";
-      setNotice({
-        variant: "success",
-        text:
+      showToast(
+        "success",
           `Copied ${plural(summary.ok, "recipe")} to ${where}.` +
           (leftAlone > 0
             ? ` ${leftAlone} ${leftAlone === 1 ? "was" : "were"} already there or could not be copied.`
-            : ""),
-      });
+            : "")
+      );
     }
     // The page's rows and counts come from the server; ask for them again.
     router.refresh();
@@ -330,13 +334,11 @@ export default function RecipeList({
     isFavorite,
     onToggleFavorite: toggleFavorite,
     onCopy: (recipe: RecipeListRow, target: "private" | "shared") => {
-      setNotice(null);
       setRequest({ action: "copy", ids: [recipe.id], target });
     },
     // A single delete is a selection of one, so it gets the same dialog —
     // including the planned-meals warning.
     onDelete: (recipe: RecipeListRow) => {
-      setNotice(null);
       setRequest({ action: "delete", ids: [recipe.id] });
     },
   };
@@ -346,6 +348,24 @@ export default function RecipeList({
   const first = data.total === 0 ? 0 : (data.page - 1) * data.limit + 1;
   const last = Math.min(data.total, (data.page - 1) * data.limit + rows.length);
   const pageCount = Math.max(1, Math.ceil(data.total / data.limit));
+  const pageSizeSelect = (
+    <Form.Select
+      size="sm"
+      className="pickl-rl-quiet-select"
+      aria-label="Recipes per page"
+      value={PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) ? data.limit : ""}
+      onChange={(e) => update({ limit: Number(e.target.value) })}
+    >
+      {!PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) && (
+        <option value="">Show {data.limit}</option>
+      )}
+      {PAGE_SIZES.map((n) => (
+        <option key={n} value={n}>
+          {n === MAX_LIMIT ? "Show all" : `Show ${n}`}
+        </option>
+      ))}
+    </Form.Select>
+  );
   const canShowMore = view === "cards" && data.page === 1 && rows.length < data.total && data.limit < MAX_LIMIT;
 
 
@@ -398,12 +418,40 @@ export default function RecipeList({
               />
             </div>
             <div className="pickl-rl-actions">
-              <Link href="/recipes/import" className="btn btn-outline-secondary">
+              <Button
+                variant="outline-secondary"
+                className="pickl-rl-filters d-md-none"
+                aria-label={activeFilters > 0 ? `Filters, ${activeFilters} active` : "Filters"}
+                onClick={() => setFiltersOpen(true)}
+              >
+                <SlidersHorizontal size={18} aria-hidden="true" />
+                {activeFilters > 0 && (
+                  <Badge bg="primary" pill>
+                    {activeFilters}
+                  </Badge>
+                )}
+              </Button>
+              <Link href="/recipes/import" className="btn btn-outline-secondary d-none d-md-inline-block">
                 Import
               </Link>
               {/* Export is a now-and-then job, so it waits behind ⋯ and leaves
-                  Add Recipe as the one thing on the line that asks for a click. */}
-              <OverflowMenu label="Export recipes">
+                  Add Recipe as the one thing on the line that asks for a click.
+                  On a phone the rest of the toolbar waits there too, so the
+                  recipes start near the top of the screen. */}
+              <OverflowMenu label="More recipe actions">
+                <OverflowMenu.Item as="button" className="d-md-none" disabled={rows.length === 0} onClick={startSelecting}>
+                  <ListChecks size={16} aria-hidden="true" />
+                  Select recipes
+                </OverflowMenu.Item>
+                <OverflowMenu.Item as={Link} className="d-md-none" href="/recipes/import">
+                  <Import size={16} aria-hidden="true" />
+                  Import recipes
+                </OverflowMenu.Item>
+                <OverflowMenu.Item as={Link} className="d-md-none" href="/tags">
+                  <TagIcon size={16} />
+                  Manage tags
+                </OverflowMenu.Item>
+                <OverflowMenu.Divider className="d-md-none" />
                 <OverflowMenu.Header>Export</OverflowMenu.Header>
                 {/* Plain links, not fetch-and-blob: a blob: URL never
                     reaches the Android shell's DownloadListener. */}
@@ -432,7 +480,7 @@ export default function RecipeList({
                 </OverflowMenu.Item>
               </OverflowMenu>
               {(query.tab === "mine" || isAdmin) && (
-                <Link href="/recipes/new" className="btn btn-primary pickl-rl-add">
+                <Link href="/recipes/new" className="btn btn-primary d-none d-md-inline-block">
                   + Add Recipe
                 </Link>
               )}
@@ -441,28 +489,27 @@ export default function RecipeList({
 
           <div className="pickl-rl-subbar">
             <span className="pickl-rl-count" aria-live="polite">
-              {data.total === 0
-                ? "No recipes"
-                : data.total <= rows.length
-                  ? plural(data.total, "recipe")
-                  : `${first.toLocaleString()}–${last.toLocaleString()} of ${data.total.toLocaleString()} recipes`}
-              {pending && " · updating…"}
+              {data.total === 0 ? (
+                "No recipes"
+              ) : (
+                <>
+                  {/* Which ones, where there is room to say so. */}
+                  {data.total > rows.length && (
+                    <span className="d-none d-md-inline">
+                      {first.toLocaleString()}–{last.toLocaleString()} of{" "}
+                    </span>
+                  )}
+                  {plural(data.total, "recipe")}
+                </>
+              )}
+              {pending && <span className="d-none d-md-inline"> · updating…</span>}
             </span>
-            <Button
-              size="sm"
-              variant="outline-secondary"
-              className="d-md-none d-inline-flex align-items-center gap-1"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <SlidersHorizontal size={15} aria-hidden="true" />
-              Filters{activeFilters > 0 && <Badge bg="primary" pill className="ms-1">{activeFilters}</Badge>}
-            </Button>
             {rows.length > 0 && !selecting && (
               <Button
                 ref={selectButtonRef}
                 size="sm"
                 variant="outline-secondary"
-                className="d-inline-flex align-items-center gap-1"
+                className="d-none d-md-inline-flex align-items-center gap-1"
                 onClick={startSelecting}
                 title="Tick recipes to tag, copy or delete several at once"
               >
@@ -471,22 +518,7 @@ export default function RecipeList({
               </Button>
             )}
             <div className="pickl-rl-view">
-              <Form.Select
-                size="sm"
-                className="pickl-rl-quiet-select"
-                aria-label="Recipes per page"
-                value={PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) ? data.limit : ""}
-                onChange={(e) => update({ limit: Number(e.target.value) })}
-              >
-                {!PAGE_SIZES.includes(data.limit as (typeof PAGE_SIZES)[number]) && (
-                  <option value="">Show {data.limit}</option>
-                )}
-                {PAGE_SIZES.map((n) => (
-                  <option key={n} value={n}>
-                    {n === MAX_LIMIT ? "Show all" : `Show ${n}`}
-                  </option>
-                ))}
-              </Form.Select>
+              <div className="d-none d-md-block">{pageSizeSelect}</div>
               <Form.Select
                 size="sm"
                 className="pickl-rl-quiet-select"
@@ -521,11 +553,6 @@ export default function RecipeList({
             </div>
           </div>
 
-          {notice && (
-            <Alert variant={notice.variant} dismissible onClose={() => setNotice(null)}>
-              {notice.text}
-            </Alert>
-          )}
 
           {selecting && (
             <div className="pickl-rl-bulkbar" role="region" aria-label="Selected recipes">
@@ -586,7 +613,6 @@ export default function RecipeList({
                         size="sm"
                         variant="outline-secondary"
                         onClick={() => {
-                          setNotice(null);
                           setRequest({ action: "copy", target: bulkCopyTarget, ...selection });
                         }}
                       >
@@ -603,7 +629,6 @@ export default function RecipeList({
                       size="sm"
                       variant="outline-secondary"
                       onClick={() => {
-                        setNotice(null);
                         setTagPickerOpen(true);
                       }}
                     >
@@ -614,7 +639,6 @@ export default function RecipeList({
                         size="sm"
                         variant="outline-danger"
                         onClick={() => {
-                          setNotice(null);
                           setRequest({ action: "delete", ...selection });
                         }}
                       >
@@ -734,6 +758,10 @@ export default function RecipeList({
             facets={data.facets}
             onChange={update}
           />
+          <div className="mt-4">
+            <div className="small text-body-secondary mb-1">Recipes per page</div>
+            {pageSizeSelect}
+          </div>
         </div>
       </Sheet>
 

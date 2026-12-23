@@ -19,9 +19,9 @@ import {
 } from "@/lib/dashboard/widgets";
 
 /**
- * The draggable/resizable board. Imported only via
- * `dynamic(..., { ssr: false })` — react-grid-layout measures the DOM and has
- * no server rendering to speak of.
+ * The draggable/resizable board, shown while the layout is being edited and
+ * imported only then (see PlanDashboard) — react-grid-layout measures the DOM
+ * and has no server rendering to speak of.
  *
  * Using the plain `GridLayout` rather than `ResponsiveGridLayout` is
  * deliberate. The responsive component's job is to keep one layout per
@@ -35,14 +35,12 @@ import {
  */
 export default function DashboardGrid({
   layout,
-  editing,
   onLayoutChange,
   onLayoutCommit,
   onRemove,
   onMove,
 }: {
   layout: DashboardLayout;
-  editing: boolean;
   onLayoutChange: (next: Layout) => void;
   /** Fired only when the user finishes a drag or resize — see below. */
   onLayoutCommit: (next: Layout) => void;
@@ -96,8 +94,8 @@ export default function DashboardGrid({
           rowHeight: DASHBOARD_ROW_HEIGHT,
           margin: DASHBOARD_MARGIN,
           // Zero container padding keeps the widget boxes flush with the rest
-          // of the page's column, and keeps the pre-mount static positioning
-          // in PlanDashboard an exact match for what react-grid-layout does.
+          // of the page's column, and is what DashboardBoard's own positions
+          // assume, so an arranged board doesn't shift when editing starts.
           containerPadding: [0, 0],
         }}
         dragConfig={{
@@ -119,7 +117,7 @@ export default function DashboardGrid({
             <div key={item.i}>
               <WidgetFrame
                 id={item.i}
-                editing={editing}
+                editing
                 draggable
                 canMoveUp={index > 0}
                 canMoveDown={index < order.length - 1}

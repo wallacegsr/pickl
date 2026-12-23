@@ -10,6 +10,8 @@ import { attachTagsToRecipe, listVisibleTags } from "@/lib/tags";
 import { listRecipePhotos } from "@/lib/recipeImages";
 import PhotoThumbBackfill from "@/components/recipes/PhotoThumbBackfill";
 
+export const metadata = { title: "Edit recipe" };
+
 export default async function EditRecipePage(
   props: {
     params: Promise<{ id: string }>;

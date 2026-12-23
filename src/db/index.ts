@@ -37,7 +37,15 @@ function createDb(): DrizzleDb {
       try {
         migrate(drizzleDb, { migrationsFolder });
       } catch (err) {
-        console.error("Database migration failed:", err);
+        // Stop here. Each migration runs in a transaction, so the database is
+        // as it was, and carrying on would run this version's code against
+        // the last version's tables: errors on some pages, and wrong or
+        // half-written data on others. The next request tries again.
+        sqlite.close();
+        throw new Error(
+          `Pickl couldn't update its database (${databasePath}) and won't run against the old one. Nothing was changed.`,
+          { cause: err }
+        );
       }
     }
     globalThis.__dinnerPlannerMigrated = true;

@@ -9,7 +9,7 @@ import { viewerToday } from "@/lib/viewerToday";
 import ShoppingListPanel from "@/components/ShoppingListPanel";
 import { Nav, NavItem } from "react-bootstrap";
 
-export const metadata = { title: "Shopping List · Pickl" };
+export const metadata = { title: "Shopping List" };
 
 /**
  * The shopping list on its own screen.

@@ -4,6 +4,8 @@ import { users } from "@/db/schema";
 import { hashToken } from "@/lib/tokens";
 import InviteAcceptForm from "@/components/InviteAcceptForm";
 
+export const metadata = { title: "Accept your invitation" };
+
 export default async function InviteAcceptPage(
   props: {
     searchParams: Promise<{ token?: string }>;

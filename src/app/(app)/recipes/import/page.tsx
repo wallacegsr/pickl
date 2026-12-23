@@ -3,7 +3,7 @@ import { isAdmin } from "@/lib/permissions";
 import { listVisibleTags } from "@/lib/tags";
 import RecipeImport from "@/components/RecipeImport";
 
-export const metadata = { title: "Import Recipes · Pickl" };
+export const metadata = { title: "Import Recipes" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

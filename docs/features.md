@@ -72,5 +72,9 @@ was last cooked and how long it takes.
 schemes, applied before the first paint so the page never flashes the wrong
 one. "Today" is worked out in the browser's own time zone, so an evening in
 one zone and a server in another still agree on what day it is. The plan
-dashboard's widgets can be dragged, resized and hidden, and the arrangement
-is saved per person.
+dashboard's widgets can be dragged, resized and hidden from **Edit layout**,
+and the arrangement is saved per person.
+
+**Keep it yours.** Two-factor sign-in with any authenticator app, recovery
+codes for a lost phone, and a switch that closes sign-up to strangers. See
+[SECURITY.md](../SECURITY.md).

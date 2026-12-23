@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import SettingsLayout from "@/components/SettingsLayout";
 import ProfileSettingsPanel from "@/components/ProfileSettingsPanel";
 import PasswordSettingsPanel from "@/components/PasswordSettingsPanel";
+import TwoFactorPanel from "@/components/TwoFactorPanel";
 import AppearanceSettingsPanel from "@/components/AppearanceSettingsPanel";
 import CalendarSettingsPanel from "@/components/CalendarSettingsPanel";
 import { buildCalendarPanelState } from "@/lib/calendar/panelState";
@@ -15,6 +16,9 @@ import { householdScope } from "@/lib/permissions";
 import ApiTokensPanel from "@/components/ApiTokensPanel";
 import { householdAllowsApi, listApiTokens } from "@/lib/apiTokens";
 import { getAppBaseUrl } from "@/lib/appUrl";
+import { recoveryCodesLeft, twoFactorOn } from "@/lib/twoFactor";
+
+export const metadata = { title: "Preferences" };
 
 /**
  * Per-user settings. Available to every signed-in user — deliberately NOT
@@ -75,8 +79,13 @@ export default async function PreferencesPage(
           },
           {
             key: "password",
-            label: "Password",
-            element: <PasswordSettingsPanel />,
+            label: "Password & security",
+            element: (
+              <>
+                <PasswordSettingsPanel />
+                <TwoFactorPanel initialOn={twoFactorOn(user)} initialCodesLeft={recoveryCodesLeft(user)} />
+              </>
+            ),
           },
           {
             key: "calendars",

@@ -31,9 +31,9 @@ const PHONE_QUERY = "(max-width: 767.98px)";
 
 /**
  * Whether this page load has already scrolled to today. Module-level rather
- * than a ref because the dashboard can remount the grid (static board to
- * live board), and a second jump after the person has started reading is
- * exactly the "fighting the user" this must not do.
+ * than a ref because the grid mounts again on every visit to the page and when
+ * the layout is edited, and a second jump after the person has started reading
+ * is exactly the "fighting the user" this must not do.
  */
 let scrolledToToday = false;
 
@@ -78,6 +78,7 @@ export default function PlanGridWidget() {
     collapseOverlayDate,
     moveEntry,
     openRating,
+    warmPicker,
   } = usePlanContext();
 
   // --- Drag a meal to another slot (desktop) ---------------------------------
@@ -217,21 +218,25 @@ export default function PlanGridWidget() {
     ) : null;
 
   return (
-    <div className="table-responsive">
+    <div
+      className="table-responsive"
+      // A mouse or the keyboard arriving here usually means a slot is about
+      // to be opened. Not for touch, where it usually means scrolling past.
+      onPointerEnter={isEditable ? (e) => e.pointerType === "mouse" && warmPicker() : undefined}
+      onFocus={isEditable ? warmPicker : undefined}
+    >
       <Table
         ref={tableRef}
         // Fixed layout is what makes the <col> widths authoritative; with the
         // default auto layout the browser re-derives widths from content and
         // a drag appears to do nothing.
-        className={`align-middle pickl-plan-table${widths ? " pickl-plan-table-fixed" : ""}`}
+        className="align-middle pickl-plan-table pickl-plan-table-fixed"
       >
-        {widths && (
-          <colgroup>
-            {columns.map((c) => (
-              <col key={c.key} style={{ width: widths[c.key] }} />
-            ))}
-          </colgroup>
-        )}
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.key} style={{ width: widths[c.key] }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
             <th className="pickl-col-head">

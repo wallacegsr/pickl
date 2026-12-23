@@ -6,7 +6,8 @@ import { users } from "@/db/schema";
 import { resetPasswordSchema } from "@/lib/validators";
 import { hashToken } from "@/lib/tokens";
 import { logAuditEntry } from "@/lib/audit";
-import { clear, clientIp, hit } from "@/lib/rateLimit";
+import { loginForgiven } from "@/lib/loginLimits";
+import { clientIp, hit } from "@/lib/rateLimit";
 import { findResetUser } from "@/lib/passwordReset";
 
 /**
@@ -56,9 +57,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That reset link has already been used." }, { status: 400 });
   }
 
-  // Whoever just proved they own the inbox shouldn't be locked out by the
-  // failed guesses that may have prompted the reset.
-  clear(`login:email:${user.email}`);
+  loginForgiven(user.email, clientIp(req.headers));
 
   logAuditEntry({
     userId: user.id,

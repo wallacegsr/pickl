@@ -39,10 +39,9 @@ export const DASHBOARD_MARGIN: [number, number] = [16, 16];
 
 /**
  * Below this viewport width the grid is not rendered at all: widgets become
- * a plain stacked list (see phoneReadingOrder for which order). Matches Bootstrap's `md` breakpoint
- * so the dashboard changes shape at the same width as everything else on the
- * page. See PlanDashboard for why this is a hard swap rather than a
- * one-column grid.
+ * a plain stacked list (see phoneReadingOrder for which order). Matches
+ * Bootstrap's `md` breakpoint so the dashboard changes shape at the same width
+ * as everything else on the page.
  */
 export const DASHBOARD_STACK_BREAKPOINT = 768;
 
@@ -73,7 +72,9 @@ export interface WidgetMeta {
 
 /**
  * Default arrangement: a wide left column for the week itself, a narrow right
- * column for the things you consult while planning it.
+ * column for the things you consult while planning it. The heights below are
+ * where "Edit layout" starts from; until someone uses it, each widget is as
+ * tall as its content (see flowColumns).
  *
  *   Shake things up (8 wide) | Recipe quick look (4 wide)
  *   Meal plan      (8 wide) | Shopping list     (4 wide)
@@ -92,7 +93,6 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     description: "The Sunday–Saturday grid, with your calendar column.",
     minW: 4,
     minH: 6,
-    // 11 rows = 600px, against ~562px of content for a fully planned week.
     defaultPlacement: { x: 0, y: 3, w: 8, h: 12 },
     // First on a phone: the week is what someone opening /plan on their phone
     // came to see. Shake sits above it on a desk because there it is a thin
@@ -104,10 +104,7 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     title: "Shake things up",
     description: "Pick meals, then Crunch Time or Weekly Picks.",
     minW: 3,
-    // The controls are a checkbox row and two buttons: ~150px. minH was 4,
-    // which forced 208px and was most of the empty space here.
     minH: 3,
-    // 3 rows = 152px.
     defaultPlacement: { x: 0, y: 0, w: 8, h: 3 },
     mobileOrder: 1,
   },
@@ -117,7 +114,6 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     description: "The next planned meal at a glance: its tags and ingredients.",
     minW: 3,
     minH: 5,
-    // 8 rows = 432px, against ~381px of content.
     defaultPlacement: { x: 8, y: 0, w: 4, h: 8 },
     mobileOrder: 2,
   },
@@ -127,9 +123,6 @@ export const WIDGET_REGISTRY: Record<WidgetId, WidgetMeta> = {
     description: "Today or the full week's ingredients, with export.",
     minW: 3,
     minH: 6,
-    // Deliberately smaller than its content. A full week of ingredients runs
-    // ~900px (17 rows); at that height it would push everything else off
-    // screen, so it keeps 12 rows and scrolls instead.
     defaultPlacement: { x: 8, y: 8, w: 4, h: 7 },
     mobileOrder: 3,
   },
@@ -356,8 +349,8 @@ export function isDefaultArrangement(layout: DashboardLayout): boolean {
  *   was a choice they made; the phone does not second-guess it.
  *
  * Pure and deterministic from the layout alone, so the server render and the
- * browser agree — see the CSS `order` in PlanDashboard's StaticBoard, which is
- * what makes the phone order right before hydration.
+ * browser agree — see the CSS `order` in DashboardBoard, which is what makes
+ * the phone order right before hydration.
  */
 export function phoneReadingOrder(layout: DashboardLayout): DashboardLayoutItem[] {
   if (!isDefaultArrangement(layout)) return visibleWidgetsInReadingOrder(layout);
@@ -366,33 +359,64 @@ export function phoneReadingOrder(layout: DashboardLayout): DashboardLayoutItem[
   );
 }
 
+/**
+ * The default arrangement as columns that flow, or null for a board someone
+ * has arranged themselves.
+ *
+ * The stored geometry gives every widget a fixed height, which only means
+ * something once a person has chosen it. On the shipped arrangement those
+ * heights were guesses: a full week or a long shopping list scrolled inside
+ * its box while "Shake things up" had room to spare. As columns, each widget
+ * takes the height of what is in it.
+ *
+ * Which column follows from the placement: the full width, or left or right
+ * of the split the default uses.
+ */
+export function flowColumns(
+  layout: DashboardLayout
+): { main: DashboardLayoutItem[]; side: DashboardLayoutItem[]; full: DashboardLayoutItem[] } | null {
+  if (!isDefaultArrangement(layout)) return null;
+  const columns = {
+    main: [] as DashboardLayoutItem[],
+    side: [] as DashboardLayoutItem[],
+    full: [] as DashboardLayoutItem[],
+  };
+  for (const item of visibleWidgetsInReadingOrder(layout)) {
+    if (item.w === DASHBOARD_COLS) columns.full.push(item);
+    else if (item.x === 0) columns.main.push(item);
+    else columns.side.push(item);
+  }
+  return columns;
+}
+
 /** Widgets not currently on the board — what the "Add widget" menu offers. */
 export function availableWidgets(layout: DashboardLayout): WidgetMeta[] {
   const placed = new Set(layout.items.map((item) => item.i));
   return WIDGET_LIST.filter((meta) => !placed.has(meta.id));
 }
 
-/** Places a widget back on the board, below everything currently on it. */
+/**
+ * Places a widget back on the board: where the default has it if the board is
+ * still the default one, and otherwise below everything currently on it.
+ */
 export function addWidget(
   layout: DashboardLayout,
   id: WidgetId
 ): DashboardLayout {
   if (layout.items.some((item) => item.i === id)) return layout;
   const meta = WIDGET_REGISTRY[id];
-  const nextY = layout.items.reduce(
-    (max, item) => Math.max(max, item.y + item.h),
-    0
-  );
+  const below = {
+    x: 0,
+    y: layout.items.reduce((max, item) => Math.max(max, item.y + item.h), 0),
+  };
   return {
     v: DASHBOARD_LAYOUT_VERSION,
     items: [
       ...layout.items,
       {
         i: id,
-        x: 0,
-        y: nextY,
-        w: meta.defaultPlacement.w,
-        h: meta.defaultPlacement.h,
+        ...meta.defaultPlacement,
+        ...(isDefaultArrangement(layout) ? {} : below),
         minW: meta.minW,
         minH: meta.minH,
       },
@@ -427,17 +451,14 @@ export function removeWidget(
  * up takes over the half-width slot above it, and nothing else on the board
  * moves. `direction` is -1 for earlier, +1 for later.
  *
- * `order` is the sequence the buttons were drawn in, so "↑" always swaps with
- * the widget visibly above: the desktop reading order by default, or
- * phoneReadingOrder from the stacked list.
+ * The order is the desktop reading order: a board is only arranged at a desk.
  */
 export function moveWidget(
   layout: DashboardLayout,
   id: WidgetId,
-  direction: -1 | 1,
-  order: DashboardLayoutItem[] = visibleWidgetsInReadingOrder(layout)
+  direction: -1 | 1
 ): DashboardLayout {
-  const ordered = order;
+  const ordered = visibleWidgetsInReadingOrder(layout);
   const index = ordered.findIndex((item) => item.i === id);
   if (index < 0) return layout;
   const targetIndex = index + direction;

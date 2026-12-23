@@ -1,25 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Alert,
-  Badge,
-  Button,
-  Form,
-  ListGroup,
-  Modal,
-  Nav,
-  Spinner,
-} from "react-bootstrap";
+import { Alert, Button, Form, Modal, Nav } from "react-bootstrap";
 import type { MealType, Scope } from "@/db/schema";
 import { minAnimationElapsed } from "@/lib/shakeMotion";
-import {
-  DEFAULT_RECIPE_SEARCH_FIELDS,
-  matchesRecipeSearch,
-  type RecipeSearchFields,
-} from "@/lib/recipeSearch";
 import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
 import PlanDashboard, { DASHBOARD_MENU_SLOT_ID } from "@/components/plan/PlanDashboard";
 import { RepeatIcon } from "@/components/nav/icons";
@@ -32,6 +18,11 @@ import {
   type ExternalEventView,
 } from "@/components/plan/PlanContext";
 import type { DashboardLayout } from "@/lib/dashboard/widgets";
+import { usePickerRecipes } from "@/components/plan/usePickerRecipes";
+import type { PlannedRecipeDetail } from "@/lib/planRecipes";
+import { tagOptionsFor, type TagMealCounts } from "@/lib/mealMask";
+import { apiFetch, errorFrom, wasUnreachable } from "@/lib/apiFetch";
+import { clearToasts, showToast } from "@/lib/toast";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -71,28 +62,6 @@ export interface PlanDayData {
   meals: Record<MealType, PlanMealSlotData>;
 }
 
-export interface RecipeOption {
-  id: string;
-  name: string;
-  /** Tag names, attached server-side by src/lib/tags.ts. */
-  tags: string[];
-  ingredients: string;
-  /** Stored comma-separated meal types, so the picker can search by them. */
-  mealType: string;
-  // Note: `ingredients` is filled in only for recipes planned in the week on
-  // screen; elsewhere it is "". See the plan page for why.
-  /** The viewer's own star. */
-  isFavorite: boolean;
-  /** Last date this recipe was planned on a calendar the viewer can see. */
-  lastPlanned: string | null;
-  /** Prep + cook, when either is recorded. */
-  totalMinutes: number | null;
-  /** Which meals' pools this recipe is in — the picker for a lunch slot offers the lunch pool. */
-  pools: MealType[];
-  /** First photo, for the picker's thumbnail. */
-  coverPhotoId?: string | null;
-}
-
 /**
  * The /plan page's client root.
  *
@@ -120,7 +89,8 @@ export default function PlanView({
   requestedUserId,
   initialDays,
   shoppingListDays,
-  recipes,
+  plannedRecipes,
+  tagCounts,
   pickerChips,
   canEditShared,
   isAdmin,
@@ -142,8 +112,10 @@ export default function PlanView({
    * shake has landed, so this must not be transformed on the way through.
    */
   shoppingListDays: ShoppingListDayData[];
-  /** Every recipe any meal on this calendar can use, each once, tagged with which meals. */
-  recipes: RecipeOption[];
+  /** Tags and ingredients of the recipes planned this week, by recipe id. */
+  plannedRecipes: Record<string, PlannedRecipeDetail>;
+  /** What the shake's tag filter can offer, counted per combination of meals. */
+  tagCounts: TagMealCounts[];
   /** Which tag chips the slot picker offers; see the Appearance preferences. */
   pickerChips: SlotPickerChips;
   canEditShared: boolean;
@@ -163,32 +135,21 @@ export default function PlanView({
 
   const isEditable = scope === "shared" ? canEditShared : true;
 
-  // The per-meal pools, rebuilt here. The server sends each recipe once with
-  // the meals it suits; the widgets still get the Record they always have.
-  const recipePoolByMeal = useMemo(() => {
-    const pools = { breakfast: [], lunch: [], dinner: [] } as Record<MealType, RecipeOption[]>;
-    for (const r of recipes) for (const meal of r.pools) pools[meal]?.push(r);
-    return pools;
-  }, [recipes]);
+  // Every recipe, for the slot picker only: asked for when it is about to be
+  // needed rather than sent with the page and again after every change.
+  const picker = usePickerRecipes(scope, requestedUserId);
 
   const [days, setDays] = useState<PlanDayData[]>(initialDays);
-  // Server passes fresh initialDays on navigation (e.g. switching Household <-> Private,
-  // or admin switching which user's private plan is being viewed), but this component
-  // instance persists across client-side router.push navigations, so useState's initial
-  // value is only used once. Re-sync local state whenever the identity of "what plan we're
-  // viewing" changes so tab/user switches don't show stale data from the previous view.
-  // Adjusted during render rather than in an effect, so the stale view never paints.
-  const [daysView, setDaysView] = useState({ scope, requestedUserId, week });
-  if (
-    daysView.scope !== scope ||
-    daysView.requestedUserId !== requestedUserId ||
-    daysView.week !== week
-  ) {
-    setDaysView({ scope, requestedUserId, week });
+  // This component outlives the server render that made it: switching between
+  // Household and Private, choosing another person's plan and router.refresh()
+  // all hand it new days without mounting it again. The server's copy is the
+  // plan, so take it whenever a new one arrives. Adjusted during render rather
+  // than in an effect, so the old week never paints under the new tab.
+  const [syncedDays, setSyncedDays] = useState(initialDays);
+  if (syncedDays !== initialDays) {
+    setSyncedDays(initialDays);
     setDays(initialDays);
   }
-  const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
   // --- Calendar read-back overlay ------------------------------------------
   // Deliberately fetched from the client AFTER the grid has painted, rather
@@ -275,27 +236,10 @@ export default function PlanView({
   const [spinFavoritesOnly, setSpinFavoritesOnly] = useState(false);
   // Offered tags come from the recipes the jar could actually pick, so a tag
   // no eligible recipe carries is never on the menu.
-  const spinTagOptions = useMemo(() => {
-    // Counted per recipe across the meals ticked, so a recipe in both the
-    // lunch and dinner pools counts once.
-    const recipesByKey = new Map<string, { name: string; ids: Set<string> }>();
-    const meals = selectedMeals.length ? selectedMeals : (Object.keys(recipePoolByMeal) as MealType[]);
-    for (const meal of meals)
-      for (const r of recipePoolByMeal[meal] ?? [])
-        for (const t of r.tags) {
-          const key = t.toLowerCase();
-          const entry = recipesByKey.get(key) ?? { name: t, ids: new Set<string>() };
-          entry.ids.add(r.id);
-          recipesByKey.set(key, entry);
-        }
-    return [...recipesByKey.values()]
-      .map((e) => ({ name: e.name, count: e.ids.size }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [recipePoolByMeal, selectedMeals]);
+  const spinTagOptions = useMemo(() => tagOptionsFor(tagCounts, selectedMeals), [tagCounts, selectedMeals]);
 
   const [crunchingToday, setCrunchingToday] = useState(false);
   const [shakingWeek, setShakingWeek] = useState(false);
-  const [reveal, setReveal] = useState<string | null>(null);
 
   // What Crunch Time would replace. A slot holds recipes or a note, so each
   // conflict names one or the other.
@@ -358,14 +302,19 @@ export default function PlanView({
     router.push(`/plan?${params.toString()}`);
   }
 
+  // Which plan is on screen, for an answer that arrives after it has changed.
+  const viewKey = `${week}|${scope}|${requestedUserId}`;
+  const currentView = useRef(viewKey);
+  useEffect(() => {
+    currentView.current = viewKey;
+  }, [viewKey]);
+
   async function fetchLatestDays() {
     const params = new URLSearchParams({ week, scope });
     if (scope === "private") params.set("userId", requestedUserId);
-    const res = await fetch(`/api/plan?${params.toString()}`);
-    if (res.ok) {
-      const data = await res.json();
-      setDays(data.days);
-    }
+    const res = await apiFetch(`/api/plan?${params.toString()}`);
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    if (data?.days && currentView.current === viewKey) setDays(data.days);
   }
 
   function toggleMeal(mealType: MealType) {
@@ -376,42 +325,32 @@ export default function PlanView({
 
   async function handleCrunchToday(force = false) {
     if (selectedMeals.length === 0) {
-      setError("Pick at least one meal to shake for.");
+      showToast("error", "Pick at least one meal to shake for.");
       return;
     }
-    setError(null);
-    setInfo(null);
-    setReveal(null);
+    clearToasts();
     setCrunchingToday(true);
     // The pickle starts crunching on this render; the request is already in flight
     // below, so the two overlap rather than queueing.
     const startedAt = Date.now();
 
-    let res: Response;
-    try {
-      res = await fetch("/api/plan/spin-today", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mealTypes: selectedMeals,
-          includeDessert,
-          scope,
-          userId: scope === "private" ? requestedUserId : undefined,
-          force,
-          tags: spinTags,
-          tagMatch: spinTagMatch,
-          favoritesOnly: spinFavoritesOnly,
-        }),
-      });
-    } catch {
-      // Stop the animation straight away — a failure is not worth animating.
-      setCrunchingToday(false);
-      setError("Could not reach the server. Please try again.");
-      return;
-    }
+    const res = await apiFetch("/api/plan/spin-today", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mealTypes: selectedMeals,
+        includeDessert,
+        scope,
+        userId: scope === "private" ? requestedUserId : undefined,
+        force,
+        tags: spinTags,
+        tagMatch: spinTagMatch,
+        favoritesOnly: spinFavoritesOnly,
+      }),
+    });
 
     // Failures (including the 409 overwrite-confirmation flow) short-circuit
-    // the minimum animation time so the modal/alert appears immediately.
+    // the minimum animation time so the dialog or message appears at once.
     if (res.status === 409) {
       setCrunchingToday(false);
       const data = await res.json().catch(() => ({}));
@@ -422,87 +361,71 @@ export default function PlanView({
 
     if (!res.ok) {
       setCrunchingToday(false);
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not pick a recipe for tonight.");
+      setConfirmReplaceToday(false);
+      showToast("error", await errorFrom(res, "Could not pick a recipe for tonight."));
       return;
     }
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     await minAnimationElapsed(startedAt);
     setCrunchingToday(false);
 
     const picked: string[] = (data.results ?? [])
       .map((r: { recipe: { name: string } | null }) => r.recipe?.name)
       .filter(Boolean);
-    if (picked.length > 0) setReveal(`Out of the jar: ${picked.join(", ")}`);
-    if (data.note) setInfo(data.note);
+    if (picked.length > 0) showToast("success", `Out of the jar: ${picked.join(", ")}`);
+    if (data.note) showToast("info", data.note);
     setConfirmReplaceToday(false);
-    await fetchLatestDays();
-    // Rebuilds the server component, which is what hands the shopping-list
-    // widget a fresh `shoppingListDays` array and keeps it in step with the
-    // shake without a page reload.
-    router.refresh();
+    await refreshPlan();
   }
 
   async function handleShakeWeek() {
     if (selectedMeals.length === 0) {
-      setError("Pick at least one meal to shake for.");
+      showToast("error", "Pick at least one meal to shake for.");
       return;
     }
-    setError(null);
-    setInfo(null);
-    setReveal(null);
+    clearToasts();
     setShakingWeek(true);
     const startedAt = Date.now();
 
-    let res: Response;
-    try {
-      res = await fetch("/api/plan/spin-week", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mealTypes: selectedMeals,
-          includeDessert,
-          scope,
-          userId: scope === "private" ? requestedUserId : undefined,
-          overwriteExisting: overwriteWeek,
-          tags: spinTags,
-          tagMatch: spinTagMatch,
-          favoritesOnly: spinFavoritesOnly,
-        }),
-      });
-    } catch {
-      setShakingWeek(false);
-      setError("Could not reach the server. Please try again.");
-      return;
-    }
+    const res = await apiFetch("/api/plan/spin-week", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mealTypes: selectedMeals,
+        includeDessert,
+        scope,
+        userId: scope === "private" ? requestedUserId : undefined,
+        overwriteExisting: overwriteWeek,
+        tags: spinTags,
+        tagMatch: spinTagMatch,
+        favoritesOnly: spinFavoritesOnly,
+      }),
+    });
 
     if (!res.ok) {
       setShakingWeek(false);
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not fill the rest of the week.");
+      showToast("error", await errorFrom(res, "Could not fill the rest of the week."));
       return;
     }
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     await minAnimationElapsed(startedAt);
     setShakingWeek(false);
 
     const filled: number = (data.filledDates ?? []).length;
     if (filled > 0) {
-      setReveal(
-        `Shaken out ${filled} meal${filled === 1 ? "" : "s"} through Saturday.`
-      );
+      showToast("success", `Shaken out ${filled} meal${filled === 1 ? "" : "s"} through Saturday.`);
     }
-    if (data.note) setInfo(data.note);
-    await fetchLatestDays();
-    router.refresh();
+    if (data.note) showToast("info", data.note);
+    await refreshPlan();
   }
 
   function openSlotEditor(day: PlanDayData, mealType: MealType) {
     if (!isEditable) return;
     // Past days are read-only; the server refuses too.
     if (day.date < today) return;
+    picker.load();
     setEditingSlot({
       date: day.date,
       dayOfWeek: day.dayOfWeek,
@@ -538,38 +461,30 @@ export default function PlanView({
    */
   async function moveEntry(entryId: string, toDate: string, toMealType: MealType): Promise<boolean> {
     if (!isEditable || toDate < today) return false;
-    setError(null);
-    setInfo(null);
+    clearToasts();
     setMoving(true);
-    try {
-      const res = await fetch("/api/plan/move", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entryId,
-          toDate,
-          toMealType,
-          scope,
-          userId: scope === "private" ? requestedUserId : undefined,
-        }),
-      });
+    const res = await apiFetch("/api/plan/move", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entryId,
+        toDate,
+        toMealType,
+        scope,
+        userId: scope === "private" ? requestedUserId : undefined,
+      }),
+    });
+    if (res.ok) {
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Couldn't move that meal.");
-        // The plan may have changed under us (that's usually why a move
-        // fails), so show what is actually there now.
-        await refreshPlan();
-        return false;
-      }
-      if (data.moved) setInfo(`Moved ${data.label} to ${slotLabel(toDate, toMealType)}.`);
-      await refreshPlan();
-      return true;
-    } catch {
-      setError("Could not reach the server. Please try again.");
-      return false;
-    } finally {
-      setMoving(false);
+      if (data.moved) showToast("success", `Moved ${data.label} to ${slotLabel(toDate, toMealType)}.`);
+    } else {
+      showToast("error", await errorFrom(res, "Couldn't move that meal."));
     }
+    // After a refusal too: the plan changing under us is usually why a move
+    // fails, so show what is actually there now.
+    if (!wasUnreachable(res)) await refreshPlan();
+    setMoving(false);
+    return res.ok;
   }
 
   function openRating(day: PlanDayData, planned: PlannedRecipeData) {
@@ -635,7 +550,7 @@ export default function PlanView({
     // Picking a recipe by double-click means recipes, whatever was typed.
     const note = recipeIdsOverride ? "" : editingSlot.note.trim();
     setSavingSlot(true);
-    const res = await fetch("/api/plan", {
+    const res = await apiFetch("/api/plan", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -652,35 +567,13 @@ export default function PlanView({
       setEditingSlot(null);
       await refreshPlan();
     } else {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not update this slot.");
+      // The picker stays open with the choices in it, so Save can be tried again.
+      showToast("error", await errorFrom(res, "Could not update this slot."));
     }
   }
 
-
   return (
     <div>
-      {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-      {info && (
-        <Alert variant="info" dismissible onClose={() => setInfo(null)}>
-          {info}
-        </Alert>
-      )}
-      {reveal && (
-        <Alert
-          variant="success"
-          className="jar-reveal"
-          dismissible
-          onClose={() => setReveal(null)}
-        >
-          {reveal}
-        </Alert>
-      )}
-
       <Nav
         variant="tabs"
         activeKey={scope}
@@ -740,12 +633,13 @@ export default function PlanView({
           today,
           isEditable,
           days,
-          recipePoolByMeal,
+          plannedRecipes,
+          warmPicker: picker.load,
           openSlotEditor,
           selectedMeals,
           toggleMeal,
-        includeDessert,
-        setIncludeDessert,
+          includeDessert,
+          setIncludeDessert,
           overwriteWeek,
           setOverwriteWeek,
           spinTags,
@@ -773,11 +667,7 @@ export default function PlanView({
           moving,
           openRating,
           refreshPlan,
-          showMessage: (kind, text) => {
-            if (kind === "error") setError(text);
-            else if (kind === "success") setReveal(text);
-            else setInfo(text);
-          },
+          showMessage: (kind, text) => void showToast(kind, text),
         }}
       >
         <PlanDashboard initialLayout={dashboardLayout} />
@@ -811,7 +701,7 @@ export default function PlanView({
           <Button variant="secondary" onClick={() => setConfirmReplaceToday(false)}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => handleCrunchToday(true)}>
+          <Button variant="danger" disabled={crunchingToday} onClick={() => handleCrunchToday(true)}>
             Replace
           </Button>
         </Modal.Footer>
@@ -832,7 +722,10 @@ export default function PlanView({
               }`
             : ""
         }
-        pool={editingSlot ? recipePoolByMeal[editingSlot.mealType] ?? [] : []}
+        recipes={picker.recipes}
+        recipesError={picker.error}
+        onRetryRecipes={picker.load}
+        savedNames={editingSaved?.recipes.map((p) => p.recipe) ?? []}
         selectedIds={editingSlot?.recipeIds ?? []}
         chips={pickerChips}
         saving={savingSlot}

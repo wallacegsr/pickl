@@ -1,9 +1,9 @@
-# The fast checks: types, and every palette's contrast.
+# The fast checks: types, tests, lint, and every palette's contrast.
 #
 # Deliberately not a build. The container workflow already builds on every push
 # to main and on tags, and repeating `next build` here would roughly triple the
 # runtime of the check that is supposed to give quick feedback. What is here
-# instead is the pair of things nothing else covers — the type checker, and the
+# instead is what nothing else covers — the type checker, the tests, and the
 # contrast script, which is the sort of check that quietly stops being run the
 # moment it is only a command in a README.
 name: Checks
@@ -51,6 +51,12 @@ jobs:
 
       - name: Type check
         run: npx tsc --noEmit
+
+      - name: Tests
+        # Node's own test runner. They use throwaway databases, so nothing has
+        # to be set up first.
+        if: ${{ !cancelled() }}
+        run: npm test
 
       - name: Palette contrast
         # Runs even when the type check failed, so one failure does not hide

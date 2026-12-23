@@ -7,7 +7,7 @@ import { getSuggestion, viewSuggestion } from "@/lib/suggestions";
 import { viewerToday } from "@/lib/viewerToday";
 import SuggestionReview from "@/components/plan/SuggestionReview";
 
-export const metadata = { title: "Suggested meals · Pickl" };
+export const metadata = { title: "Suggested meals" };
 
 /**
  * An assistant's suggestion, to accept in whole or part or to turn down.

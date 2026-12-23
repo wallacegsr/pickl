@@ -6,6 +6,8 @@ import { resolvePlanContext, type PlanContext } from "@/lib/planContext";
 import { viewerTimeZone, viewerToday } from "@/lib/viewerToday";
 import { minutesInTimeZone, nextMealToCook } from "@/lib/nextMealToCook";
 
+export const metadata = { title: "Cook" };
+
 /**
  * /cook — the phone bar's Cook button.
  *

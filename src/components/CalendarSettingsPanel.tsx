@@ -6,6 +6,10 @@ import type {
   CalendarPanelState,
   CalendarTargetState,
 } from "@/lib/calendar/panelState";
+import { apiFetch, errorFrom } from "@/lib/apiFetch";
+
+/** These wait on someone else's calendar server, which can be slow and still fine. */
+const CALENDAR_TIMEOUT_MS = 60_000;
 
 /**
  * Preferences → Calendars.
@@ -138,7 +142,7 @@ export default function CalendarSettingsPanel({
   const [showHints, setShowHints] = useState(false);
 
   const loadGoogleCalendars = useCallback(async () => {
-    const res = await fetch("/api/calendar/calendars");
+    const res = await apiFetch("/api/calendar/calendars", { timeoutMs: CALENDAR_TIMEOUT_MS });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setCalendarsError(data.error || "Could not load your Google calendars.");
@@ -159,7 +163,7 @@ export default function CalendarSettingsPanel({
   }, []);
 
   const loadCaldavCalendars = useCallback(async () => {
-    const res = await fetch("/api/calendar/caldav/calendars");
+    const res = await apiFetch("/api/calendar/caldav/calendars", { timeoutMs: CALENDAR_TIMEOUT_MS });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setCalendarsError(data.error || "Could not load your CalDAV calendars.");
@@ -208,7 +212,7 @@ export default function CalendarSettingsPanel({
   }
 
   async function refreshState() {
-    const res = await fetch("/api/calendar/targets");
+    const res = await apiFetch("/api/calendar/targets");
     if (res.ok) setState(await res.json());
   }
 
@@ -237,7 +241,7 @@ export default function CalendarSettingsPanel({
     setError(null);
     setMessage(null);
 
-    const res = await fetch("/api/calendar/targets", {
+    const res = await apiFetch("/api/calendar/targets", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -268,7 +272,8 @@ export default function CalendarSettingsPanel({
     setSyncingScope(scope);
     setError(null);
     setMessage(null);
-    const res = await fetch("/api/calendar/targets/sync", {
+    const res = await apiFetch("/api/calendar/targets/sync", {
+      timeoutMs: CALENDAR_TIMEOUT_MS,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ scope }),
@@ -294,7 +299,8 @@ export default function CalendarSettingsPanel({
     setError(null);
     setMessage(null);
 
-    const res = await fetch("/api/calendar/caldav/connect", {
+    const res = await apiFetch("/api/calendar/caldav/connect", {
+      timeoutMs: CALENDAR_TIMEOUT_MS,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ serverUrl, username, password }),
@@ -339,16 +345,16 @@ export default function CalendarSettingsPanel({
     setMessage(null);
     setState((prev) => ({ ...prev, overlayEnabled: enabled }));
 
-    const res = await fetch("/api/calendar/overlay/preference", {
+    const res = await apiFetch("/api/calendar/overlay/preference", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled }),
-    }).catch(() => null);
+    });
     setSavingOverlay(false);
 
-    if (!res || !res.ok) {
+    if (!res.ok) {
       setState((prev) => ({ ...prev, overlayEnabled: !enabled }));
-      setError("Could not save that setting.");
+      setError(await errorFrom(res, "Could not save that setting."));
       return;
     }
     setMessage(
@@ -362,25 +368,27 @@ export default function CalendarSettingsPanel({
     const which = showDisconnect;
     if (!which) return;
     setDisconnecting(true);
-    const res = await fetch(
+    const res = await apiFetch(
       which === "google"
         ? "/api/calendar/google/disconnect"
         : "/api/calendar/caldav/disconnect",
-      { method: "POST" }
+      { method: "POST", timeoutMs: CALENDAR_TIMEOUT_MS }
     );
     const data = await res.json().catch(() => ({}));
     setDisconnecting(false);
     setShowDisconnect(null);
+    if (!res.ok) {
+      // Still connected, as far as anyone knows: keep showing it that way.
+      setError(data.error || "Could not disconnect.");
+      await refreshState();
+      return;
+    }
     if (which === "google") setGoogleCalendars(null);
     else {
       setCaldavCalendars(null);
       setPassword("");
     }
     await refreshState();
-    if (!res.ok) {
-      setError(data.error || "Could not disconnect.");
-      return;
-    }
     setMessage(data.message || "Calendar disconnected.");
   }
 

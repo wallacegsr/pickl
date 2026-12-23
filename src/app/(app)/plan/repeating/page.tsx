@@ -9,9 +9,10 @@ import { resolvePlanContext } from "@/lib/planContext";
 import { householdToday } from "@/lib/householdTime";
 import { listRules, viewRules } from "@/lib/recurring";
 import { listVisibleTags } from "@/lib/tags";
+import { byName, compareNames } from "@/lib/nameOrder";
 import RepeatingMeals from "@/components/plan/RepeatingMeals";
 
-export const metadata = { title: "Repeating meals · Pickl" };
+export const metadata = { title: "Repeating meals" };
 
 /**
  * Repeating meals for one calendar — "Pizza on Fridays". Reached from the
@@ -48,11 +49,11 @@ export default async function RepeatingMealsPage(props: {
       (r) => r.visibility === "shared" || (scope === "private" && r.ownerUserId === userId)
     )
     .map((r) => ({ id: r.id, name: r.name, mealTypes: parseRecipeMealTypes(r.mealType) }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    .sort(byName);
 
   const tagNames = listVisibleTags(session.user)
     .map((t) => t.name)
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    .sort(compareNames);
 
   let ownerName: string | null = null;
   if (scope === "private" && userId !== session.user.id && isAdmin(session.user)) {

@@ -20,11 +20,11 @@ narrow right column for what you consult while planning it:
   Calendar events        (full width)
 ```
 
-Shaking sits directly above the grid it fills in. Default widget heights are
-measured against real content rather than guessed, so nothing starts with a
-lap of empty space — the shopping list is the deliberate exception, since a
-full week of ingredients would otherwise push everything else off screen, so
-it scrolls instead.
+Shaking sits directly above the grid it fills in. Until someone arranges the
+board, those are columns that flow: every widget is as tall as its content and
+only the page scrolls. The heights in the registry are where **Edit layout**
+starts from. On a board someone has arranged, their sizes are kept, and a
+widget smaller than its content scrolls inside.
 
 **Export lives in the Meal plan widget**, in its **This week** menu at the
 right of the widget's title, with **Copy last week** and **Saved weeks**. All
@@ -61,8 +61,10 @@ views over the page's data, not independent fetchers.
 
 Drag the divider on any column header to change its width. A drag grows the
 column on its left and shrinks the one on its right by the same amount, so the
-table's overall width never moves and the columns further right stay where
-they are. Nothing can be dragged below 72px.
+columns further right stay where they are. Nothing can be dragged below 72px.
+The table always fills its widget: a dragged width is kept as a share of the
+table, so the columns still fit in a narrower window or while the board is
+being arranged.
 
 Double-click a divider — or focus one and press Enter — to put every column
 back to its default. The dividers are keyboard operable: Tab to one, then
@@ -73,8 +75,7 @@ The right column width depends on how wide the window is, so a value synced
 from a desktop to a phone would be actively wrong. They are also stored
 separately per column set, since turning the calendar overlay on adds a fifth
 column and widths chosen for four should not be reinterpreted as widths for
-five. Handles are hidden below the mobile breakpoint, where the table scrolls
-horizontally instead.
+five. A phone has no handles, because the table is an agenda there.
 
 ### Add, hide, reorder
 
@@ -92,7 +93,8 @@ Drag-and-drop is never the only way to work the board. Every widget's header
 carries **↑** and **↓** buttons that swap it with its neighbour in reading
 order, so the whole dashboard is operable from the keyboard; each widget is
 also a labelled `role="region"` landmark. Dragging (by the title bar) and
-resizing (by the bottom-right corner) are conveniences on top.
+resizing (by the bottom-right corner) are conveniences on top, and both work
+only while **Edit layout** is open, so a widget can't be moved by accident.
 
 ### How layouts persist
 
@@ -155,23 +157,43 @@ with its default the way `reconcileLayout()` stores it, minimums applied, so a
 default that is clamped on load still counts as the default. The page then
 scrolls to today's card.
 
-### No flash on load
+### One board, drawn once
 
-`react-grid-layout` is client-only and is loaded with
-`dynamic(..., { ssr: false })`. Rather than leaving a hole (or a spinner)
-until that chunk arrives, the server renders the *same* board from the same
-saved geometry using plain CSS `calc()` — transcribing react-grid-layout's
-own width formula, so no measurement is needed and the grid swaps in on top
-of an already-correct picture. The same markup collapses to the stacked
-list at narrow widths via a media query, so the phone rendering is correct
-before hydration too. The server markup stays in desktop reading order and
-carries each widget's phone position as a `--pickl-phone-order` custom
-property, which a phone-only `order` rule applies; once hydrated, the stacked
-list renders in phone order itself.
+What you look at is plain HTML and CSS (`DashboardBoard.tsx`), the same from
+the server's first paint onwards: columns for the default arrangement, or each
+widget placed by `calc()` over the saved geometry for an arranged one. Nothing
+is measured and nothing is swapped in later, so each widget mounts, and fetches
+what it needs, once. A phone's order comes from a `--pickl-phone-order` custom
+property that only a phone's `order` rule reads.
 
-The grid's chunk is about **17.6 kB gzipped** and is fetched only after the
-dashboard mounts, and only at desktop widths — it is not part of `/plan`'s
-initial JS.
+`react-grid-layout` (about 23 kB gzipped) is what drags the boxes about, and it
+is downloaded when someone opens **Edit layout**. A phone never fetches it.
+
+### What the plan page sends
+
+The page carries the week, and the ingredients of the recipes in it, but not
+the recipe collection. The slot picker fetches that from `/api/plan/recipes`
+when a slot is about to be opened (`usePickerRecipes.ts`), so opening the plan
+or changing a meal sends the same amount with 100 recipes as with 3,000.
+
+
+## Requests, failures and messages
+
+Browser code calls the API through `apiFetch()` (`src/lib/apiFetch.ts`). A
+request that never reached the server comes back as an ordinary failed response
+with a readable message, not as an exception, so one `if (!res.ok)` covers a
+refusal and a lost connection alike. `errorFrom()` reads the message out.
+
+Results that have no place of their own on the page go to `showToast()`
+(`src/lib/toast.ts`), which is drawn over whatever is on screen, open sheets
+included.
+
+`src/proxy.ts` runs ahead of pages and API routes. It refuses a write that the
+browser says came from another origin (`src/lib/requestGuards.ts`), and gives
+each page a Content-Security-Policy with a fresh script nonce. An inline
+`<script>` needs that nonce or the browser won't run it. The bulk recipe import
+is left out of the proxy, because Next holds at most 10 MB of a request body
+for one and an import may be 100 MB; that route makes the origin check itself.
 
 
 ## How migrations work
@@ -187,7 +209,9 @@ Migrations are applied in two places, both idempotent:
    opens the SQLite file (creating the `./data` directory if needed) and
    runs any pending migrations from `./drizzle` before handing back the
    Drizzle client. This means a fresh `npm run dev` or a fresh container
-   start always has an up-to-date schema without a manual step.
+   start always has an up-to-date schema without a manual step. If one fails,
+   the database is left as it was and Pickl stops answering with the reason in
+   its log, rather than running new code against old tables.
 2. **Explicitly via a script** — `npm run db:migrate` (`scripts/migrate.mjs`)
    does the same thing standalone, and is what the Docker image runs before
    starting the server (`scripts/start.js` runs the migration script, then
@@ -213,11 +237,14 @@ src/
     (app)/                 Authenticated pages (plan, recipes, admin, reports) — protected via a server layout
     api/                   Route handlers (auth, recipes, plan, export, admin, reports)
     login/, signup/        Public auth pages
+  proxy.ts                 Runs before pages and API routes: origin check, page CSP
   components/               React (mostly client) components: forms, navbar, plan view, shopping
                               list panel, theme toggle, admin table, reports view
     ui/                      The shared pieces every screen is built from: Sheet (a bottom sheet
                               on a phone, a dialog at a desk), ListRow, Chip
     plan/                    The dashboard: widgets, PlanContext, the slot picker sheet
+    auth/                    The sign-in and sign-up forms
+    nav/                     Sidebar, bottom bar and account menu
     recipes/                 Recipe tiles and table, filters, the bulk confirmation, photos
   db/                        Drizzle schema + the shared DB client/migration runner
   lib/                       Auth config, validators, mail (SMTP, DB settings + env fallback),
@@ -234,9 +261,24 @@ src/
                               scope+userId resolution), audit.ts (audit_log writer), reports.ts,
                               recipeQuery.ts (the Recipes page's search/filter/sort/paging, in SQL),
                               viewerToday.ts (today in the viewer's own time zone),
-                              favorites.ts, pickerChips.ts
+                              favorites.ts, pickerChips.ts,
+                              twoFactor.ts + totp.ts + qr.ts (two-factor sign-in),
+                              loginLimits.ts (how many wrong guesses, and whose),
+                              nameOrder.ts (the one alphabetical order)
+  test/                      The throwaway database the tests run against
   types/                     Ambient type augmentation (NextAuth session)
-scripts/                    migrate.mjs (migration runner), start.js (container entrypoint), seed.ts
+scripts/                    migrate.mjs (migration runner), start.js (container entrypoint), seed.ts,
+                              reset-two-factor.mjs (for someone who lost their phone and codes)
 drizzle/                    Generated SQL migrations (drizzle-kit)
 ```
 
+
+## Tests
+
+`npm test` runs every `*.test.ts` under `src/` with Node's own test runner, in
+a few seconds and with nothing to set up. They cover what is easy to get subtly
+wrong: ingredient parsing, shopping totals, repeating meals, the shake, sign-in
+limits, two-factor codes, the origin check and failed migrations. A test that
+needs a database imports `src/test/database.ts` first, which gives that file a
+migrated one of its own in a temporary folder. They run on every push
+(`.github/workflows/checks.yml`).

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import {
   DEFAULT_PALETTE,
@@ -13,7 +14,8 @@ import "@/styles/pickl-bootstrap.scss";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pickl",
+  // A page gives its own name and gets "Name · Pickl".
+  title: { default: "Pickl", template: "%s · Pickl" },
   description: "Out of the pickle, onto the plate.",
   icons: {
     icon: "/icon.svg",
@@ -112,11 +114,17 @@ const paletteInitScript = `
 })();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Without it the browser refuses the scripts below; see src/proxy.ts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // suppressHydrationWarning on each: browsers hide a nonce once it's read.
+  const inline = (script: string) => (
+    <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: script }} />
+  );
   return (
     <html
       lang="en"
@@ -135,9 +143,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-        <script dangerouslySetInnerHTML={{ __html: sidebarInitScript }} />
-        <script dangerouslySetInnerHTML={{ __html: paletteInitScript }} />
+        {inline(themeInitScript)}
+        {inline(sidebarInitScript)}
+        {inline(paletteInitScript)}
       </head>
       <body>
         <ServiceWorkerRegistrar />

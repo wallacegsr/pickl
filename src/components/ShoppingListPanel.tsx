@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, ButtonGroup, Card, Form, ToggleButton } from "react-bootstrap";
+import { Button, ButtonGroup, Card, Form, ToggleButton } from "react-bootstrap";
 import { ClipboardCopy, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import type { MealType, Scope } from "@/db/schema";
 import type { AisleId } from "@/lib/aisles";
@@ -32,6 +32,8 @@ import OverflowMenu from "@/components/ui/OverflowMenu";
 // Global, but only this panel (and what it renders) uses it; imported here so
 // the shopping list's look travels with the shopping list.
 import "@/styles/ui-shopping.css";
+import { apiFetch, errorFrom } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 export interface ShoppingListIngredientData {
   ingredientText: string;
@@ -137,8 +139,6 @@ export default function ShoppingListPanel({
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<ViewMode>("today");
   const [view, setView] = useShoppingView();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [stapleBusy, setStapleBusy] = useState(false);
   const [aisleTarget, setAisleTarget] = useState<CombinedShoppingItem | null>(null);
@@ -241,12 +241,11 @@ export default function ShoppingListPanel({
     ingredientText: string,
     nextOnHand: boolean
   ) {
-    setError(null);
     const id = lineId(date, mealType, recipeId, ingredientText);
     // Optimistic update.
     setLineStates(new Map([[id, nextOnHand]]));
 
-    const res = await fetch("/api/shopping-list", {
+    const res = await apiFetch("/api/shopping-list", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -263,8 +262,7 @@ export default function ShoppingListPanel({
     if (!res.ok) {
       // Revert on failure.
       setLineStates(new Map([[id, !nextOnHand]]));
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not update this item.");
+      showToast("error", await errorFrom(res, "Could not update this item."));
     }
   }
 
@@ -274,7 +272,6 @@ export default function ShoppingListPanel({
    * opposite, since some may already have been ticked on their own.
    */
   async function toggleCombined(item: CombinedShoppingItem, nextOnHand: boolean) {
-    setError(null);
     const lines = new Map<string, boolean>();
     const extraStates = new Map<string, boolean>();
     const body = {
@@ -293,7 +290,7 @@ export default function ShoppingListPanel({
     setLineStates(new Map([...lines.keys()].map((k) => [k, nextOnHand])));
     setExtraStates(new Map([...extraStates.keys()].map((k) => [k, nextOnHand])));
 
-    const res = await fetch("/api/shopping-list/bulk", {
+    const res = await apiFetch("/api/shopping-list/bulk", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -306,8 +303,7 @@ export default function ShoppingListPanel({
     if (!res.ok) {
       setLineStates(lines);
       setExtraStates(extraStates);
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not update this item.");
+      showToast("error", await errorFrom(res, "Could not update this item."));
     }
   }
 
@@ -322,9 +318,8 @@ export default function ShoppingListPanel({
     e.preventDefault();
     const text = newExtra.trim();
     if (!text) return;
-    setError(null);
     setAdding(true);
-    const res = await fetch("/api/shopping-list/extras", {
+    const res = await apiFetch("/api/shopping-list/extras", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -335,57 +330,51 @@ export default function ShoppingListPanel({
       }),
     });
     setAdding(false);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data.error || "Could not add that.");
+    const added = res.ok ? ((await res.json().catch(() => null)) as ShoppingExtraData | null) : null;
+    if (!added) {
+      // What was typed stays in the box, ready to be sent again.
+      showToast("error", await errorFrom(res, "Could not add that."));
       return;
     }
-    setExtras((prev) => [...prev, data as ShoppingExtraData]);
+    setExtras((prev) => [...prev, added]);
     setNewExtra("");
   }
 
   async function toggleExtra(id: string, onHand: boolean) {
-    setError(null);
     const flip = (value: boolean) =>
       setExtras((prev) => prev.map((x) => (x.id === id ? { ...x, onHand: value } : x)));
     flip(onHand);
-    const res = await fetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
+    const res = await apiFetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ onHand }),
     });
     if (!res.ok) {
       flip(!onHand);
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not update this item.");
+      showToast("error", await errorFrom(res, "Could not update this item."));
     }
   }
 
   async function removeExtra(id: string) {
-    setError(null);
-    const res = await fetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
+    const res = await apiFetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
       method: "DELETE",
     });
     if (!res.ok && res.status !== 404) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not remove this item.");
+      showToast("error", await errorFrom(res, "Could not remove this item."));
       return;
     }
     setExtras((prev) => prev.filter((x) => x.id !== id));
   }
 
   async function removeStaple(staple: StapleLike) {
-    setError(null);
     setStapleBusy(true);
-    const res = await fetch(`/api/pantry-staples/${encodeURIComponent(staple.id)}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/pantry-staples/${encodeURIComponent(staple.id)}`, { method: "DELETE" });
     setStapleBusy(false);
     if (!res.ok && res.status !== 404) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not remove that.");
+      showToast("error", await errorFrom(res, "Could not remove that."));
       return;
     }
     setStaples((prev) => prev.filter((s) => s.id !== staple.id));
-    setNotice(null);
   }
 
   /**
@@ -394,31 +383,29 @@ export default function ShoppingListPanel({
    * every line it covered comes back as it was (staples never write ticks).
    */
   async function addStaple(name: string): Promise<boolean> {
-    setError(null);
     setStapleBusy(true);
-    const res = await fetch("/api/pantry-staples", {
+    const res = await apiFetch("/api/pantry-staples", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
     setStapleBusy(false);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data.error || "Could not add that.");
+    const staple = res.ok ? ((await res.json().catch(() => null)) as StapleLike | null) : null;
+    if (!staple) {
+      showToast("error", await errorFrom(res, "Could not add that."));
       return false;
     }
-    const staple = data as StapleLike;
     setStaples((prev) => (prev.some((s) => s.id === staple.id) ? prev : [...prev, staple]));
-    setNotice(
-      res.status === 201
-        ? {
-            // "Eggs is" reads wrong and so does "olive oil are"; a colon
-            // needs neither.
-            text: `Always in the cupboard now: ${staple.name}. That's for everyone in your household.`,
-            undo: () => void removeStaple(staple),
-          }
-        : { text: `${staple.name} is already one of your cupboard staples.` }
-    );
+    if (res.status === 201) {
+      // "Eggs is" reads wrong and so does "olive oil are"; a colon needs neither.
+      showToast(
+        "success",
+        `Always in the cupboard now: ${staple.name}. That's for everyone in your household.`,
+        { label: "Undo", run: () => void removeStaple(staple) }
+      );
+    } else {
+      showToast("info", `${staple.name} is already one of your cupboard staples.`);
+    }
     return true;
   }
 
@@ -428,22 +415,20 @@ export default function ShoppingListPanel({
   }
 
   async function moveAisle(item: CombinedShoppingItem, aisle: AisleId | null) {
-    setError(null);
     setAisleBusy(true);
     const res =
       aisle === null
-        ? await fetch(`/api/shopping-list/aisles?${new URLSearchParams({ foodKey: item.foodKey })}`, {
+        ? await apiFetch(`/api/shopping-list/aisles?${new URLSearchParams({ foodKey: item.foodKey })}`, {
             method: "DELETE",
           })
-        : await fetch("/api/shopping-list/aisles", {
+        : await apiFetch("/api/shopping-list/aisles", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ foodKey: item.foodKey, aisle }),
           });
     setAisleBusy(false);
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not move that.");
+      showToast("error", await errorFrom(res, "Could not move that."));
       return;
     }
     setAisleCorrections((prev) => {
@@ -579,22 +564,6 @@ export default function ShoppingListPanel({
           <span className="text-danger">Could not copy — your browser may block clipboard access here.</span>
         )}
       </div>
-
-      {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-      {notice && (
-        <Alert variant="success" dismissible onClose={() => setNotice(null)} className="py-2">
-          <span className="me-2">{notice.text}</span>
-          {notice.undo && (
-            <Button variant="link" size="sm" className="p-0 align-baseline" onClick={notice.undo} disabled={stapleBusy}>
-              Undo
-            </Button>
-          )}
-        </Alert>
-      )}
 
       {/* At the top, where a list app keeps it: adding is the one thing done
           to the whole list. What is added lands in its aisle (Combined) or

@@ -19,6 +19,7 @@ import {
   setPalette,
   type Palette,
 } from "@/lib/palette";
+import { apiFetch } from "@/lib/apiFetch";
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   { value: "light", label: "Light", hint: "Always use the light theme." },
@@ -125,13 +126,13 @@ export default function AppearanceSettingsPanel({
   async function saveChips(tags: string[]) {
     setSavingChips(true);
     setChipNotice(null);
-    const res = await fetch("/api/preferences/picker-chips", {
+    const res = await apiFetch("/api/preferences/picker-chips", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tags }),
-    }).catch(() => null);
+    });
     setSavingChips(false);
-    if (!res || !res.ok) {
+    if (!res.ok) {
       setChipNotice("Could not save that.");
       return;
     }

@@ -82,6 +82,14 @@ export type AuditAction =
   // actually found, so the log never records guesses at other addresses.
   | "password_reset_request"
   | "password_reset"
+  // Two-factor sign-in turned on or off, new recovery codes made, and a
+  // recovery code spent to sign in. `notes` never carries a code or secret.
+  | "two_factor_enable"
+  | "two_factor_disable"
+  | "two_factor_recovery_codes"
+  | "two_factor_recovery_used"
+  // The operator opening or closing sign-up for the whole deployment.
+  | "signup_settings"
   | "theme_change"
   // API tokens (/preferences → API tokens). `notes` names the token and its
   // scope, never the token itself. Changes made WITH a token keep their own

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { Button, ButtonGroup, CloseButton, Form } from "react-bootstrap";
+import { Button, ButtonGroup } from "react-bootstrap";
 import { tagKey } from "@/lib/tagNames";
 
 /** Suggestions shown at once. Typing narrows; nobody scrolls a hundred tags. */
@@ -100,18 +100,20 @@ export default function SpinTagPicker({
         onClick={() => inputRef.current?.focus()}
       >
         {selected.map((tag) => (
-          <span key={tagKey(tag)} className="badge text-bg-secondary d-inline-flex align-items-center gap-1 fw-normal">
+          <span key={tagKey(tag)} className="pickl-tag pickl-tag-pill">
             {tag}
-            <span className="opacity-75">({countOf(tag)})</span>
-            <CloseButton
-              variant="white"
+            <span className="text-body-secondary">({countOf(tag)})</span>
+            <button
+              type="button"
+              className="pickl-tag-pill-remove"
               aria-label={`Remove ${tag}`}
-              style={{ fontSize: "0.55rem" }}
               onClick={(e) => {
                 e.stopPropagation();
                 remove(tag);
               }}
-            />
+            >
+              ×
+            </button>
           </span>
         ))}
         <input

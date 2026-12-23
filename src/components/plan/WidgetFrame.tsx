@@ -27,11 +27,6 @@ export const WIDGET_COMPONENTS: Record<WidgetId, () => JSX.Element> = {
 };
 
 /**
- * Optional pinned footers, id → component. A footer renders as a Card.Footer
- * outside the scrolling body, so it stays visible however long the content is.
- * Widgets without an entry simply have no footer.
- */
-/**
  * Controls that sit at the right of a widget's title, outside its scrolling
  * body, so they stay put however long the content. Hidden while the layout is
  * being edited, when the header holds the move and hide buttons instead.
@@ -48,21 +43,21 @@ export interface WidgetFrameProps {
    * never the only route: everything the mouse can do to the board can be
    * done from these buttons and the Add menu.
    */
-  editing: boolean;
+  editing?: boolean;
   /** False for the first/last widget in reading order. */
   canMoveUp?: boolean;
   canMoveDown?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onRemove?: () => void;
-  /** Desktop only: the header doubles as the drag handle. */
+  /** While editing the layout: the header doubles as the drag handle. */
   draggable?: boolean;
   children?: ReactNode;
 }
 
 /**
- * The card around every widget: an accessible name, a title bar that doubles
- * as the drag handle on desktop, and the edit-mode controls.
+ * The card around every widget: an accessible name and a title bar, which in
+ * edit mode is the drag handle and holds the move and hide buttons.
  *
  * `role="region"` + `aria-label` is what puts each widget in a screen
  * reader's landmark list, so the board is navigable without ever knowing it
@@ -70,7 +65,7 @@ export interface WidgetFrameProps {
  */
 export default function WidgetFrame({
   id,
-  editing,
+  editing = false,
   canMoveUp = false,
   canMoveDown = false,
   onMoveUp,

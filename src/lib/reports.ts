@@ -12,7 +12,7 @@ import {
   type Scope,
 } from "@/db/schema";
 import { householdScope, isAdmin, type SessionUser } from "@/lib/permissions";
-import { parseDateString, getSundayOfWeek, toDateString, todayDateString } from "@/lib/dates";
+import { parseDateString, todayDateString } from "@/lib/dates";
 
 import { getTagsForRecipes } from "@/lib/tags";
 import { csvField } from "@/lib/csv";

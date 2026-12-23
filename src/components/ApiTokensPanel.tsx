@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Alert, Button, Form, InputGroup, Table } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 export interface ApiTokenRow {
   id: string;
@@ -64,16 +66,14 @@ export default function ApiTokensPanel({
   const [expires, setExpires] = useState<"" | "30" | "90" | "365">("");
   const [created, setCreated] = useState<{ value: string; scope: ApiTokenRow["scope"]; name: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(null);
     setCreated(null);
     setCopied(false);
-    const res = await fetch("/api/preferences/api-tokens", {
+    const res = await apiFetch("/api/preferences/api-tokens", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, scope, expiresInDays: expires ? Number(expires) : null }),
@@ -81,7 +81,7 @@ export default function ApiTokensPanel({
     setBusy(false);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error || "Could not create the token.");
+      showToast("error", data.error || "Could not create the token.");
       return;
     }
     setTokens((prev) => [data.summary as ApiTokenRow, ...prev]);
@@ -90,13 +90,12 @@ export default function ApiTokensPanel({
 
   async function revoke(token: ApiTokenRow) {
     if (!window.confirm(`Revoke "${token.name}"? Anything using it stops working straight away.`)) return;
-    setError(null);
-    const res = await fetch(`/api/preferences/api-tokens/${encodeURIComponent(token.id)}`, {
+    const res = await apiFetch(`/api/preferences/api-tokens/${encodeURIComponent(token.id)}`, {
       method: "DELETE",
     });
     if (!res.ok && res.status !== 404) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error || "Could not revoke the token.");
+      showToast("error", data.error || "Could not revoke the token.");
       return;
     }
     setTokens((prev) => prev.filter((t) => t.id !== token.id));
@@ -131,11 +130,6 @@ export default function ApiTokensPanel({
         </Alert>
       )}
 
-      {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
 
       {created && (
         <Alert variant="success">

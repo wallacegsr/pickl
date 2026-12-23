@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 export interface ProfileSettingsInitial {
   name: string;
@@ -50,7 +51,7 @@ export default function ProfileSettingsPanel({
     setNameError(null);
     setNameSuccess(null);
 
-    const res = await fetch("/api/preferences/profile", {
+    const res = await apiFetch("/api/preferences/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
@@ -73,7 +74,7 @@ export default function ProfileSettingsPanel({
     setEmailError(null);
     setEmailSuccess(null);
 
-    const res = await fetch("/api/preferences/email", {
+    const res = await apiFetch("/api/preferences/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, currentPassword }),
@@ -96,7 +97,7 @@ export default function ProfileSettingsPanel({
     setEmailError(null);
     setEmailSuccess(null);
 
-    const res = await fetch("/api/preferences/email", { method: "DELETE" });
+    const res = await apiFetch("/api/preferences/email", { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     setSavingEmail(false);
 

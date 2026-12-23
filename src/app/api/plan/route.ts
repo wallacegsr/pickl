@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { planEntrySchema } from "@/lib/validators";
 import { getWeekPlan, normalizePlanNote, setPlanEntry } from "@/lib/plan";
-import { attachMyCooks } from "@/lib/planRatings";
+import { attachMyCooks, forPlanGrid } from "@/lib/planRatings";
 import { viewerToday } from "@/lib/viewerToday";
 import { getWeekDays } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     week,
     scope: resolved.context.scope,
     userId: resolved.context.userId || null,
-    days: plan,
+    days: forPlanGrid(plan),
   });
 }
 

@@ -6,6 +6,8 @@ import { listVisibleTags } from "@/lib/tags";
 import { parseRecipeQuery, queryRecipes, type RecipePage } from "@/lib/recipeQuery";
 import { TagIcon } from "@/components/nav/icons";
 
+export const metadata = { title: "Recipes" };
+
 export default async function RecipesPage(
   props: {
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -30,10 +32,18 @@ export default async function RecipesPage(
     <div>
       <div className="d-flex align-items-center justify-content-between gap-2 mb-4">
         <h2 className="mb-0">The Recipe Jar</h2>
-        {/* The phone bar gave Tags' slot to Cook, so this is how a phone
-            reaches /tags. Shown at every width: it is also simply where
-            someone looking at recipes thinks to look for their tags. */}
-        <Link href="/tags" className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+        {/* Where someone looking at recipes thinks to look for their tags. On
+            a phone it is in the list's ⋯ menu, and adding a recipe, which is
+            in the toolbar at a desk, takes its place. */}
+        {(query.tab === "mine" || isAdmin(user)) && (
+          <Link href="/recipes/new" className="btn btn-primary d-md-none">
+            + Add
+          </Link>
+        )}
+        <Link
+          href="/tags"
+          className="btn btn-outline-secondary btn-sm d-none d-md-inline-flex align-items-center gap-1"
+        >
           <TagIcon size={16} />
           Tags
         </Link>

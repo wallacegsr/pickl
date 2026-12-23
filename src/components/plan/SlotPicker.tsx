@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Form } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import { StickyNote } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import ListRow, { ListRows, ListSection } from "@/components/ui/ListRow";
@@ -10,7 +10,7 @@ import { matchesRecipeSearch } from "@/lib/recipeSearch";
 import { tagKey } from "@/lib/tagNames";
 import { MAX_PLAN_NOTE_LENGTH, NOTE_PRESETS } from "@/lib/planSlots";
 import type { MealType } from "@/db/schema";
-import type { RecipeOption } from "@/components/PlanView";
+import type { RecipeOption } from "@/lib/planRecipes";
 import PlanThumb from "./PlanThumb";
 import { formatPlanDate, useBrowserLocale } from "./PlanDate";
 import { todayDateString } from "@/lib/dates";
@@ -61,14 +61,19 @@ export interface SlotPickerChips {
  * shall we have" is the actual question, and the answer is rarely the recipe
  * whose name starts with a number.
  *
- * Everything here filters the pool the page already loaded; it makes no
- * request of its own, and saving is still PlanView's job.
+ * Everything here filters the recipes it is handed, apart from asking the
+ * server which ones mention an ingredient. PlanView fetches them as the picker
+ * opens and does the saving; until they arrive a note can already be written
+ * and what is in the slot is already listed.
  */
 export default function SlotPicker({
   show,
   title,
   subtitle,
-  pool,
+  recipes,
+  recipesError,
+  onRetryRecipes,
+  savedNames,
   selectedIds,
   chips,
   saving,
@@ -87,7 +92,13 @@ export default function SlotPicker({
   show: boolean;
   title: string;
   subtitle: string;
-  pool: RecipeOption[];
+  /** Every recipe this calendar can plan, for any meal; null while they load. */
+  recipes: RecipeOption[] | null;
+  /** Why they didn't load, if they didn't. */
+  recipesError: string | null;
+  onRetryRecipes: () => void;
+  /** The names of what is saved in this slot, to show before the recipes arrive. */
+  savedNames: { id: string; name: string }[];
   selectedIds: string[];
   chips: SlotPickerChips;
   saving: boolean;
@@ -164,8 +175,18 @@ export default function SlotPicker({
     };
   }, [search]);
 
+  // This meal's recipes only: a lunch slot offers what suits lunch.
+  const pool = useMemo(
+    () => (recipes ?? []).filter((r) => !slotMealType || r.pools.includes(slotMealType)),
+    [recipes, slotMealType]
+  );
   const byId = useMemo(() => new Map(pool.map((r) => [r.id, r])), [pool]);
-  const chosen = selectedIds.map((id) => byId.get(id)).filter((r): r is RecipeOption => Boolean(r));
+  // One the pool lacks (still loading, or its meal types changed since it was
+  // planned) is shown by the name it was saved with, so it can still be removed.
+  const chosen = selectedIds.flatMap((id) => {
+    const recipe = byId.get(id) ?? savedNames.find((s) => s.id === id);
+    return recipe ? [recipe] : [];
+  });
 
   const searching = search.trim().length > 0;
   const filtering = favoritesOnly || quickOnly || tagOn.length > 0;
@@ -177,14 +198,15 @@ export default function SlotPicker({
       if (quickOnly && (r.totalMinutes == null || r.totalMinutes > QUICK_MINUTES)) return false;
       if (keys.length > 0 && !keys.every((k) => r.tags.some((t) => tagKey(t) === k))) return false;
       return (
-        matchesRecipeSearch(r, search, { name: true, tags: true, ingredients: false }) ||
+        // Ingredients are the server's half of the search; see serverHits.
+        matchesRecipeSearch({ ...r, ingredients: "" }, search, { name: true, tags: true, ingredients: false }) ||
         Boolean(serverHits?.has(r.id))
       );
     });
   }, [pool, search, favoritesOnly, quickOnly, tagOn, serverHits]);
 
   /** Chosen recipes are never hidden by a search — they must stay removable. */
-  const results = matched.filter((r) => !selectedIds.includes(r.id));
+  const results = useMemo(() => matched.filter((r) => !selectedIds.includes(r.id)), [matched, selectedIds]);
 
   const favorites = useMemo(
     () => results.filter((r) => r.isFavorite).slice(0, SUGGESTIONS),
@@ -216,16 +238,16 @@ export default function SlotPicker({
     );
   }
 
-  const row = (recipe: RecipeOption, selected: boolean) => (
+  const row = (recipe: RecipeOption | { id: string; name: string }, selected: boolean) => (
     <ListRow
       key={recipe.id}
       title={recipe.name}
       leading={
-        recipe.coverPhotoId ? (
+        "coverPhotoId" in recipe && recipe.coverPhotoId ? (
           <PlanThumb recipeId={recipe.id} photoId={recipe.coverPhotoId} size={40} />
         ) : undefined
       }
-      meta={describe(recipe, locale)}
+      meta={"pools" in recipe ? describe(recipe, locale) : undefined}
       selected={selected}
       onClick={() => toggle(recipe.id)}
     />
@@ -390,7 +412,25 @@ export default function SlotPicker({
         </p>
       )}
 
-      {matched.length === 0 && (
+      {recipes === null && (
+        <div className="pickl-sheet-note py-4" role="status">
+          {recipesError ? (
+            <>
+              {recipesError}{" "}
+              <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={onRetryRecipes}>
+                Try again
+              </button>
+            </>
+          ) : (
+            <>
+              <Spinner animation="border" size="sm" className="me-2" aria-hidden="true" />
+              Loading your recipes…
+            </>
+          )}
+        </div>
+      )}
+
+      {recipes !== null && matched.length === 0 && (
         <p className="pickl-sheet-note mb-0 py-4">
           Nothing here matches. Clear the search or the filters to see all {pool.length}.
         </p>

@@ -252,7 +252,7 @@ export function RecipeCards(props: RecipeViewProps) {
               {recipe.tags.length > 0 && (
                 <div className="pickl-rl-tags" title={recipe.tags.join(", ")}>
                   {recipe.tags.slice(0, TILE_TAGS).map((t) => (
-                    <span key={t} className="pickl-rl-tag">
+                    <span key={t} className="pickl-tag pickl-rl-tag">
                       {t}
                     </span>
                   ))}

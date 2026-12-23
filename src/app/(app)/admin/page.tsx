@@ -9,7 +9,9 @@ import { serverTimeZone } from "@/lib/householdTime";
 import AdminUserTable from "@/components/AdminUserTable";
 import HouseholdSettingsPanel from "@/components/HouseholdSettingsPanel";
 import HouseholdTable from "@/components/HouseholdTable";
+import SignupSettingsPanel from "@/components/SignupSettingsPanel";
 import SmtpSettingsPanel from "@/components/SmtpSettingsPanel";
+import { signupsClosed } from "@/lib/signupSettings";
 import GoogleOAuthSettingsPanel from "@/components/GoogleOAuthSettingsPanel";
 import SettingsLayout from "@/components/SettingsLayout";
 import {
@@ -17,7 +19,7 @@ import {
   getGoogleRedirectUri,
 } from "@/lib/calendar/googleOAuth";
 
-export const metadata = { title: "Back of House · Pickl" };
+export const metadata = { title: "Back of House" };
 
 /**
  * Back of House, which is now two pages wearing one coat.
@@ -120,7 +122,12 @@ export default async function AdminPage() {
     sections.push({
       key: "households",
       label: "Households",
-      element: <HouseholdTable initialHouseholds={listHouseholds()} />,
+      element: (
+        <>
+          <SignupSettingsPanel initialClosed={signupsClosed()} />
+          <HouseholdTable initialHouseholds={listHouseholds()} />
+        </>
+      ),
     });
     sections.push({
       key: "smtp",

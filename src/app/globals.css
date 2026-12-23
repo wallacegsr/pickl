@@ -23,23 +23,31 @@
   box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08);
 }
 
-.jar-reveal {
-  animation: reveal-fade 0.5s ease;
+/* A recipe's tag, wherever it appears: read-only here, a link on the recipe
+   page, with an × in the fields that edit tags. Filters you press to turn on
+   are .pickl-chip, outlined so they look like controls. */
+.pickl-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.09);
+  color: var(--bs-body-color);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-decoration: none;
 }
 
-@keyframes reveal-fade {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+a.pickl-tag:hover {
+  background: rgba(var(--bs-primary-rgb), 0.14);
+  color: var(--bs-primary-text-emphasis);
 }
 
-.recipe-tag-badge {
-  margin-right: 0.25rem;
+.pickl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
 }
 
 /* ---------------------------------------------------------------------------
@@ -260,8 +268,7 @@
   .jar-shake-svg,
   .jar-card,
   .crunch-pickle,
-  .crunch-bite,
-  .jar-reveal {
+  .crunch-bite {
     animation: none !important;
   }
 }
@@ -271,8 +278,7 @@
    Resizable meal-plan columns
    ------------------------------------------------------------------------- */
 
-/* Only applied once JS has measured widths, so a no-JS or pre-hydration render
-   keeps the browser's normal content-driven column sizing. */
+/* The <col> widths decide, not the content (see useResizableColumns.ts). */
 .pickl-plan-table-fixed {
   table-layout: fixed;
 }
@@ -560,10 +566,32 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-brand {
 
 /* Where you are: a green tint and green ink, not a solid green bar. The solid
    green is kept for the one button on a page that does the main thing. */
-.pickl-sidebar-link.active {
+.pickl-sidebar-link.active,
+.pickl-sidebar-link:has(.pickl-nav-pending) {
   background: rgba(var(--bs-primary-rgb), 0.12);
   color: var(--bs-primary-text-emphasis);
   font-weight: 600;
+}
+
+/* On the way somewhere else (NavPending.tsx): the look above has moved to the
+   link that was tapped, so the page being left gives it up. */
+.pickl-sidebar-list:has(.pickl-nav-pending) .pickl-sidebar-link.active:not(:has(.pickl-nav-pending)) {
+  background: none;
+  color: var(--bs-body-color);
+  font-weight: inherit;
+}
+
+/* Only a page that is slow to come says it is still coming. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.pickl-sidebar-link, .pickl-bottomnav-item):has(.pickl-nav-pending) svg {
+    animation: pickl-nav-waiting 900ms ease-in-out 400ms infinite alternate;
+  }
+}
+
+@keyframes pickl-nav-waiting {
+  to {
+    opacity: 0.35;
+  }
 }
 
 .pickl-sidebar-icon {
@@ -751,14 +779,16 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
     -webkit-tap-highlight-color: transparent;
   }
 
-  .pickl-bottomnav-item.active {
+  .pickl-bottomnav-item.active,
+  .pickl-bottomnav-item:has(.pickl-nav-pending) {
     color: var(--bs-primary);
     font-weight: 600;
   }
 
   /* Colour alone would not survive a colour-vision difference or a glance;
      the active item also gets a bar along the top edge. */
-  .pickl-bottomnav-item.active::before {
+  .pickl-bottomnav-item.active::before,
+  .pickl-bottomnav-item:has(.pickl-nav-pending)::before {
     content: "";
     position: absolute;
     top: 0;
@@ -766,6 +796,15 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
     height: 3px;
     border-radius: 0 0 3px 3px;
     background-color: var(--bs-primary);
+  }
+
+  .pickl-bottomnav:has(.pickl-nav-pending) .pickl-bottomnav-item.active:not(:has(.pickl-nav-pending)) {
+    color: var(--bs-secondary-color);
+    font-weight: inherit;
+  }
+
+  .pickl-bottomnav:has(.pickl-nav-pending) .pickl-bottomnav-item.active:not(:has(.pickl-nav-pending))::before {
+    content: none;
   }
 
   .pickl-bottomnav-item {
@@ -931,16 +970,10 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
   box-shadow: 0 0 0 var(--bs-focus-ring-width, 0.25rem) var(--bs-focus-ring-color);
 }
 
+/* On top of .pickl-tag: room for the × on the right. */
 .pickl-tag-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 0.25rem;
-  padding: 0.1rem 0.2rem 0.1rem 0.5rem;
-  border-radius: 1rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  background-color: rgba(var(--bs-primary-rgb), 0.14);
-  color: var(--bs-body-color);
+  padding-right: 0.2rem;
 }
 
 .pickl-tag-pill-remove {
@@ -1137,8 +1170,8 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
 }
 
 /* The dashboard's layout controls are a desk affair. On a phone the board is
-   already a plain stack with dragging and resizing off (see
-   .pickl-dashboard-static above), so "Edit layout", "Add widget" and "Reset to
+   already a plain list (see .pickl-dashboard-flow in pickl-bootstrap.scss), so
+   "Edit layout", "Add widget" and "Reset to
    default" would rearrange something the reader cannot see the effect of.
    Hidden rather than disabled: a row of dead buttons is worse than no row. */
 @media (max-width: 767.98px) {
@@ -1486,25 +1519,13 @@ html[data-pickl-sidebar="collapsed"] .pickl-sidebar-toggle {
 }
 
 /* ---------------------------------------------------------------------------
- * Phone dashboard, recipe thumbnails and the "How was it?" nudge
+ * Recipe thumbnails and the "How was it?" nudge
  * ---------------------------------------------------------------------------
- * - Phone order before hydration: StaticBoard (PlanDashboard.tsx) keeps its
- *   markup in desktop reading order and gives each item its phone position as
- *   --pickl-phone-order. Below md the static board is already a flex column
- *   (pickl-bootstrap.scss), so `order` is all it takes for the week to come
- *   first on a default board on the very first paint. Above md the items are
- *   absolutely positioned and `order` does nothing.
  * - RecipeThumb: a fixed square that is the same size with or without its
  *   image, so tiles never jump as photos arrive; a faint tint and an initial
  *   when there is no photo, not a grey "no image" box.
  * - The cook nudge in Recipe quick look: a quiet tinted line, not an alert.
  * ------------------------------------------------------------------------- */
-@media (max-width: 767.98px) {
-  .pickl-dashboard-static-item {
-    order: var(--pickl-phone-order, 0);
-  }
-}
-
 .pickl-recipe-thumb {
   position: relative;
   overflow: hidden;
@@ -2232,15 +2253,16 @@ a.pickl-slot-chip:focus-visible {
 
 /* An open menu inside a widget paints over the widgets after it, whatever
    the order they were laid out in. */
-.react-grid-item:has(.dropdown-menu.show) {
+.react-grid-item:has(.dropdown-menu.show),
+.pickl-dashboard-placed-item:has(.dropdown-menu.show) {
   z-index: 5;
 }
 
-/* Shake things up is two buttons and a line: in the grid's fixed height they
-   sit in the middle of the space rather than at the top of a gap. */
+/* Shake things up is two buttons and a line: given a fixed height, they sit in
+   the middle of the space rather than at the top of a gap. */
 @media (min-width: 768px) {
   .react-grid-item .pickl-widget--shake-controls .pickl-widget-body,
-  .pickl-dashboard-static-item .pickl-widget--shake-controls .pickl-widget-body {
+  .pickl-dashboard-placed-item .pickl-widget--shake-controls .pickl-widget-body {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2442,4 +2464,178 @@ a.pickl-slot-chip:focus-visible {
   .pickl-slot-rate {
     opacity: 0.75 !important;
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * Toasts (src/components/ui/Toasts.tsx)
+ * ---------------------------------------------------------------------------
+ * The result of something just done, over whatever is on screen. Above sheets
+ * and dialogs, since a sheet is often where the thing was done; clear of the
+ * phone's bottom bar and home indicator. The strip itself lets taps through:
+ * only the messages catch them.
+ * ------------------------------------------------------------------------- */
+.pickl-toasts {
+  position: fixed;
+  z-index: 1090;
+  inset-inline: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  padding-inline: 1rem;
+  pointer-events: none;
+}
+
+.pickl-toasts > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pickl-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: fit-content;
+  max-width: min(34rem, 100%);
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.375rem 0.5rem 0.875rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.22);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  pointer-events: auto;
+  animation: pickl-toast-in 160ms ease-out;
+}
+
+.pickl-toast-text {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.pickl-toast-icon {
+  flex: none;
+}
+
+.pickl-toast-success .pickl-toast-icon {
+  color: var(--bs-success-text-emphasis);
+}
+
+.pickl-toast-info .pickl-toast-icon {
+  color: var(--bs-secondary-color);
+}
+
+.pickl-toast-error {
+  border-color: var(--bs-danger-border-subtle);
+  background: var(--bs-danger-bg-subtle);
+  color: var(--bs-danger-text-emphasis);
+}
+
+.pickl-toast-action,
+.pickl-toast-close {
+  flex: none;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.pickl-toast-action {
+  padding: 0 0.625rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.pickl-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  opacity: 0.75;
+}
+
+.pickl-toast-action:hover,
+.pickl-toast-close:hover {
+  background: rgba(127, 127, 127, 0.16);
+  opacity: 1;
+}
+
+@media (max-width: 767.98px) {
+  .pickl-toasts {
+    bottom: calc(
+      var(--pickl-bottomnav-row) + var(--pickl-bottomnav-border) +
+        env(safe-area-inset-bottom, 0px) + 0.5rem
+    );
+    padding-inline: 0.75rem;
+  }
+
+  .pickl-toast {
+    width: 100%;
+  }
+
+  .pickl-toast-action,
+  .pickl-toast-close {
+    min-height: 2.75rem;
+  }
+
+  .pickl-toast-close {
+    min-width: 2.75rem;
+  }
+}
+
+@keyframes pickl-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickl-toast {
+    animation: none;
+  }
+}
+
+@media print {
+  .pickl-toasts {
+    display: none;
+  }
+}
+
+/* --- Two-factor sign-in (TwoFactorPanel) ------------------------------------ */
+
+/* Black on white in every theme: scanners expect it. */
+.pickl-qr {
+  display: block;
+  width: min(100%, 13rem);
+  margin-bottom: 1rem;
+  background: #fff;
+  border-radius: 0.5rem;
+  shape-rendering: crispEdges;
+}
+
+.pickl-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.25rem 1.5rem;
+  max-width: 28rem;
+  padding: 0.75rem 1rem;
+  list-style: none;
+  font-family: var(--bs-font-monospace);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+}
+
+/* --- Error and not-found pages ---------------------------------------------- */
+
+.pickl-message {
+  max-width: 28rem;
+  margin: 15vh auto 0;
+  text-align: center;
+}
+
+.pickl-message-page {
+  padding: 0 1rem;
 }

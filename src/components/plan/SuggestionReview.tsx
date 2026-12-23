@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Form } from "react-bootstrap";
 import type { SuggestionView } from "@/lib/suggestions";
+import { apiFetch } from "@/lib/apiFetch";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -50,7 +51,7 @@ export default function SuggestionReview({
   async function send(body: object) {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/plan/suggestions/${encodeURIComponent(suggestion.id)}`, {
+    const res = await apiFetch(`/api/plan/suggestions/${encodeURIComponent(suggestion.id)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

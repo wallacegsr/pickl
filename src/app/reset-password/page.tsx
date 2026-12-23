@@ -2,7 +2,7 @@ import AuthCard from "@/components/auth/AuthCard";
 import ResetPasswordForm from "@/components/auth/ResetPasswordForm";
 import { findResetUser } from "@/lib/passwordReset";
 
-export const metadata = { title: "Reset password · Pickl" };
+export const metadata = { title: "Reset password" };
 
 /**
  * Where the emailed link lands. The link is checked here first, so an expired

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
+import { Button, Form, Modal, Table } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 export interface HouseholdRow {
   id: string;
@@ -28,7 +30,6 @@ export default function HouseholdTable({
   initialHouseholds: HouseholdRow[];
 }) {
   const [rows, setRows] = useState(initialHouseholds);
-  const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [newName, setNewName] = useState("");
@@ -41,19 +42,18 @@ export default function HouseholdTable({
   const [confirmName, setConfirmName] = useState("");
 
   async function refresh() {
-    const res = await fetch("/api/admin/households");
+    const res = await apiFetch("/api/admin/households");
     if (res.ok) setRows(await res.json());
   }
 
   async function send(url: string, init: RequestInit): Promise<boolean> {
-    setError(null);
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       ...init,
       headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setError(body?.error ?? "Something went wrong.");
+      showToast("error", body?.error ?? "Something went wrong.");
       return false;
     }
     await refresh();
@@ -115,11 +115,6 @@ export default function HouseholdTable({
         delete them — you cannot see what is inside one. That is the point.
       </p>
 
-      {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
 
       <Form className="d-flex gap-2 mb-4" onSubmit={create}>
         <Form.Control

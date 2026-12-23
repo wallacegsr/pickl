@@ -12,11 +12,11 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
   },
-  // Baseline hardening headers on every response. A strict script CSP is not
-  // here yet: the no-flash theme scripts are inline, so it would need nonces.
-  // What is here costs nothing and closes the cheap attacks — Pickl in a
+  // Baseline hardening headers on every response: they close Pickl in a
   // hostile iframe (clickjacking a Delete), MIME sniffing an export, and full
   // URLs (with week and user ids) leaking in the Referer to recipe sources.
+  // Pages get a fuller Content-Security-Policy than the one here, with a
+  // fresh script nonce each time, from src/proxy.ts.
   async headers() {
     return [
       {

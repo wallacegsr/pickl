@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Alert, Button, Form, Table } from "react-bootstrap";
 import { useRouter } from "next/navigation";
 import AddUserModal, { type CreatedUserResult } from "@/components/AddUserModal";
+import { apiFetch } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 export interface AdminUserRow {
   id: string;
@@ -25,7 +27,6 @@ export default function AdminUserTable({
 }) {
   const router = useRouter();
   const [rows, setRows] = useState(initialUsers);
-  const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [showAddUser, setShowAddUser] = useState(false);
   const [successAlert, setSuccessAlert] = useState<{
@@ -35,8 +36,7 @@ export default function AdminUserTable({
 
   async function patchUser(id: string, patch: Record<string, unknown>) {
     setBusyId(id);
-    setError(null);
-    const res = await fetch(`/api/admin/users/${id}`, {
+    const res = await apiFetch(`/api/admin/users/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
@@ -44,7 +44,7 @@ export default function AdminUserTable({
     const data = await res.json().catch(() => ({}));
     setBusyId(null);
     if (!res.ok) {
-      setError(data.error || "Could not update user.");
+      showToast("error", data.error || "Could not update user.");
       return;
     }
     setRows((prev) => prev.map((u) => (u.id === id ? { ...u, ...data } : u)));
@@ -79,11 +79,6 @@ export default function AdminUserTable({
 
   return (
     <div>
-      {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
       {successAlert && (
         <Alert
           variant="success"

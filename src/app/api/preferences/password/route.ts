@@ -6,14 +6,15 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { passwordChangeSchema } from "@/lib/validators";
 import { logAuditEntry } from "@/lib/audit";
+import { confirmPassword } from "@/lib/confirmPassword";
+import { issueReturnPass, twoFactorOn } from "@/lib/twoFactor";
 
 /**
  * Changes the logged-in user's own password.
  *
  * Self-service only: always `session.user.id`, no id accepted from the client
  * and no admin override. Requires the current password even though the
- * session is already authenticated — an unattended open session should not be
- * enough to take over the account.
+ * session is already authenticated; see confirmPassword.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -31,20 +32,9 @@ export async function POST(req: NextRequest) {
   }
 
   const userId = session.user.id;
-  const user = db.select().from(users).where(eq(users.id, userId)).get();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const matches = await bcrypt.compare(
-    parsed.data.currentPassword,
-    user.passwordHash
-  );
-  if (!matches) {
-    return NextResponse.json(
-      { error: "Current password is incorrect." },
-      { status: 400 }
-    );
+  const confirmed = await confirmPassword(userId, parsed.data.currentPassword);
+  if (!confirmed.ok) {
+    return NextResponse.json({ error: confirmed.error }, { status: confirmed.status });
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
@@ -64,5 +54,9 @@ export async function POST(req: NextRequest) {
     notes: "Changed own password",
   });
 
-  return NextResponse.json({ message: "Password changed." });
+  return NextResponse.json({
+    message: "Password changed.",
+    // So signing straight back in doesn't stop to ask for a code.
+    returnPass: twoFactorOn(confirmed.user) ? issueReturnPass(userId) : undefined,
+  });
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { signIn, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
+import { passwordSignIn } from "@/lib/passwordSignIn";
 
 export default function PasswordSettingsPanel() {
   const { data: session } = useSession();
@@ -19,15 +21,15 @@ export default function PasswordSettingsPanel() {
     setError(null);
     setSuccess(false);
 
-    const res = await fetch("/api/preferences/password", {
+    const res = await apiFetch("/api/preferences/password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
     });
     const data = await res.json().catch(() => ({}));
-    setSaving(false);
 
     if (!res.ok) {
+      setSaving(false);
       setError(data.error || "Could not change your password.");
       return;
     }
@@ -36,8 +38,9 @@ export default function PasswordSettingsPanel() {
     // back in with the new password so this device carries on where it was.
     const email = session?.user?.email;
     if (email) {
-      await signIn("credentials", { email, password: newPassword, redirect: false });
+      await passwordSignIn({ email, password: newPassword, returnPass: data.returnPass });
     }
+    setSaving(false);
 
     setCurrentPassword("");
     setNewPassword("");
@@ -48,7 +51,10 @@ export default function PasswordSettingsPanel() {
   return (
     // A plain section: this sits inside the settings page's own tabs, so a
     // card would be a box in a box and its title would repeat the tab.
-    <section className="pickl-settings-section">
+    <section className="pickl-settings-section" aria-labelledby="password-heading">
+        <h3 className="h5" id="password-heading">
+          Password
+        </h3>
         <p className="text-muted small">
           Choose a new password of at least 8 characters. You&apos;ll stay
           signed in here; other devices will need the new password next time

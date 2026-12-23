@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { and, eq, ne } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
@@ -8,6 +7,7 @@ import { emailChangeRequestSchema } from "@/lib/validators";
 import { generateToken, hashToken, tokenExpiryDate } from "@/lib/tokens";
 import { sendEmailChangeVerificationEmail } from "@/lib/mail";
 import { logAuditEntry } from "@/lib/audit";
+import { confirmPassword } from "@/lib/confirmPassword";
 
 /**
  * Requests a change of the logged-in user's email address.
@@ -38,21 +38,11 @@ export async function POST(req: NextRequest) {
   }
 
   const userId = session.user.id;
-  const user = db.select().from(users).where(eq(users.id, userId)).get();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const confirmed = await confirmPassword(userId, parsed.data.currentPassword);
+  if (!confirmed.ok) {
+    return NextResponse.json({ error: confirmed.error }, { status: confirmed.status });
   }
-
-  const passwordMatches = await bcrypt.compare(
-    parsed.data.currentPassword,
-    user.passwordHash
-  );
-  if (!passwordMatches) {
-    return NextResponse.json(
-      { error: "Current password is incorrect." },
-      { status: 400 }
-    );
-  }
+  const { user } = confirmed;
 
   const email = parsed.data.email.toLowerCase();
   if (email === user.email) {

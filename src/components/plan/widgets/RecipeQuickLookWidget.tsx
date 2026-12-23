@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Badge } from "react-bootstrap";
 import type { MealType } from "@/db/schema";
 import { splitIngredients } from "@/lib/ingredients";
 import { MEAL_ORDER, isMealOver } from "@/lib/mealTimes";
-import type { PlanDayData, RecipeOption } from "@/components/PlanView";
+import type { PlanDayData } from "@/components/PlanView";
 import RecipeThumb from "@/components/recipes/RecipeThumb";
 import { usePlanContext } from "../PlanContext";
 import CookNudge from "./CookNudge";
@@ -43,8 +42,8 @@ export function nextPlannedMeal(days: PlanDayData[], today: string, minutesNow: 
 
 /**
  * Cover photo ids already asked for, recipe id → photo id (null: no photo).
- * Module scope so the static-board-to-grid remount, and the minute tick that
- * re-picks the same meal, don't ask again.
+ * Module scope so coming back to the page, and the minute tick that re-picks
+ * the same meal, don't ask again.
  */
 const coverCache = new Map<string, string | null>();
 
@@ -85,13 +84,13 @@ export function whenLabel(date: string, today: string, meal: MealType, dayOfWeek
  * page's job.
  *
  * The meal itself needs no server round-trip: `days` says what is planned,
- * and `recipePoolByMeal` — the pool the manual slot editor already uses — has
- * the ingredient text. Two small extras are fetched after mount and never
- * hold up the first paint: the recipe's cover thumbnail (/api/recipes/covers)
- * and the "How was it?" nudge about a recent meal (CookNudge).
+ * and `plannedRecipes` has those recipes' tags and ingredient text. Two small
+ * extras are fetched after mount and never hold up the first paint: the
+ * recipe's cover thumbnail (/api/recipes/covers) and the "How was it?" nudge
+ * about a recent meal (CookNudge).
  */
 export default function RecipeQuickLookWidget() {
-  const { days, today, recipePoolByMeal, scope, requestedUserId } = usePlanContext();
+  const { days, today, plannedRecipes, scope, requestedUserId } = usePlanContext();
 
   // The clock is read after mount, not during render: the server's time and
   // timezone are not the viewer's, and rendering with them would disagree
@@ -107,19 +106,10 @@ export default function RecipeQuickLookWidget() {
     return () => window.clearInterval(timer);
   }, []);
 
-  /** Every recipe eligible for any meal on this calendar, deduped by id. */
-  const allRecipes = useMemo(() => {
-    const byId = new Map<string, RecipeOption>();
-    for (const pool of Object.values(recipePoolByMeal)) {
-      for (const recipe of pool) if (!byId.has(recipe.id)) byId.set(recipe.id, recipe);
-    }
-    return [...byId.values()];
-  }, [recipePoolByMeal]);
-
   const next = nextPlannedMeal(days, today, minutesNow);
   // The first recipe in the slot is the one worth surfacing: a dessert or a
   // second main is detail the grid already shows.
-  const recipe = next ? allRecipes.find((r) => r.id === next.planned.recipe.id) ?? null : null;
+  const recipe = next ? plannedRecipes[next.planned.recipe.id] ?? null : null;
   const viewingThisWeek = days.some((d) => d.date === today);
   const coverPhotoId = useCoverPhoto(next ? next.planned.recipe.id : null);
 
@@ -136,8 +126,8 @@ export default function RecipeQuickLookWidget() {
               <div className="text-uppercase small text-body-secondary fw-semibold">
                 {whenLabel(next.day.date, today, next.meal, next.day.dayOfWeek)} — {MEAL_LABELS[next.meal]}
               </div>
-              {/* The pool is scoped to this calendar; if a planned recipe has since
-                  gone private or been deleted, the plan still carries its name. */}
+              {/* If a planned recipe has since gone private, the plan still
+                  carries its name; its details are not this viewer's to see. */}
               <Link
                 href={`/recipes/${next.planned.recipe.id}`}
                 className="fw-semibold link-body-emphasis d-inline-block"
@@ -158,11 +148,11 @@ export default function RecipeQuickLookWidget() {
             )}
           </div>
           {recipe && recipe.tags.length > 0 && (
-            <div className="mt-1">
+            <div className="pickl-tags mt-2">
               {recipe.tags.map((tag) => (
-                <Badge key={tag} bg="dark" className="recipe-tag-badge text-bg-dark">
+                <span key={tag} className="pickl-tag">
                   {tag}
-                </Badge>
+                </span>
               ))}
             </div>
           )}

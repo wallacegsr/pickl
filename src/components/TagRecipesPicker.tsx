@@ -8,6 +8,7 @@ import Chip, { ChipRow } from "@/components/ui/Chip";
 import { tagKey } from "@/lib/tagNames";
 import type { BulkSummary } from "@/lib/recipeBulk";
 import type { RecipePage, RecipeTab } from "@/lib/recipeQueryParams";
+import { apiFetch } from "@/lib/apiFetch";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -95,7 +96,7 @@ export default function TagRecipesPicker({
     if (sent.trim()) params.set("q", sent);
     if (onlyTagged) params.set("tag", tagName);
     (async () => {
-      const res = await fetch(`/api/recipes/search?${params}`);
+      const res = await apiFetch(`/api/recipes/search?${params}`);
       const body = res.ok ? ((await res.json()) as RecipePage) : null;
       if (cancelled) return;
       if (!body) setError("Could not load recipes.");
@@ -120,7 +121,7 @@ export default function TagRecipesPicker({
     setError(null);
     const send = async (mode: "add" | "remove", ids: string[]) => {
       if (ids.length === 0) return null;
-      const res = await fetch("/api/recipes/bulk", {
+      const res = await apiFetch("/api/recipes/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "tag", ids, tags: [tagName], mode }),

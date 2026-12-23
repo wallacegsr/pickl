@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Col, Form, Row, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 export interface SmtpSettingsInitial {
   smtpHost: string;
@@ -44,7 +45,7 @@ export default function SmtpSettingsPanel({
     setSaveSuccess(false);
     setTestResult(null);
 
-    const res = await fetch("/api/admin/smtp-settings", {
+    const res = await apiFetch("/api/admin/smtp-settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -73,7 +74,9 @@ export default function SmtpSettingsPanel({
     setTesting(true);
     setTestResult(null);
 
-    const res = await fetch("/api/admin/smtp-settings/test", {
+    const res = await apiFetch("/api/admin/smtp-settings/test", {
+      // A mail server that never answers is what this is here to find out.
+      timeoutMs: 150_000,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ to: testTo }),

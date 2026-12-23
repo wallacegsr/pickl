@@ -8,6 +8,7 @@ import Sheet from "@/components/ui/Sheet";
 import ListRow, { ListRows, ListSection } from "@/components/ui/ListRow";
 import { usePlanContext } from "@/components/plan/PlanContext";
 import { MAX_TEMPLATE_NAME_LENGTH } from "@/lib/planSlots";
+import { apiFetch } from "@/lib/apiFetch";
 
 interface TemplateSummary {
   id: string;
@@ -62,7 +63,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
   async function copyLastWeek() {
     setCopying(true);
     try {
-      const res = await fetch("/api/plan/copy-week", {
+      const res = await apiFetch("/api/plan/copy-week", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...calendar, weekOf: week }),
@@ -86,7 +87,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     const params = new URLSearchParams({ scope });
     if (scope === "private") params.set("userId", requestedUserId);
     try {
-      const res = await fetch(`/api/plan/templates?${params.toString()}`);
+      const res = await apiFetch(`/api/plan/templates?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setLoadError(data.error || "Couldn't load your saved weeks.");
@@ -116,7 +117,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     setBusy(true);
     setSheetError(null);
     try {
-      const res = await fetch("/api/plan/templates", {
+      const res = await apiFetch("/api/plan/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...calendar, name: name.trim(), weekOf: week }),
@@ -144,7 +145,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     setBusy(true);
     setSheetError(null);
     try {
-      const res = await fetch(`/api/plan/templates/${encodeURIComponent(confirming.id)}/apply`, {
+      const res = await apiFetch(`/api/plan/templates/${encodeURIComponent(confirming.id)}/apply`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ weekOf: week }),
@@ -170,7 +171,7 @@ export default function PlanWeekTools({ exportItems }: { exportItems?: ReactNode
     setBusy(true);
     setSheetError(null);
     try {
-      const res = await fetch(`/api/plan/templates/${encodeURIComponent(deleting.id)}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/plan/templates/${encodeURIComponent(deleting.id)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSheetError(data.error || "Couldn't delete that saved week.");

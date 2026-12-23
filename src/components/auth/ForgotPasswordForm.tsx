@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * Asks for an email and sends a reset link. After sending it says the same
@@ -18,14 +19,14 @@ export default function ForgotPasswordForm() {
     e.preventDefault();
     setSending(true);
     setError(null);
-    const res = await fetch("/api/auth/forgot-password", {
+    const res = await apiFetch("/api/auth/forgot-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
+    });
+    const data = await res.json().catch(() => ({}));
     setSending(false);
-    if (!res || !res.ok) {
+    if (!res.ok) {
       setError(data?.error || "Could not send that right now. Try again in a moment.");
       return;
     }

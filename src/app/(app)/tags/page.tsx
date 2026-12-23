@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/permissions";
 import { listVisibleTags } from "@/lib/tags";
 import TagManager from "@/components/TagManager";
 
-export const metadata = { title: "Tags · Pickl" };
+export const metadata = { title: "Tags" };
 
 export default async function TagsPage() {
   const session = await auth();

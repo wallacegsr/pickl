@@ -11,6 +11,66 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Added
+
+- **Two-factor sign-in**, under Preferences → Password & security: a code from
+  any authenticator app after your password, and ten recovery codes for a lost
+  phone. If someone loses both, whoever runs the server can turn it off for
+  them with `scripts/reset-two-factor.mjs` (see `docs/setup.md`).
+- **Closing sign-up.** The first admin can turn off **Anyone can sign up**
+  under Back of House → Households. Invites still work.
+- Pages that are missing or fail say so inside Pickl, with a way back or a
+  **Try again**, in place of a plain black page.
+- Messages about something that worked or didn't appear over whatever you're
+  looking at, open sheets included.
+- Every page has its own browser title.
+- Tests for ingredient parsing, shopping totals, repeating meals, the shake,
+  sign-in limits, two-factor codes and migrations: `npm test`, also run on
+  every push.
+
+### Changed
+
+- **The plan opens faster and sends far less.** With 3,000 recipes the page
+  went from 1009 KB to 112 KB before compression. The recipes come when a slot
+  is about to be opened.
+- **Widgets move only while Edit layout is open.** Dragging a title bar used to
+  move one at any time. A board nobody has arranged now flows in columns, each
+  widget as tall as its content, with no scrolling inside the page. Boards you
+  have arranged keep your places and sizes.
+- The plan's columns always fit the table. Dragged widths are kept as
+  proportions, so Dinner is no longer cut off in a narrower window.
+- Recipe tiles use the small copy of a photo. Dense screens were loading the
+  full one for every tile.
+- Past Preserves runs a report when you open it or change a filter; the **Run
+  report** button is gone.
+- On a phone, the recipe list's filters are in one sheet, so recipes start
+  higher up the page. Tags look the same everywhere.
+- The menu marks the page you tapped straight away, before it has loaded.
+
+### Fixed
+
+- **Links in verification and change-of-email messages** led to `0.0.0.0` when
+  Pickl ran in Docker. They go to `APP_BASE_URL` now.
+- **Wrong passwords typed by a stranger no longer lock you out.** Eight wrong
+  guesses from anywhere used to block the right password for 15 minutes.
+  Guesses are now counted by who is making them, too.
+- **A lost connection no longer looks like success, or freezes the page.** A
+  shopping tick that wasn't saved goes back and says so, a slot that fails to
+  save can be closed or tried again, and errors from a shake show on screen.
+- A shake or a slot change saves completely or not at all.
+- Outside Docker, a failed database update stops Pickl with the reason in its
+  log. It used to carry on with the old tables.
+
+### Security
+
+- Pages carry a Content-Security-Policy that lets only Pickl's own scripts run.
+- Pickl refuses changes sent from another site, including another app on the
+  same domain. If saving says the request "came from a different address", set
+  `APP_BASE_URL` to the address you open Pickl at, or have your reverse proxy
+  forward the original `Host`.
+- Sign-up answers the same whether or not an address has an account, and emails
+  its owner instead.
+
 ## [2.10.6] - 2026-12-18
 
 ### Fixed

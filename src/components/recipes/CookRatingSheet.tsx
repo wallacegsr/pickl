@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Alert, Form } from "react-bootstrap";
 import Sheet from "@/components/ui/Sheet";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * "How was it?" — records that a recipe was cooked, with an optional 1–5
@@ -61,12 +62,12 @@ export default function CookRatingSheet({
     setError(null);
     try {
       const res = existing
-        ? await fetch(`/api/cooks/${encodeURIComponent(existing.id)}`, {
+        ? await apiFetch(`/api/cooks/${encodeURIComponent(existing.id)}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ rating, note: note.trim() || null }),
           })
-        : await fetch(`/api/recipes/${encodeURIComponent(recipeId)}/cooks`, {
+        : await apiFetch(`/api/recipes/${encodeURIComponent(recipeId)}/cooks`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

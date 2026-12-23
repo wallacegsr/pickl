@@ -51,7 +51,7 @@ export async function generateMetadata(props: { params: Promise<{ token: string 
   const found = await lookup(token);
   const name = !found.limited && found.recipe ? found.recipe.name : null;
   return {
-    title: name ? `${name} · Pickl` : "Pickl",
+    title: name ?? { absolute: "Pickl" },
     // A shared link is for the people it was sent to, not for search engines.
     robots: { index: false, follow: false },
   };

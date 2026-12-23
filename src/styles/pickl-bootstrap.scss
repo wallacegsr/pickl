@@ -475,15 +475,6 @@ $navbar-dark-active-color: $white;
   color: rgba($gray-900, 0.7);
 }
 
-// Recipe tag pills use `bg="dark"`, which is now the navbar's deep jar green.
-// That reads well on the pale light-mode paper but all but disappears against
-// the near-black dark background, so the dark theme gets a raised surface
-// instead of the brand dark.
-[data-bs-theme="dark"] .recipe-tag-badge.text-bg-dark {
-  background-color: #2c3a2c !important;
-  color: #dbe3d6 !important;
-}
-
 // ---------------------------------------------------------------------------
 // /plan dashboard — widget board
 //
@@ -496,7 +487,7 @@ $navbar-dark-active-color: $white;
 // ---------------------------------------------------------------------------
 
 .pickl-widget {
-  // Fills the box react-grid-layout gives it; the body, not the card, is what
+  // Fills the box an arranged board gives it; the body, not the card, is what
   // scrolls when a widget is sized smaller than its content.
   height: 100%;
   display: flex;
@@ -529,10 +520,9 @@ $navbar-dark-active-color: $white;
   overflow: auto;
 }
 
-// The title bar is the drag handle. `touch-action: none` is what stops a
-// touch drag from scrolling the page instead of moving the widget — though on
-// a phone the grid isn't rendered at all (see below), so this only matters on
-// a touch-capable desktop.
+// While the layout is being edited the title bar is the drag handle.
+// `touch-action: none` is what stops a touch drag from scrolling the page
+// instead of moving the widget, on a touch-capable desktop.
 .pickl-widget-handle {
   cursor: grab;
   touch-action: none;
@@ -633,70 +623,88 @@ $navbar-dark-active-color: $white;
   display: none;
 }
 
-// --- Pre-hydration board ----------------------------------------------------
-// The same geometry react-grid-layout will use, in plain CSS, so the first
-// paint is already the user's own arrangement rather than a spinner or a
-// column of unpositioned cards. See staticItemStyle() in PlanDashboard.tsx.
+// --- The board as it is looked at (DashboardBoard.tsx) ----------------------
+// Nobody has arranged it: two columns, each widget as tall as its content.
 
-.pickl-dashboard-static {
-  position: relative;
+.pickl-dashboard-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
 
-// --- Phone: stop being a grid ----------------------------------------------
-// Below the md breakpoint the board is a stacked list. A 12-column
-// drag-and-drop grid at 375px is a way to bury one widget under another, so
-// the grid is not rendered at all once the viewport is this narrow (the JS
-// side of that switch is DASHBOARD_STACK_BREAKPOINT).
-//
-// `!important` here is deliberate and is the narrow case where it is the
-// right tool: the positions it overrides are inline styles written by the
-// pre-hydration render, and only a media query can undo them without
-// measuring anything.
-
-.pickl-dashboard-stack {
+.pickl-dashboard-column {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
 }
 
-// A stacked widget is as tall as its contents; a fixed height belongs to the
-// grid, and forcing one here is how a phone ends up with five scroll areas.
-.pickl-dashboard-stack .pickl-widget {
+// The calendar runs under both columns; so does a column that has the board to
+// itself because everything beside it was hidden.
+.pickl-dashboard-column-full,
+.pickl-dashboard-column:only-child,
+.pickl-dashboard-column:first-child:has(+ .pickl-dashboard-column-full) {
+  grid-column: 1 / -1;
+}
+
+.pickl-dashboard-flow .pickl-widget {
   height: auto;
 }
 
-.pickl-dashboard-stack .pickl-widget-body {
+.pickl-dashboard-flow .pickl-widget-body {
   overflow: visible;
 }
 
+// Someone has: their positions and sizes, from placedStyle().
+.pickl-dashboard-placed {
+  position: relative;
+}
+
+.pickl-dashboard-placed-item {
+  position: absolute;
+}
+
+// --- Phone: stop being a grid ----------------------------------------------
+// Below the md breakpoint the board is a stacked list, each widget as tall as
+// its contents. A 12-column grid at 375px is a way to bury one widget under
+// another, and a fixed height is how a phone ends up with five scroll areas.
+//
+// `!important` here is deliberate and is the narrow case where it is the
+// right tool: the positions it overrides are inline styles, and only a media
+// query can undo them without measuring anything.
+
 @media (max-width: 767.98px) {
-  .pickl-dashboard-static {
+  .pickl-dashboard-flow,
+  .pickl-dashboard-placed {
     height: auto !important;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 1rem;
   }
 
-  .pickl-dashboard-static-item {
-    position: static !important;
-    left: auto !important;
-    top: auto !important;
+  // The columns step aside so their widgets are one list, in phone order.
+  .pickl-dashboard-column {
+    display: contents;
+  }
+
+  .pickl-dashboard-flow-item {
+    order: var(--pickl-phone-order, 0);
+  }
+
+  .pickl-dashboard-placed-item {
+    position: static;
     width: auto !important;
     height: auto !important;
   }
 
-  .pickl-dashboard-static-item .pickl-widget {
+  .pickl-dashboard-placed-item .pickl-widget {
     height: auto;
   }
 
-  .pickl-dashboard-static-item .pickl-widget-body {
+  .pickl-dashboard-placed-item .pickl-widget-body {
     overflow: visible;
-  }
-
-  // Nothing is draggable at this width, so the grab cursor would be a lie.
-  .pickl-widget-handle {
-    cursor: default;
-    touch-action: auto;
   }
 }
 

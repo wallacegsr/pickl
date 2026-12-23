@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   Form,
@@ -17,6 +16,8 @@ import {
 import { tagKey, MAX_TAG_LENGTH } from "@/lib/tagNames";
 import type { TagBulkSummary, TagSummary } from "@/lib/tags";
 import TagRecipesPicker from "@/components/TagRecipesPicker";
+import { apiFetch } from "@/lib/apiFetch";
+import { showToast } from "@/lib/toast";
 
 /**
  * The Tags page.
@@ -48,8 +49,6 @@ export default function TagManager({
   const [tags, setTags] = useState(initialTags);
   const [newName, setNewName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [renameTarget, setRenameTarget] = useState<TagSummary | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -107,11 +106,9 @@ export default function TagManager({
    * are still on recipes out of this person's reach.
    */
   async function openBulkDelete() {
-    setError(null);
-    setNotice(null);
     setBulkPreview(null);
     setBulkOpen(true);
-    const res = await fetch("/api/tags/bulk", {
+    const res = await apiFetch("/api/tags/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [...selected], preview: true }),
@@ -119,7 +116,7 @@ export default function TagManager({
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       setBulkOpen(false);
-      setError(data?.error ?? "Could not work out what that would do.");
+      showToast("error", data?.error ?? "Could not work out what that would do.");
       return;
     }
     setBulkPreview(data as TagBulkSummary);
@@ -127,7 +124,7 @@ export default function TagManager({
 
   async function confirmBulkDelete() {
     setBulkRunning(true);
-    const res = await fetch("/api/tags/bulk", {
+    const res = await apiFetch("/api/tags/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [...selected] }),
@@ -136,14 +133,14 @@ export default function TagManager({
     setBulkRunning(false);
     setBulkOpen(false);
     if (!res.ok || !data) {
-      setError((data as { error?: string } | null)?.error ?? "Could not delete those tags.");
+      showToast("error", (data as { error?: string } | null)?.error ?? "Could not delete those tags.");
       return;
     }
 
     // Re-read the list rather than dropping rows locally: a tag still carried
     // by recipes out of reach survives the delete with a smaller count, and
     // only the server knows the new one.
-    const fresh = await fetch("/api/tags").then((r) => (r.ok ? r.json() : null));
+    const fresh = await apiFetch("/api/tags").then((r) => (r.ok ? r.json() : null));
     applyResult(
       { tags: fresh ?? undefined },
       `Deleted ${data.ok} tag${data.ok === 1 ? "" : "s"}, taking ${data.removedFrom === 1 ? "one tagging" : `${data.removedFrom} taggings`} off recipes. No recipes were deleted.` +
@@ -165,8 +162,7 @@ export default function TagManager({
     message: string
   ) {
     if (data.tags) setTags(data.tags);
-    setNotice(message);
-    setError(null);
+    showToast("success", message);
     // Recipe cards elsewhere show these tags, so refresh the server tree too.
     router.refresh();
   }
@@ -175,7 +171,7 @@ export default function TagManager({
     e.preventDefault();
     if (!newName.trim()) return;
     setCreating(true);
-    const res = await fetch("/api/tags", {
+    const res = await apiFetch("/api/tags", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newName.trim() }),
@@ -183,8 +179,7 @@ export default function TagManager({
     const data = await res.json().catch(() => ({}));
     setCreating(false);
     if (!res.ok) {
-      setNotice(null);
-      setError(data.error || "Could not create that tag.");
+      showToast("error", data.error || "Could not create that tag.");
       return;
     }
     applyResult(data, `Created the tag "${newName.trim()}".`);
@@ -195,14 +190,12 @@ export default function TagManager({
     setRenameTarget(tag);
     setRenameValue(tag.name);
     setRenameMergeAck(false);
-    setError(null);
-    setNotice(null);
   }
 
   async function submitRename() {
     if (!renameTarget) return;
     setBusy(true);
-    const res = await fetch(`/api/tags/${renameTarget.id}`, {
+    const res = await apiFetch(`/api/tags/${renameTarget.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -213,8 +206,7 @@ export default function TagManager({
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
-      setNotice(null);
-      setError(data.error || "Could not rename that tag.");
+      showToast("error", data.error || "Could not rename that tag.");
       return;
     }
     setRenameTarget(null);
@@ -234,12 +226,11 @@ export default function TagManager({
   async function submitDelete() {
     if (!deleteTarget) return;
     setBusy(true);
-    const res = await fetch(`/api/tags/${deleteTarget.id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/tags/${deleteTarget.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
-      setNotice(null);
-      setError(data.error || "Could not delete that tag.");
+      showToast("error", data.error || "Could not delete that tag.");
       return;
     }
     setDeleteTarget(null);
@@ -289,16 +280,6 @@ export default function TagManager({
 
   return (
     <div>
-      {error && (
-        <Alert variant="danger" onClose={() => setError(null)} dismissible>
-          {error}
-        </Alert>
-      )}
-      {notice && (
-        <Alert variant="success" onClose={() => setNotice(null)} dismissible>
-          {notice}
-        </Alert>
-      )}
 
       <Card className="mb-4">
         <Card.Body>
@@ -413,9 +394,7 @@ export default function TagManager({
                     />
                   </td>
                   <td>
-                    <Badge bg="secondary" className="recipe-tag-badge">
-                      {tag.name}
-                    </Badge>
+                    <span className="pickl-tag">{tag.name}</span>
                   </td>
                   <td>
                     {tag.usage.total === 0 ? (
@@ -445,8 +424,6 @@ export default function TagManager({
                         size="sm"
                         variant="outline-secondary"
                         onClick={() => {
-                          setError(null);
-                          setNotice(null);
                           setRecipesFor(tag.name);
                         }}
                         title="Choose which recipes carry this tag"
@@ -465,8 +442,6 @@ export default function TagManager({
                         variant="outline-danger"
                         onClick={() => {
                           setDeleteTarget(tag);
-                          setError(null);
-                          setNotice(null);
                         }}
                       >
                         Delete
@@ -576,7 +551,7 @@ export default function TagManager({
         onSaved={async (message) => {
           setRecipesFor(null);
           // Counts changed, so re-read rather than guess the new numbers.
-          const fresh = await fetch("/api/tags").then((r) => (r.ok ? r.json() : null));
+          const fresh = await apiFetch("/api/tags").then((r) => (r.ok ? r.json() : null));
           applyResult({ tags: fresh ?? undefined }, message);
         }}
       />

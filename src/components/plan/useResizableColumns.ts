@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Drag-to-resize widths for the meal plan's table columns.
  *
  * Widths live in localStorage rather than the database, unlike the dashboard
- * layout. A good column width depends on how wide the window is, so a setting
- * that followed you from a desktop to a phone would be actively wrong; the
- * dashboard layout already collapses to a stacked list on small screens, but
- * column widths have no such escape hatch.
+ * layout: a good width depends on the screen in front of you, so it should
+ * not follow you to another one.
  *
  * Stored per column-set: turning the calendar overlay on adds a fifth column,
  * and widths chosen for four should not be reinterpreted as widths for five.
@@ -38,7 +36,7 @@ function readStored(keys: string[]): Record<string, number> | null {
     const out: Record<string, number> = {};
     for (const k of keys) {
       const v = parsed[k];
-      if (typeof v !== "number" || !Number.isFinite(v) || v < MIN_WIDTH) return null;
+      if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) return null;
       out[k] = v;
     }
     return out;
@@ -51,127 +49,90 @@ export function useResizableColumns(columns: ColumnSpec[]) {
   const keys = columns.map((c) => c.key);
   const keySig = keys.join(",");
   const tableRef = useRef<HTMLTableElement | null>(null);
-  const [widths, setWidths] = useState<Record<string, number> | null>(null);
+  // What someone dragged them to, in pixels of the table as it was then; null
+  // for the defaults. Only the proportions are used, so the columns still fit
+  // when the table is a different width from the day they were dragged.
+  const [chosen, setChosen] = useState<Record<string, number> | null>(null);
 
-  /** Default px widths derived from however wide the table currently is. */
-  const computeDefaults = useCallback(
-    (total: number): Record<string, number> => {
-      const out: Record<string, number> = {};
-      for (const c of columns) {
-        out[c.key] = Math.max(MIN_WIDTH, Math.round(total * c.defaultRatio));
-      }
-      return out;
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keySig]
-  );
-
-  // Initialise from storage, falling back to ratios of the measured width.
+  // localStorage is only readable after mount.
   useEffect(() => {
-    const stored = readStored(keys);
-    if (stored) {
-      // localStorage and the measured table width are only readable after mount.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setWidths(stored);
-      return;
-    }
-    const total = tableRef.current?.parentElement?.clientWidth ?? 0;
-    setWidths(total > 0 ? computeDefaults(total) : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keySig, computeDefaults]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setChosen(readStored(keySig.split(",")));
+  }, [keySig]);
 
-  const persist = useCallback(
-    (next: Record<string, number>) => {
-      try {
-        window.localStorage.setItem(storageKey(keys), JSON.stringify(next));
-      } catch {
-        // Private browsing, quota, etc. The widths still work for this visit.
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keySig]
-  );
+  const parts = columns.map((c) => chosen?.[c.key] ?? c.defaultRatio);
+  const sum = parts.reduce((total, part) => total + part, 0);
+  /** Each column's share of the table, as a CSS width. */
+  const widths = Object.fromEntries(keys.map((k, i) => [k, `${((parts[i]! / sum) * 100).toFixed(3)}%`]));
+
+  /** The columns as they are on screen right now, in pixels. */
+  function measured(): Record<string, number> | null {
+    const total = tableRef.current?.offsetWidth ?? 0;
+    if (total <= 0) return null;
+    return Object.fromEntries(keys.map((k, i) => [k, (parts[i]! / sum) * total]));
+  }
 
   /**
-   * Dragging the divider after column `index` grows it and shrinks the next
-   * one by the same amount, so the table's overall width never changes and
-   * the columns to the right stay put. Both ends clamp at MIN_WIDTH, which is
-   * what stops a drag from collapsing a neighbour to nothing.
+   * Moves the divider after column `index`: that column grows and the next
+   * one shrinks by the same amount, so the columns to the right stay put. Both
+   * ends clamp at MIN_WIDTH, which is what stops a drag from collapsing a
+   * neighbour to nothing.
    */
-  const startResize = useCallback(
-    (index: number, startX: number) => {
-      const current = widths;
-      if (!current) return;
-      const leftKey = keys[index];
-      const rightKey = keys[index + 1];
-      if (!rightKey) return;
-      const startLeft = current[leftKey];
-      const startRight = current[rightKey];
+  function shifted(from: Record<string, number>, index: number, amount: number): Record<string, number> {
+    const left = keys[index]!;
+    const right = keys[index + 1]!;
+    const delta = Math.max(MIN_WIDTH - from[left]!, Math.min(from[right]! - MIN_WIDTH, amount));
+    return { ...from, [left]: from[left]! + delta, [right]: from[right]! - delta };
+  }
 
-      const move = (clientX: number) => {
-        const rawDelta = clientX - startX;
-        const delta = Math.max(
-          MIN_WIDTH - startLeft,
-          Math.min(startRight - MIN_WIDTH, rawDelta)
-        );
-        setWidths((prev) =>
-          prev
-            ? { ...prev, [leftKey]: startLeft + delta, [rightKey]: startRight - delta }
-            : prev
-        );
-      };
+  function persist(next: Record<string, number> | null) {
+    try {
+      if (next) window.localStorage.setItem(storageKey(keys), JSON.stringify(next));
+      else window.localStorage.removeItem(storageKey(keys));
+    } catch {
+      // Private browsing, quota, etc. The widths still work for this visit.
+    }
+  }
 
-      const onPointerMove = (e: PointerEvent) => move(e.clientX);
-      const onPointerUp = (e: PointerEvent) => {
-        move(e.clientX);
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerUp);
-        document.body.classList.remove("pickl-col-resizing");
-        setWidths((prev) => {
-          if (prev) persist(prev);
-          return prev;
-        });
-      };
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", onPointerUp);
-      document.body.classList.add("pickl-col-resizing");
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [widths, keySig, persist]
-  );
+  function startResize(index: number, startX: number) {
+    const from = measured();
+    if (!from || index + 1 >= keys.length) return;
+    const onPointerMove = (e: PointerEvent) => setChosen(shifted(from, index, e.clientX - startX));
+    const stop = (e: PointerEvent) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      document.body.classList.remove("pickl-col-resizing");
+      if (e.type === "pointercancel") {
+        setChosen(chosen);
+        return;
+      }
+      // A press that never moved chose nothing, and a double-click to reset
+      // is two of them.
+      if (e.clientX === startX) return;
+      const next = shifted(from, index, e.clientX - startX);
+      setChosen(next);
+      persist(next);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    document.body.classList.add("pickl-col-resizing");
+  }
 
   /** Keyboard equivalent, so resizing is not mouse-only. */
-  const nudge = useCallback(
-    (index: number, amount: number) => {
-      setWidths((prev) => {
-        if (!prev) return prev;
-        const leftKey = keys[index];
-        const rightKey = keys[index + 1];
-        if (!rightKey) return prev;
-        const delta = Math.max(
-          MIN_WIDTH - prev[leftKey],
-          Math.min(prev[rightKey] - MIN_WIDTH, amount)
-        );
-        const next = {
-          ...prev,
-          [leftKey]: prev[leftKey] + delta,
-          [rightKey]: prev[rightKey] - delta,
-        };
-        persist(next);
-        return next;
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keySig, persist]
-  );
-
-  const reset = useCallback(() => {
-    const total = tableRef.current?.parentElement?.clientWidth ?? 0;
-    if (total <= 0) return;
-    const next = computeDefaults(total);
-    setWidths(next);
+  function nudge(index: number, amount: number) {
+    const from = measured();
+    if (!from || index + 1 >= keys.length) return;
+    const next = shifted(from, index, amount);
+    setChosen(next);
     persist(next);
-  }, [computeDefaults, persist]);
+  }
+
+  function reset() {
+    setChosen(null);
+    persist(null);
+  }
 
   return { tableRef, widths, startResize, nudge, reset };
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   isDessertRecipe,
@@ -15,6 +15,7 @@ import { logAuditEntry, type AuditAction } from "@/lib/audit";
 import { getTagsForRecipes } from "@/lib/tags";
 import { tagKey } from "@/lib/tagNames";
 import { coverPhotoIds } from "@/lib/recipeImages";
+import { byName } from "@/lib/nameOrder";
 import { MAX_PLAN_NOTE_LENGTH, normalizePlanNote } from "@/lib/planSlots";
 
 export const MEAL_TYPE_LIST: MealType[] = ["breakfast", "lunch", "dinner"];
@@ -164,6 +165,21 @@ export interface RecipePoolFilter {
   onlyIds?: Set<string>;
 }
 
+/**
+ * Which recipes a calendar may plan: the shared ones, and on a private
+ * calendar that person's own as well. The rule in one place, as SQL.
+ */
+export function plannableRecipes(householdId: string, scope: Scope, userId: string): SQL {
+  const visible =
+    scope === "private"
+      ? or(
+          eq(recipes.visibility, "shared"),
+          and(eq(recipes.visibility, "private"), eq(recipes.ownerUserId, userId))
+        )
+      : eq(recipes.visibility, "shared");
+  return and(eq(recipes.householdId, householdId), visible)!;
+}
+
 export function getRecipePool(
   householdId: string,
   scope: Scope,
@@ -175,14 +191,9 @@ export function getRecipePool(
   const all = db
     .select()
     .from(recipes)
-    .where(eq(recipes.householdId, householdId))
+    .where(plannableRecipes(householdId, scope, userId))
     .all();
   const pool = all.filter((r) => {
-    const visibleInScope =
-      r.visibility === "shared" ||
-      (scope === "private" && r.visibility === "private" && r.ownerUserId === userId);
-    if (!visibleInScope) return false;
-
     const isDessert = isDessertRecipe(r);
     if (course === "dessert") {
       // A dessert is eligible for whatever slot it is being planned into, so
@@ -196,12 +207,8 @@ export function getRecipePool(
   });
 
   const filtered = applyPoolFilter(householdId, pool, filter);
-  // Alphabetical by name, so anything listing the pool is browsable. `numeric`
-  // keeps "Chili 2" ahead of "Chili 10"; `base` sensitivity stops capitalised
-  // names from sorting into their own block ahead of the lower-case ones.
-  return filtered.sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-  );
+  // Alphabetical by name, so anything listing the pool is browsable.
+  return filtered.sort(byName);
 }
 
 function applyPoolFilter(
@@ -401,17 +408,6 @@ export interface SetPlanEntryInput {
 }
 
 /**
- * The single write path for plan_entries. Reconciles a slot to the requested
- * set of recipes and always records audit rows, so this must be used by every
- * route that touches plan_entries (manual edits, spins).
- *
- * Reconciling rather than deleting-and-reinserting is deliberate: a recipe
- * that stays in the slot keeps its row, and therefore keeps the calendar event
- * link and shopping-list state hanging off that row. Clearing the slot and
- * rewriting it would orphan the external events and silently lose every
- * ticked-off ingredient on days where nothing actually changed.
- */
-/**
  * The last date each recipe was planned, from the calendars this viewer may
  * see: the household's, plus their own private plan. Someone else's private
  * plan is not evidence they get to read, even as a date.
@@ -444,9 +440,21 @@ export function lastPlannedByRecipe(
 }
 
 /**
- * (See the comment above lastPlannedByRecipe for the reconciling design.) A
- * slot ends up holding either `recipeIds` or, when `note` is given, that one
- * note — never both.
+ * The single write path for plan_entries. Reconciles a slot to the requested
+ * set of recipes and always records audit rows, so this must be used by every
+ * route that touches plan_entries (manual edits, spins). A slot ends up
+ * holding either `recipeIds` or, when `note` is given, that one note — never
+ * both.
+ *
+ * Reconciling rather than deleting-and-reinserting is deliberate: a recipe
+ * that stays in the slot keeps its row, and therefore keeps the calendar event
+ * link and shopping-list state hanging off that row. Clearing the slot and
+ * rewriting it would orphan the external events and silently lose every
+ * ticked-off ingredient on days where nothing actually changed.
+ *
+ * One transaction: the rows removed, the rows added and the audit rows that
+ * describe them all land, or none do. A caller filling several slots wraps
+ * them in its own; better-sqlite3 nests the inner one as a savepoint.
  */
 export function setPlanEntry(input: SetPlanEntryInput) {
   // Every write path checks this before calling; this is the backstop, so a
@@ -454,6 +462,50 @@ export function setPlanEntry(input: SetPlanEntryInput) {
   if (input.date < input.today) {
     throw new Error(`Refusing to change a past day's plan (${input.date}).`);
   }
+  db.transaction(() => reconcileSlot(input));
+
+  // Push to every external calendar this write belongs in, AFTER the DB
+  // write has committed and detached from this request.
+  //
+  // For a private entry that is at most one target (its owner's). For a
+  // shared/household entry it FANS OUT to every user who mirrors the
+  // household plan into a calendar of their own — there is no single
+  // shared calendar any more.
+  //
+  // This is deliberately fire-and-forget: a calendar outage must never
+  // make spinning or editing a meal fail, and must never delay the
+  // response. Failures are recorded per target in
+  // calendar_targets.lastSyncError and repaired via that target's "Sync
+  // now" button in Preferences → Calendars. The dynamic import keeps the
+  // plan <-> calendar module graph acyclic.
+  import("@/lib/calendar/sync")
+    .then(({ schedulePlanSlotPush }) =>
+      // The whole slot is pushed, not one recipe: the sync side has to add
+      // events for what arrived, update what stayed and delete what left, and
+      // it can only work that out from the finished state of the slot.
+      schedulePlanSlotPush({
+        householdId: input.householdId,
+        scope: input.scope,
+        userId: ownerKey(input.scope, input.userId),
+        date: input.date,
+        mealType: input.mealType,
+      })
+    )
+    .catch((err) => {
+      console.error("[calendar] could not schedule push:", err);
+    });
+
+  return getSlotEntries(
+    input.householdId,
+    input.date,
+    input.scope,
+    input.userId,
+    input.mealType
+  );
+}
+
+/** The rows and audit entries of one setPlanEntry call; see there. */
+function reconcileSlot(input: SetPlanEntryInput) {
   const owner = ownerKey(input.scope, input.userId);
   const existing = getSlotEntries(
     input.householdId,
@@ -615,43 +667,4 @@ export function setPlanEntry(input: SetPlanEntryInput) {
       }
     }
   }
-
-  // Push to every external calendar this write belongs in, AFTER the DB
-  // write has committed and detached from this request.
-  //
-  // For a private entry that is at most one target (its owner's). For a
-  // shared/household entry it FANS OUT to every user who mirrors the
-  // household plan into a calendar of their own — there is no single
-  // shared calendar any more.
-  //
-  // This is deliberately fire-and-forget: a calendar outage must never
-  // make spinning or editing a meal fail, and must never delay the
-  // response. Failures are recorded per target in
-  // calendar_targets.lastSyncError and repaired via that target's "Sync
-  // now" button in Preferences → Calendars. The dynamic import keeps the
-  // plan <-> calendar module graph acyclic.
-  import("@/lib/calendar/sync")
-    .then(({ schedulePlanSlotPush }) =>
-      // The whole slot is pushed, not one recipe: the sync side has to add
-      // events for what arrived, update what stayed and delete what left, and
-      // it can only work that out from the finished state of the slot.
-      schedulePlanSlotPush({
-        householdId: input.householdId,
-        scope: input.scope,
-        userId: owner,
-        date: input.date,
-        mealType: input.mealType,
-      })
-    )
-    .catch((err) => {
-      console.error("[calendar] could not schedule push:", err);
-    });
-
-  return getSlotEntries(
-    input.householdId,
-    input.date,
-    input.scope,
-    input.userId,
-    input.mealType
-  );
 }

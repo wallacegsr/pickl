@@ -16,6 +16,7 @@ import {
 import RatingsReport from "@/components/reports/RatingsReport";
 import PlanDate, { DATE_WITH_YEAR, formatPlanDate, useBrowserLocale } from "@/components/plan/PlanDate";
 import type { RatingsReport as RatingsReportData } from "@/lib/reports";
+import { apiFetch, errorFrom } from "@/lib/apiFetch";
 
 // Client-only, like the dashboard grid: Chart.js measures and paints a canvas,
 // so there is nothing for the server to render and no point shipping it into
@@ -33,6 +34,9 @@ const RecipeFrequencyChart = dynamic(
   () => import("./reports/ReportCharts").then((m) => m.RecipeFrequencyChart),
   { ssr: false }
 );
+
+/** How many rows a long report starts with; the charts and totals always use all of them. */
+const ROWS_AT_FIRST = 200;
 
 type Tab = "history" | "frequency" | "patterns" | "ratings" | "audit";
 
@@ -164,7 +168,11 @@ export default function ReportsView({
   const [planChangesOnly, setPlanChangesOnly] = useState(false);
   const [grouping, setGrouping] = useState<Grouping>("flat");
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  // Years of history is thousands of rows, and drawing them all makes the
+  // page slow to open for a list nobody reads to the end of.
+  const [rowLimit, setRowLimit] = useState(ROWS_AT_FIRST);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const isPhone = useIsPhone();
   const [error, setError] = useState<string | null>(null);
@@ -221,27 +229,53 @@ export default function ReportsView({
     audit: "/api/reports/audit-log",
   };
 
-  async function runReport() {
-    setLoading(true);
-    setError(null);
-    try {
-      const endpoint = ENDPOINTS[tab];
-      const res = await fetch(`${endpoint}?${buildParams().toString()}`);
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error || "Could not load report.");
-        return;
+  // The report follows the tab and the filters: this address changes when
+  // either does, and a changed address is fetched. The short wait lets
+  // someone finish typing a date first, and an answer that has been overtaken
+  // is dropped.
+  const reportUrl = `${ENDPOINTS[tab]}?${buildParams().toString()}`;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await apiFetch(reportUrl, { signal });
+        const data = res.ok ? await res.json() : null;
+        const failure = res.ok ? null : await errorFrom(res, "Could not load report.");
+        if (signal.aborted) return;
+        if (failure) setError(failure);
+        else {
+          setRowLimit(ROWS_AT_FIRST);
+          if (tab === "history") setHistoryRows(data);
+          else if (tab === "frequency") setFrequencyRows(data);
+          else if (tab === "patterns") setPatterns(data);
+          else if (tab === "ratings") setRatings(data);
+          else setAuditRows(data);
+        }
+        setLoading(false);
+      } catch (err) {
+        if (signal.aborted) return;
+        console.error(err);
+        setError("Could not load report.");
+        setLoading(false);
       }
-      const data = await res.json();
-      if (tab === "history") setHistoryRows(data);
-      else if (tab === "frequency") setFrequencyRows(data);
-      else if (tab === "patterns") setPatterns(data);
-      else if (tab === "ratings") setRatings(data);
-      else setAuditRows(data);
-    } finally {
-      setLoading(false);
-    }
-  }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [reportUrl, tab, attempt]);
+
+  const longRows =
+    tab === "history" && grouping === "flat"
+      ? historyRows
+      : tab === "frequency"
+        ? frequencyRows
+        : tab === "audit"
+          ? auditRows
+          : null;
 
   function csvUrl() {
     return `${ENDPOINTS[tab]}?${buildParams({ format: "csv" }).toString()}`;
@@ -269,7 +303,11 @@ export default function ReportsView({
             (() => {
               const d = new Date(row.date + "T00:00:00");
               d.setDate(d.getDate() - d.getDay());
-              return d.toISOString().slice(0, 10);
+              // From its own parts: toISOString is UTC, which is still the
+              // day before anywhere east of Greenwich.
+              return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+                .map((n) => String(n).padStart(2, "0"))
+                .join("-");
             })();
       const bucket = buckets.get(key) ?? {
         meals: 0,
@@ -409,11 +447,8 @@ export default function ReportsView({
         </Row>
   );
 
-  const runAndExport = (
-    <div className="d-flex flex-wrap gap-2 mb-3">
-      <Button onClick={runReport} disabled={loading}>
-        {loading ? <Spinner animation="border" size="sm" /> : "Run report"}
-      </Button>
+  const exportButtons = (
+    <div className="d-flex flex-wrap align-items-center gap-2">
       {/* Patterns has no CSV: it is five different shapes at once, and
           flattening them into one file would produce something unusable. */}
       {tab !== "patterns" && (
@@ -437,6 +472,7 @@ export default function ReportsView({
           Export every cook
         </Button>
       )}
+      {loading && <Spinner animation="border" size="sm" role="status" aria-label="Loading the report" />}
     </div>
   );
 
@@ -466,8 +502,11 @@ export default function ReportsView({
       </Nav>
 
       {error && (
-        <Alert variant="danger" dismissible onClose={() => setError(null)}>
-          {error}
+        <Alert variant="danger" className="d-flex flex-wrap align-items-center gap-2">
+          <span className="me-auto">{error}</span>
+          <Button size="sm" variant="outline-danger" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
         </Alert>
       )}
 
@@ -478,12 +517,12 @@ export default function ReportsView({
           <Button variant="outline-secondary" onClick={() => setFiltersOpen(true)}>
             Filters
           </Button>
-          {runAndExport}
+          {exportButtons}
         </div>
       ) : (
         <>
           {filterBar}
-          {runAndExport}
+          <div className="mb-3">{exportButtons}</div>
         </>
       )}
 
@@ -496,12 +535,9 @@ export default function ReportsView({
             : "All dates"
         }
         onClose={() => setFiltersOpen(false)}
-        onAction={() => {
-          setFiltersOpen(false);
-          void runReport();
-        }}
-        actionLabel="Run"
-        footerActionLabel="Run report"
+        onAction={() => setFiltersOpen(false)}
+        actionLabel="Done"
+        footerActionLabel="Show report"
       >
         <div className="p-3">{filtersOpen ? filterBar : null}</div>
       </Sheet>
@@ -558,7 +594,7 @@ export default function ReportsView({
             </StackedRow>
           </StackedHead>
           <StackedBody>
-            {historyRows.map((r, i) => (
+            {historyRows.slice(0, rowLimit).map((r, i) => (
               <StackedRow key={i}>
                 <StackedCell label="Date">
                   <PlanDate date={r.date} options={DATE_WITH_YEAR} />
@@ -595,7 +631,7 @@ export default function ReportsView({
             </StackedRow>
           </StackedHead>
           <StackedBody>
-            {frequencyRows.map((r) => (
+            {frequencyRows.slice(0, rowLimit).map((r) => (
               <StackedRow
                 key={r.recipeId}
                 className={r.count === 0 ? "text-body-secondary" : undefined}
@@ -785,7 +821,7 @@ export default function ReportsView({
             </StackedRow>
           </StackedHead>
           <StackedBody>
-            {auditRows.map((r) => (
+            {auditRows.slice(0, rowLimit).map((r) => (
               <StackedRow key={r.id}>
                 <StackedCell label="When" suppressHydrationWarning>
                   {new Date(r.timestamp).toLocaleString()}
@@ -804,6 +840,14 @@ export default function ReportsView({
             {auditRows.length === 0 && <StackedEmpty colSpan={10}>No results.</StackedEmpty>}
           </StackedBody>
         </StackedTable>
+      )}
+
+      {longRows && longRows.length > rowLimit && (
+        <div className="text-center my-3">
+          <Button variant="outline-secondary" onClick={() => setRowLimit(Infinity)}>
+            Show all {longRows.length.toLocaleString()} rows
+          </Button>
+        </div>
       )}
     </div>
   );

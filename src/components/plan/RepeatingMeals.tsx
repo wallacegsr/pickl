@@ -7,6 +7,7 @@ import type { MealType, Scope } from "@/db/schema";
 import type { RecurringRuleView } from "@/lib/recurring";
 import { RepeatIcon } from "@/components/nav/icons";
 import Sheet from "@/components/ui/Sheet";
+import { apiFetch } from "@/lib/apiFetch";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MEALS: { value: MealType; label: string }[] = [
@@ -156,7 +157,7 @@ export default function RepeatingMeals({
     method: "POST" | "PATCH" | "DELETE",
     body?: unknown
   ): Promise<{ rule?: RecurringRuleView } | null> {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method,
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,

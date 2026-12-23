@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Form, Modal, Nav, Spinner } from "react-bootstrap";
+import { apiFetch } from "@/lib/apiFetch";
 
 export interface CreatedUserResult {
   id: string;
@@ -78,7 +79,7 @@ export default function AddUserModal({
     const body =
       mode === "manual" ? { name, email, role, password } : { name, email, role };
 
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

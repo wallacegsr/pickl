@@ -6,6 +6,7 @@ import { Alert, Button, Form, InputGroup } from "react-bootstrap";
 import { Check, Copy, Share2 } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import type { ShareLinkView } from "@/lib/recipeShare";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * The recipe page's Share sheet: make a public link, copy it or hand it to
@@ -62,7 +63,7 @@ export default function RecipeShareSheet({
     setError(null);
     setCopied(false);
     try {
-      const res = await fetch(`/api/recipes/${encodeURIComponent(recipeId)}/share`, { method });
+      const res = await apiFetch(`/api/recipes/${encodeURIComponent(recipeId)}/share`, { method });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error ?? "Couldn't do that. Try again.");

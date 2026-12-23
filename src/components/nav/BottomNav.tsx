@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import NavPending from "./NavPending";
 import { isItemActive, itemHref, itemsFor } from "./navItems";
 
 /**
@@ -39,6 +40,7 @@ export default function BottomNav() {
             <span className="pickl-bottomnav-label">
               {item.shortLabel ?? item.label}
             </span>
+            <NavPending />
           </Link>
         );
       })}

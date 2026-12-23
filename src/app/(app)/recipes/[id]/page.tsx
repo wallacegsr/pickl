@@ -36,7 +36,7 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
   const params = await props.params;
   const session = await auth();
   const recipe = session?.user ? findVisible(params.id, session.user) : undefined;
-  return { title: recipe ? `${recipe.name} · Pickl` : "Recipe · Pickl" };
+  return { title: recipe?.name ?? "Recipe" };
 }
 
 /**

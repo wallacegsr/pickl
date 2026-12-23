@@ -95,6 +95,17 @@ export const passwordChangeSchema = z
     path: ["confirmPassword"],
   });
 
+/** Asked again before anything that decides who can get into the account. */
+export const currentPasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+});
+
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(1, "Enter the code from your app").max(20, "That isn't a code from the app"),
+});
+
+export const signupSettingsSchema = z.object({ closed: z.boolean() });
+
 export const themePreferenceSchema = z.object({
   theme: z.enum(["light", "dark", "system"]),
 });

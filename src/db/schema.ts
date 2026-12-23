@@ -174,6 +174,16 @@ export const users = sqliteTable("users", {
   // ended on its next request (see the jwt callback in src/lib/auth.ts), so a
   // reset or a change signs out every other device.
   passwordChangedAt: integer("password_changed_at", { mode: "timestamp" }),
+  // Two-factor sign-in (src/lib/twoFactor.ts), off until this person turns it
+  // on. The secret their authenticator app holds, encrypted like the SMTP
+  // password because checking a code needs the plaintext.
+  totpSecretEncrypted: text("totp_secret_encrypted"),
+  totpEnabledAt: integer("totp_enabled_at", { mode: "timestamp" }),
+  // The 30-second step of the last code accepted. A code at or before it is
+  // refused, so one read over a shoulder can't be used again.
+  totpLastStep: integer("totp_last_step"),
+  // JSON array of SHA-256 hashes of the unused recovery codes.
+  totpRecoveryCodes: text("totp_recovery_codes"),
   // Per-user permission: whether this (non-admin) user can view/edit the
   // shared household calendar. Admins always have full access; this only
   // gates members. Toggled by an admin from /admin.
@@ -717,7 +727,10 @@ export type ApiToken = typeof apiTokens.$inferSelect;
 // without needing a separate "is there already a row?" check.
 export const SMTP_SETTINGS_ID = "smtp";
 
-// Generic-ish app settings table, currently used only for SMTP config.
+// Fixed id for the row saying who may sign up; see src/lib/signupSettings.ts.
+export const SIGNUP_SETTINGS_ID = "signup";
+
+// Generic-ish app settings table: SMTP config, and whether sign-up is open.
 // Each logical settings group is a singleton row identified by a fixed,
 // well-known id (see SMTP_SETTINGS_ID) rather than one row per app — this
 // keeps the "there's only ever one of these" invariant enforceable via a
@@ -731,6 +744,9 @@ export const appSettings = sqliteTable("app_settings", {
   // src/lib/crypto.ts. Never the plaintext password.
   smtpPassEncrypted: text("smtp_pass_encrypted"),
   smtpFrom: text("smtp_from"),
+  // On the SIGNUP_SETTINGS_ID row only. Off by default, so sign-up stays open
+  // on a deployment that has never chosen.
+  signupsClosed: integer("signups_closed", { mode: "boolean" }).notNull().default(false),
   updatedAt: integer("updated_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),

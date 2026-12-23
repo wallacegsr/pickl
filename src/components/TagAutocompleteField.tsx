@@ -238,7 +238,7 @@ export default function TagAutocompleteField({
         }}
       >
         {pills.map((name, index) => (
-          <span key={`${name}-${index}`} className="pickl-tag-pill">
+          <span key={`${name}-${index}`} className="pickl-tag pickl-tag-pill">
             {name}
             <button
               type="button"

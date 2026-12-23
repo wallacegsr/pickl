@@ -362,25 +362,25 @@
   overflow: hidden;
 }
 
-.pickl-rl-tag,
-.pickl-rl-tag-more {
+/* A .pickl-tag, smaller, and cut short rather than wrapped. */
+.pickl-rl-tag {
+  display: block;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0.125rem 0.5rem;
-  border-radius: 999px;
   font-size: 0.75rem;
   line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--bs-secondary-color);
-  background: rgba(var(--bs-emphasis-color-rgb), 0.06);
 }
 
 .pickl-rl-tag-more {
   flex: none;
-  background: none;
-  padding-left: 0.125rem;
+  padding: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--bs-secondary-color);
 }
 
 /* The ⋯, the star and the checkbox sit above the stretched link. */
@@ -653,12 +653,27 @@
 /* ---- Phone ------------------------------------------------------------- */
 
 @media (max-width: 767.98px) {
-  .pickl-rl-actions {
-    flex: 1 1 100%;
+  /* Search, Filters and ⋯ share one line; Add Recipe is up by the title. */
+  .pickl-rl-toolbar {
+    flex-wrap: nowrap;
   }
 
-  .pickl-rl-actions .pickl-rl-add {
-    margin-left: auto;
+  .pickl-rl-search {
+    flex-basis: 0;
+  }
+
+  .pickl-rl-filters {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+  }
+
+  .pickl-rl-filters .badge {
+    position: absolute;
+    top: -0.375rem;
+    right: -0.375rem;
   }
 
   .pickl-rl-subbar .btn,
@@ -687,22 +702,24 @@
 }
 
 @media (max-width: 575.98px) {
-  /* Count, Filters and Select on one line; sort and layout on the next,
-     sharing the width, with the layout switch down to its icons. */
+  /* One line: the count, the sort, and the layout switch down to its icons.
+     Recipes per page is in the Filters sheet. */
+  .pickl-rl-subbar {
+    flex-wrap: nowrap;
+  }
+
+  .pickl-rl-count {
+    white-space: nowrap;
+  }
+
   .pickl-rl-view {
-    flex: 1 1 100%;
     min-width: 0;
-    margin-left: 0;
   }
 
   .pickl-rl-view .pickl-rl-quiet-select.form-select {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-width: 0;
-  }
-
-  /* "Show 50" is short and fixed; the sort's label is the one that varies. */
-  .pickl-rl-view .pickl-rl-quiet-select.form-select:first-child {
-    flex: none;
+    text-overflow: ellipsis;
   }
 
   .pickl-rl-view .pickl-segmented > .btn {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { getAppBaseUrl } from "@/lib/appUrl";
 import { logAuditEntry } from "@/lib/audit";
 import { hashToken } from "@/lib/tokens";
 
@@ -15,7 +16,8 @@ import { hashToken } from "@/lib/tokens";
  */
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
-  const baseUrl = req.nextUrl.origin;
+  // Not the request's own origin; see /api/auth/verify.
+  const baseUrl = getAppBaseUrl();
   const fail = (error: string) =>
     NextResponse.redirect(`${baseUrl}/preferences?section=profile&error=${error}`);
 

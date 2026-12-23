@@ -120,50 +120,54 @@ export function spinToday(input: SpinBase & { force: boolean }): SpinTodayResult
   // Where a dessert goes, if one was asked for.
   const dessertSlot = input.includeDessert ? dessertSlotFor(mealTypes) : null;
 
-  for (const mealType of mealTypes) {
-    // "main" so shaking for dinner never proposes cake.
-    const pool = getRecipePool(householdId, scope, userId, mealType, "main", spin.filter);
-    if (pool.length === 0) {
-      errors.push(noMainsMessage(mealType, spin));
-      results.push({ mealType, recipe: null });
-      continue;
-    }
-
-    const usedThisWeek = new Set(
-      weekPlan
-        .filter((d) => d.date !== today)
-        .flatMap((d) => d.meals[mealType].recipes.map((r) => r.recipe.id))
-    );
-    const unused = pool.filter((r) => !usedThisWeek.has(r.id));
-    const picked = byRating(householdId, unused.length > 0 ? unused : pool)[0];
-    const recipeIds = [picked.id];
-
-    if (mealType === dessertSlot) {
-      const dessertPool = getRecipePool(householdId, scope, userId, mealType, "dessert", spin.filter);
-      if (dessertPool.length === 0) {
-        errors.push(noDessertsMessage(spin));
-      } else {
-        // Second in the slot, so the main keeps position 0 and the dessert
-        // reads as following it.
-        recipeIds.push(byRating(householdId, dessertPool)[0].id);
+  // One transaction, so a failure partway leaves tonight as it was rather than
+  // a new lunch beside the old dinner.
+  db.transaction(() => {
+    for (const mealType of mealTypes) {
+      // "main" so shaking for dinner never proposes cake.
+      const pool = getRecipePool(householdId, scope, userId, mealType, "main", spin.filter);
+      if (pool.length === 0) {
+        errors.push(noMainsMessage(mealType, spin));
+        results.push({ mealType, recipe: null });
+        continue;
       }
+
+      const usedThisWeek = new Set(
+        weekPlan
+          .filter((d) => d.date !== today)
+          .flatMap((d) => d.meals[mealType].recipes.map((r) => r.recipe.id))
+      );
+      const unused = pool.filter((r) => !usedThisWeek.has(r.id));
+      const picked = byRating(householdId, unused.length > 0 ? unused : pool)[0];
+      const recipeIds = [picked.id];
+
+      if (mealType === dessertSlot) {
+        const dessertPool = getRecipePool(householdId, scope, userId, mealType, "dessert", spin.filter);
+        if (dessertPool.length === 0) {
+          errors.push(noDessertsMessage(spin));
+        } else {
+          // Second in the slot, so the main keeps position 0 and the dessert
+          // reads as following it.
+          recipeIds.push(byRating(householdId, dessertPool)[0].id);
+        }
+      }
+
+      setPlanEntry({
+        householdId,
+        today,
+        date: today,
+        scope,
+        userId,
+        mealType,
+        recipeIds,
+        actingUserId: input.user.id,
+        action: "spin_today",
+        notes: input.auditNotes ?? null,
+      });
+
+      results.push({ mealType, recipe: { id: picked.id, name: picked.name } });
     }
-
-    setPlanEntry({
-      householdId,
-      today,
-      date: today,
-      scope,
-      userId,
-      mealType,
-      recipeIds,
-      actingUserId: input.user.id,
-      action: "spin_today",
-      notes: input.auditNotes ?? null,
-    });
-
-    results.push({ mealType, recipe: { id: picked.id, name: picked.name } });
-  }
+  });
 
   return { kind: "done", date: today, results, note: errors.length > 0 ? errors.join(" ") : null };
 }
@@ -192,73 +196,76 @@ export function spinWeek(input: SpinBase & { overwriteExisting: boolean }): Spin
 
   const dessertSlot = input.includeDessert ? dessertSlotFor(mealTypes) : null;
 
-  for (const mealType of mealTypes) {
-    const daysToFill = remainingDays.filter((day) => {
-      const entries = getSlotEntries(householdId, day.date, scope, userId, mealType);
-      // A repeating meal is never replaced by a shake, even one told to
-      // overwrite: "Pizza on Fridays" is a standing decision, and re-rolling
-      // the week is not a request to undo it. Changing it by hand still works.
-      if (entries.some((e) => e.recurringId)) return false;
-      // Nor is a note, for the same reason: "At Grandma's" says nobody is
-      // cooking, and re-rolling the week does not change where you'll be.
-      if (entries.some(isNoteEntry)) return false;
-      if (input.overwriteExisting) return true;
-      // 'Filled' means the slot holds at least one recipe. Without
-      // overwriteExisting a spin only fills empty slots, so a hand-built
-      // two-recipe dinner is never quietly replaced.
-      return entries.length === 0;
-    });
-
-    // Ordered once for the whole week, heavier-rated first more often, then
-    // dealt out a recipe per day so the week still has no repeats.
-    const pool = byRating(
-      householdId,
-      getRecipePool(householdId, scope, userId, mealType, "main", spin.filter)
-    );
-    // Reshuffled per day below, so a week of desserts is not one repeated pick.
-    const dessertPool =
-      mealType === dessertSlot
-        ? getRecipePool(householdId, scope, userId, mealType, "dessert", spin.filter)
-        : [];
-    if (mealType === dessertSlot && dessertPool.length === 0) {
-      notes.push(noDessertsMessage(spin));
-    }
-    if (pool.length === 0 && daysToFill.length > 0) {
-      notes.push(noMainsMessage(mealType, spin));
-      unfilledCount += daysToFill.length;
-      continue;
-    }
-
-    daysToFill.forEach((day, index) => {
-      const recipe = pool[index];
-      if (!recipe) {
-        unfilledCount++;
-        return;
-      }
-
-      setPlanEntry({
-        householdId,
-        today,
-        date: day.date,
-        scope,
-        userId,
-        mealType,
-        recipeIds:
-          dessertPool.length > 0 ? [recipe.id, byRating(householdId, dessertPool)[0].id] : [recipe.id],
-        actingUserId: input.user.id,
-        action: "spin_week",
-        notes: input.auditNotes ?? null,
+  // One transaction: a week half shaken is worse than one not shaken at all.
+  db.transaction(() => {
+    for (const mealType of mealTypes) {
+      const daysToFill = remainingDays.filter((day) => {
+        const entries = getSlotEntries(householdId, day.date, scope, userId, mealType);
+        // A repeating meal is never replaced by a shake, even one told to
+        // overwrite: "Pizza on Fridays" is a standing decision, and re-rolling
+        // the week is not a request to undo it. Changing it by hand still works.
+        if (entries.some((e) => e.recurringId)) return false;
+        // Nor is a note, for the same reason: "At Grandma's" says nobody is
+        // cooking, and re-rolling the week does not change where you'll be.
+        if (entries.some(isNoteEntry)) return false;
+        if (input.overwriteExisting) return true;
+        // 'Filled' means the slot holds at least one recipe. Without
+        // overwriteExisting a spin only fills empty slots, so a hand-built
+        // two-recipe dinner is never quietly replaced.
+        return entries.length === 0;
       });
 
-      filledDates.push({ mealType, date: day.date });
-    });
-
-    if (pool.length > 0 && pool.length < daysToFill.length) {
-      notes.push(
-        `Not enough distinct ${mealType} recipes for all remaining days — some day(s) were left unplanned.`
+      // Ordered once for the whole week, heavier-rated first more often, then
+      // dealt out a recipe per day so the week still has no repeats.
+      const pool = byRating(
+        householdId,
+        getRecipePool(householdId, scope, userId, mealType, "main", spin.filter)
       );
+      // Reshuffled per day below, so a week of desserts is not one repeated pick.
+      const dessertPool =
+        mealType === dessertSlot
+          ? getRecipePool(householdId, scope, userId, mealType, "dessert", spin.filter)
+          : [];
+      if (mealType === dessertSlot && dessertPool.length === 0) {
+        notes.push(noDessertsMessage(spin));
+      }
+      if (pool.length === 0 && daysToFill.length > 0) {
+        notes.push(noMainsMessage(mealType, spin));
+        unfilledCount += daysToFill.length;
+        continue;
+      }
+
+      daysToFill.forEach((day, index) => {
+        const recipe = pool[index];
+        if (!recipe) {
+          unfilledCount++;
+          return;
+        }
+
+        setPlanEntry({
+          householdId,
+          today,
+          date: day.date,
+          scope,
+          userId,
+          mealType,
+          recipeIds:
+            dessertPool.length > 0 ? [recipe.id, byRating(householdId, dessertPool)[0].id] : [recipe.id],
+          actingUserId: input.user.id,
+          action: "spin_week",
+          notes: input.auditNotes ?? null,
+        });
+
+        filledDates.push({ mealType, date: day.date });
+      });
+
+      if (pool.length > 0 && pool.length < daysToFill.length) {
+        notes.push(
+          `Not enough distinct ${mealType} recipes for all remaining days — some day(s) were left unplanned.`
+        );
+      }
     }
-  }
+  });
 
   return { filledDates, unfilledCount, note: notes.length > 0 ? notes.join(" ") : null };
 }

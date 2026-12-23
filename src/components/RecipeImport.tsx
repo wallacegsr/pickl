@@ -8,6 +8,7 @@ import ListRow, { ListRows } from "@/components/ui/ListRow";
 import RecipeForm, { type RecipeFormValues } from "@/components/RecipeForm";
 import type { ImportSummary } from "@/lib/recipeImport";
 import { preparePhoto, type PreparedPhoto } from "@/lib/photoPrepare";
+import { apiFetch } from "@/lib/apiFetch";
 
 /**
  * The three ways a recipe gets into Pickl from somewhere else.
@@ -137,14 +138,16 @@ function LinkPane({
   const autoStarted = useRef(false);
 
   async function runImport(target: string) {
-    const res = await fetch("/api/recipes/import-url", {
+    const res = await apiFetch("/api/recipes/import-url", {
+      // The recipe site has to answer first, and then its photo.
+      timeoutMs: 60_000,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: target }),
-    }).catch(() => null);
+    });
 
-    const body = res ? await res.json().catch(() => null) : null;
-    if (!res || !res.ok) {
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
       setBusy(false);
       setError(body?.error ?? "Couldn't reach Pickl. Check your connection and try again.");
       return;
@@ -293,7 +296,7 @@ function PastePane({
     setBusy(true);
     setError(null);
 
-    const res = await fetch("/api/recipes/parse", {
+    const res = await apiFetch("/api/recipes/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
@@ -406,7 +409,9 @@ function FilePane({ isAdmin }: { isAdmin: boolean }) {
       ? { recipes: parsed, options: { visibility, allowDuplicates } }
       : { ...(parsed as object), options: { visibility, allowDuplicates } };
 
-    const res = await fetch("/api/recipes/import", {
+    const res = await apiFetch("/api/recipes/import", {
+      // A whole collection with its photos, over a home upload link.
+      timeoutMs: 10 * 60_000,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
