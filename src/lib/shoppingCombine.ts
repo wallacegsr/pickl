@@ -2,6 +2,7 @@ import type { MealType } from "@/db/schema";
 import { aisleFor, aisleLabel, aisleOrder, AISLES, isAisleId, type AisleId } from "@/lib/aisles";
 import { combineIngredients, parseIngredient } from "@/lib/ingredientParse";
 import { stapleMatcher, type StapleLike } from "@/lib/pantryStapleMatch";
+import { rangeLength } from "@/lib/shoppingDates";
 
 /**
  * The shopping list's "Combined" view: every line of the chosen days, plus the
@@ -38,7 +39,8 @@ export interface ExtraInput {
 export interface LineSource {
   kind: "line";
   date: string;
-  dayOfWeek: string;
+  /** "Mon", or "Mon 28" on a list with more than one Monday. */
+  dayLabel: string;
   mealType: MealType;
   recipeId: string;
   recipeName: string;
@@ -120,6 +122,17 @@ function capitalise(label: string): string {
   return label ? label[0].toUpperCase() + label.slice(1) : label;
 }
 
+/**
+ * How a list names its days in passing: "Mon", which is enough until it runs
+ * past a week and there are two. Then "Mon 28", which reads the same whichever
+ * way round someone writes their dates.
+ */
+export function dayNamer(days: readonly { date: string }[]): (day: { date: string; dayOfWeek: string }) => string {
+  const dates = days.map((d) => d.date).sort();
+  const repeats = dates.length > 0 && rangeLength({ from: dates[0]!, to: dates.at(-1)! }) > 7;
+  return (day) => day.dayOfWeek.slice(0, 3) + (repeats ? ` ${Number(day.date.slice(8))}` : "");
+}
+
 export function buildCombinedList(
   days: readonly DayInput[],
   extras: readonly ExtraInput[],
@@ -127,6 +140,7 @@ export function buildCombinedList(
 ): CombinedShoppingList {
   const corrections = options.aisleCorrections ?? {};
   const stapleOf = stapleLineMatcher(options.staples);
+  const nameDay = dayNamer(days);
 
   const toBuy: { text: string; ref: ShoppingSource }[] = [];
   const inCupboard: { text: string; ref: ShoppingSource }[] = [];
@@ -136,7 +150,7 @@ export function buildCombinedList(
         const ref: LineSource = {
           kind: "line",
           date: day.date,
-          dayOfWeek: day.dayOfWeek,
+          dayLabel: nameDay(day),
           mealType: meal.mealType,
           recipeId: meal.recipeId,
           recipeName: meal.recipeName,
@@ -234,7 +248,7 @@ export function sourcesSummary(sources: readonly ShoppingSource[]): string {
   const seen = new Set<string>();
   const parts: string[] = [];
   for (const s of sources) {
-    const part = s.kind === "extra" ? "added by hand" : `${s.recipeName} · ${s.dayOfWeek.slice(0, 3)}`;
+    const part = s.kind === "extra" ? "added by hand" : `${s.recipeName} · ${s.dayLabel}`;
     if (seen.has(part)) continue;
     seen.add(part);
     parts.push(part);

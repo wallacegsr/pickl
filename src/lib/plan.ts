@@ -10,7 +10,7 @@ import {
   type MealType,
   type Scope,
 } from "@/db/schema";
-import { getWeekDays } from "@/lib/dates";
+import { getWeekDays, type WeekDay } from "@/lib/dates";
 import { logAuditEntry, type AuditAction } from "@/lib/audit";
 import { getTagsForRecipes } from "@/lib/tags";
 import { tagKey } from "@/lib/tagNames";
@@ -255,8 +255,17 @@ export function getWeekPlan(
   scope: Scope,
   userId: string
 ): PlanDay[] {
-  const weekDays = getWeekDays(referenceDate);
-  const dates = weekDays.map((d) => d.date);
+  return getPlanDays(householdId, getWeekDays(referenceDate), scope, userId);
+}
+
+/** The same for any run of days: a shopping list's needn't be a week. */
+export function getPlanDays(
+  householdId: string,
+  planDays: WeekDay[],
+  scope: Scope,
+  userId: string
+): PlanDay[] {
+  const dates = planDays.map((d) => d.date);
   const owner = ownerKey(scope, userId);
 
   const entries = db
@@ -290,9 +299,10 @@ export function getWeekPlan(
       .all();
     for (const r of foundRecipes) recipeMap.set(r.id, r);
   }
-  // One query for the week's thumbnails. The shopping list and the shake read
-  // this too and ignore it; a week is a couple of dozen ids at most, so the
-  // cost of not having a second variant of this function is one small lookup.
+  // One query for the thumbnails. The shopping list and the shake read this
+  // too and ignore it; a week is a couple of dozen ids at most and a month's
+  // list a hundred, so the cost of not having a second variant of this
+  // function is one small lookup.
   const covers = coverPhotoIds([...recipeMap.keys()]);
 
   const byDate = new Map<string, typeof entries>();
@@ -302,7 +312,7 @@ export function getWeekPlan(
     byDate.set(e.date, list);
   }
 
-  return weekDays.map((day) => {
+  return planDays.map((day) => {
     const meals = emptyMeals();
     for (const e of byDate.get(day.date) ?? []) {
       const mealType = e.mealType as MealType;

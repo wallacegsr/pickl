@@ -60,7 +60,7 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     // Five items share a phone's width, so this one needs the short form.
     shortLabel: "Shopping",
     Icon: BasketIcon,
-    description: "What this week's meals need, with what you already have ticked off.",
+    description: "What your planned meals need, with what you already have ticked off.",
   },
   {
     href: "/recipes",

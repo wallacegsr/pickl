@@ -3,18 +3,22 @@ import { auth } from "@/lib/auth";
 import { requestedWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
 import { shoppingListStatusSchema } from "@/lib/validators";
-import { buildShoppingListWeek, setOnHand, shoppingListSupport } from "@/lib/shoppingList";
-import { listExtras } from "@/lib/shoppingExtras";
+import { buildShoppingList, setOnHand, shoppingListSupport } from "@/lib/shoppingList";
+import { requestedRange, weekRange } from "@/lib/shoppingDates";
+import { listExtrasBetween } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
 import { suspensionError } from "@/lib/households";
 
+/** The list for `?from=&to=`, or else for the week `?week=` is in. */
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const week = requestedWeek(req.nextUrl.searchParams.get("week"), await viewerToday());
+  const range =
+    requestedRange(req.nextUrl.searchParams.get("from"), req.nextUrl.searchParams.get("to")) ??
+    weekRange(requestedWeek(req.nextUrl.searchParams.get("week"), await viewerToday()));
   const scopeParam = req.nextUrl.searchParams.get("scope");
   const targetUserId = req.nextUrl.searchParams.get("userId");
 
@@ -23,19 +27,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
-  const days = buildShoppingListWeek(
+  const days = buildShoppingList(
     resolved.context.householdId,
-    week,
+    range,
     resolved.context.scope,
     resolved.context.userId
   );
 
   return NextResponse.json({
-    week,
+    ...range,
     scope: resolved.context.scope,
     userId: resolved.context.userId || null,
     days,
-    extras: listExtras(resolved.context, week),
+    extras: listExtrasBetween(resolved.context, range),
     // For the Combined view and the cupboard group, which the browser works
     // out itself (src/lib/shoppingCombine.ts): household-wide, so the same
     // for every calendar's list.

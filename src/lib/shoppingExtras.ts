@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { shoppingListItems } from "@/db/schema";
 import { weekStartOf } from "@/lib/dates";
 import { ownerKey } from "@/lib/plan";
 import type { PlanContext } from "@/lib/planContext";
+import type { DateRange } from "@/lib/shoppingDates";
 
 /**
  * Shopping-list extras: things to buy that no planned recipe asked for.
@@ -23,6 +24,8 @@ export interface ShoppingExtra {
   id: string;
   text: string;
   onHand: boolean;
+  /** The Sunday of the week it was added to. */
+  week: string;
 }
 
 /** The Sunday that starts the week containing `date`: the key extras are stored under. */
@@ -30,21 +33,35 @@ export function weekKey(date: string): string {
   return weekStartOf(date);
 }
 
-function calendarMatch(context: PlanContext, week: string) {
+function calendarMatch(context: PlanContext) {
   return and(
     eq(shoppingListItems.householdId, context.householdId),
     eq(shoppingListItems.scope, context.scope),
-    eq(shoppingListItems.userId, ownerKey(context.scope, context.userId)),
-    eq(shoppingListItems.week, week)
+    eq(shoppingListItems.userId, ownerKey(context.scope, context.userId))
   );
 }
 
-/** The week's extras for one calendar, oldest first, so the list keeps the order things were added in. */
+/** The week's extras for one calendar. */
 export function listExtras(context: PlanContext, date: string): ShoppingExtra[] {
+  return listExtrasBetween(context, { from: date, to: date });
+}
+
+/**
+ * The extras of every week these dates touch, oldest first, so the list keeps
+ * the order things were added in.
+ */
+export function listExtrasBetween(context: PlanContext, { from, to }: DateRange): ShoppingExtra[] {
   return db
-    .select({ id: shoppingListItems.id, text: shoppingListItems.text, onHand: shoppingListItems.onHand })
+    .select({
+      id: shoppingListItems.id,
+      text: shoppingListItems.text,
+      onHand: shoppingListItems.onHand,
+      week: shoppingListItems.week,
+    })
     .from(shoppingListItems)
-    .where(calendarMatch(context, weekKey(date)))
+    .where(
+      and(calendarMatch(context), gte(shoppingListItems.week, weekKey(from)), lte(shoppingListItems.week, weekKey(to)))
+    )
     .orderBy(asc(shoppingListItems.createdAt), asc(shoppingListItems.id))
     .all();
 }
@@ -68,21 +85,20 @@ export function addExtra(
   const existing = db
     .select({ n: count() })
     .from(shoppingListItems)
-    .where(calendarMatch(context, week))
+    .where(and(calendarMatch(context), eq(shoppingListItems.week, week)))
     .get();
   if ((existing?.n ?? 0) >= MAX_EXTRAS_PER_WEEK) {
     return { ok: false, status: 400, error: "This week's list is full." };
   }
 
   const now = new Date();
-  const item = { id: randomUUID(), text, onHand: false };
+  const item = { id: randomUUID(), text, onHand: false, week };
   db.insert(shoppingListItems)
     .values({
       ...item,
       householdId: context.householdId,
       scope: context.scope,
       userId: ownerKey(context.scope, context.userId),
-      week,
       createdByUserId: actingUserId,
       createdAt: now,
       updatedAt: now,
@@ -96,14 +112,7 @@ function findExtra(context: PlanContext, id: string) {
   return db
     .select()
     .from(shoppingListItems)
-    .where(
-      and(
-        eq(shoppingListItems.id, id),
-        eq(shoppingListItems.householdId, context.householdId),
-        eq(shoppingListItems.scope, context.scope),
-        eq(shoppingListItems.userId, ownerKey(context.scope, context.userId))
-      )
-    )
+    .where(and(eq(shoppingListItems.id, id), calendarMatch(context)))
     .get();
 }
 
@@ -114,7 +123,7 @@ export function setExtraOnHand(context: PlanContext, id: string, onHand: boolean
     .set({ onHand, updatedAt: new Date() })
     .where(eq(shoppingListItems.id, row.id))
     .run();
-  return { id: row.id, text: row.text, onHand };
+  return { id: row.id, text: row.text, onHand, week: row.week };
 }
 
 export function deleteExtra(context: PlanContext, id: string): boolean {

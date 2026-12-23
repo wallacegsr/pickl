@@ -45,13 +45,30 @@ date means this week. Links come from `planHref()` (`src/lib/planLinks.ts`),
 which leaves the current week out of the address, so a page left open over the
 weekend doesn't stay on the old one.
 
-The week bar (`WeekNav.tsx`) is on `/plan` and `/shopping`, and the menu
-carries the week between them. Tapping the page you are already on comes back
-to this week. Everything on the board follows the week on screen, with three
-differences outside this week: Weekly Picks fills all seven days, Crunch Time
-is hidden because it is only ever about today, and the shopping list has no
-**Today** switch. A past week can be read, saved to reuse and exported, not
+The week bar (`WeekNav.tsx`) is above the board, `/shopping` has one of its
+own (`ShoppingDatesNav.tsx`), and the menu carries the week between them.
+Tapping the page you are already on comes back to this week. Everything on the
+board follows the week on screen, with three differences outside this week:
+Weekly Picks fills all seven days, Crunch Time is hidden because it is only
+ever about today, and the shopping list shows the whole week, with no switch
+for which days. A past week can be read, saved to reuse and exported, not
 changed.
+
+### Which days a shopping list is for
+
+A shop needn't run Sunday to Saturday, so a list is built for any run of days
+(`buildShoppingList()`), and `src/lib/shoppingDates.ts` says which:
+
+- **This week** has a switch, **Today | Next 7 days | This week**, remembered
+  per device. The page loads every day it could need, Sunday to the end of the
+  next seven days, so switching asks the server for nothing.
+- **Dates chosen** on `/shopping` are in the address as `?from=&to=`, which win
+  over `?week=`. They are capped at 31 days, and stay on the Shopping page: the
+  menu doesn't carry them to the plan, which shows weeks.
+
+What's added by hand is stored with a week, not a day. It shows on any list
+that touches its week, and goes under today's week when today is on the list,
+otherwise the week of its first day.
 
 ### The widgets
 
@@ -59,7 +76,7 @@ changed.
 | --- | --- |
 | **Meal plan** | The Sunday–Saturday grid, including the "On your calendar" overlay column. Tap a slot to open the picker sheet, which also sets a note instead of a recipe ("Eating out") and has **Move to…** for what is already there; tap a recipe's name to open the recipe. On a desk a recipe can be dragged to another slot from today on. Past days are dimmed and read-only. A meal from today back shows your rating ("★ 4"), or a hollow star to rate it, which a desk shows on hover. An empty slot is a faint "+ Add", also shown on hover at a desk. Columns are resizable — see below. |
 | **Shake things up** | 🫙 Weekly Picks and 🥒 Crunch Time, with their animations, and an **Options** line saying what they'll pick ("Dinner · any recipe") that opens the meal checkboxes and the "Only from" filters — favorites and a tag search — as a floating panel at a desk, or in place on a phone. Both picks are weighted by the household's ratings (an average of 1 star is a quarter as likely as an unrated recipe, 5 stars three times as likely), and Weekly Picks never replaces a note or a repeating meal, even when told to replace the week. |
-| **Shopping list** | The Today / Full Week ingredient checklist, **By meal** or **Combined** by aisle, with download and copy. |
+| **Shopping list** | The ingredient checklist for today, the next 7 days or the week, **By meal** or **Combined** by aisle, with download and copy. |
 | **Recipe quick look** | The next planned meal — the rest of today, then the coming days — with its cover, tags and ingredients, and its name linking to the recipe. Above it, "How was … last night?" for the latest meal nobody has rated, with Rate and Dismiss. Deliberately compact: it is a glance, not a second `/recipes`. |
 | **Calendar events** | The week's external calendar events as a list. Same opt-in and privacy rules as the grid's overlay column (see below). |
 
@@ -268,6 +285,7 @@ src/
                               crypto.ts (AES-256-GCM encrypt/decrypt for the stored SMTP
                               password), date helpers (Sunday-start week math), plan/shake logic,
                               shoppingList.ts (ingredient aggregation + on-hand status),
+                              shoppingDates.ts (which days a list covers),
                               ingredientParse.ts (quantity, unit and food from a line; scaling;
                               combining), shoppingCombine.ts + aisles.ts (the Combined view),
                               cookLog.ts (cooks and ratings, the shake's rating weights),

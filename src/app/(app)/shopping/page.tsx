@@ -3,12 +3,13 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { householdScope } from "@/lib/permissions";
 import { resolvePlanContext } from "@/lib/planContext";
-import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
-import { listExtras } from "@/lib/shoppingExtras";
+import { buildShoppingList, shoppingListSupport } from "@/lib/shoppingList";
+import { loadedRange, requestedRange } from "@/lib/shoppingDates";
+import { listExtrasBetween } from "@/lib/shoppingExtras";
 import { viewerToday } from "@/lib/viewerToday";
 import { requestedWeek } from "@/lib/dates";
 import { planHref } from "@/lib/planLinks";
-import WeekNav from "@/components/plan/WeekNav";
+import ShoppingDatesNav from "@/components/shopping/ShoppingDatesNav";
 import ShoppingListPanel from "@/components/ShoppingListPanel";
 import { Nav, NavItem } from "react-bootstrap";
 
@@ -25,7 +26,7 @@ export const metadata = { title: "Shopping List" };
  */
 export default async function ShoppingPage(
   props: {
-    searchParams: Promise<{ week?: string; scope?: string; userId?: string }>;
+    searchParams: Promise<{ week?: string; from?: string; to?: string; scope?: string; userId?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -34,6 +35,8 @@ export default async function ShoppingPage(
 
   const today = (await viewerToday());
   const week = requestedWeek(searchParams.week, today);
+  // Dates picked for the list, which needn't be a week; they win over one.
+  const range = requestedRange(searchParams.from, searchParams.to);
 
   if (!householdScope(session.user)) {
     return (
@@ -67,7 +70,9 @@ export default async function ShoppingPage(
   }
 
   const { householdId, scope, userId } = resolved.context;
-  const days = buildShoppingListWeek(householdId, week, scope, userId);
+  const loaded = range ?? loadedRange(week, today);
+  const days = buildShoppingList(householdId, loaded, scope, userId);
+  const showing = range ? { range } : { week };
   const { staples, aisleCorrections } = shoppingListSupport(householdId);
 
   return (
@@ -75,15 +80,15 @@ export default async function ShoppingPage(
       <h2 className="mb-1">Shopping List</h2>
       {/* One line: the switches below say the rest ("By meal", "Combined"). */}
       <p className="pickl-shop-intro">
-        What the week&rsquo;s meals need, plus anything you add. Combined sorts
-        it by aisle for the shop.
+        What your meals need, plus anything you add. Combined sorts it by
+        aisle for the shop.
       </p>
       {/* Which plan's list: the same choice the Plan page offers, carried
           between the two by the sidebar links. */}
       <Nav variant="tabs" className="mb-3" activeKey={scope}>
         <NavItem>
           <Link
-            href={planHref("/shopping", { week, today, scope: "shared" })}
+            href={planHref("/shopping", { ...showing, today, scope: "shared" })}
             className={`nav-link${scope === "shared" ? " active" : ""}`}
             aria-current={scope === "shared" ? "page" : undefined}
           >
@@ -92,7 +97,7 @@ export default async function ShoppingPage(
         </NavItem>
         <NavItem>
           <Link
-            href={planHref("/shopping", { week, today, scope: "private", userId: session.user.id })}
+            href={planHref("/shopping", { ...showing, today, scope: "private", userId: session.user.id })}
             className={`nav-link${scope === "private" ? " active" : ""}`}
             aria-current={scope === "private" ? "page" : undefined}
           >
@@ -100,14 +105,15 @@ export default async function ShoppingPage(
           </Link>
         </NavItem>
       </Nav>
-      <WeekNav path="/shopping" week={week} today={today} scope={scope} userId={userId} />
+      <ShoppingDatesNav week={week} range={range} today={today} scope={scope} userId={userId} />
       <ShoppingListPanel
         week={week}
+        range={range}
         today={today}
         scope={scope}
         requestedUserId={searchParams.userId || session.user.id}
         initialDays={days}
-        initialExtras={listExtras(resolved.context, week)}
+        initialExtras={listExtrasBetween(resolved.context, loaded)}
         initialStaples={staples}
         initialAisleCorrections={aisleCorrections}
         showStaplesManager

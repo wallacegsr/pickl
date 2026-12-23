@@ -27,7 +27,7 @@ import ByMealView from "@/components/shopping/ByMealView";
 import CombinedView from "@/components/shopping/CombinedView";
 import CupboardGroup from "@/components/shopping/CupboardGroup";
 import PantryStaplesManager from "@/components/shopping/PantryStaplesManager";
-import { useShoppingView } from "@/components/shopping/useShoppingView";
+import { useShoppingDays, useShoppingView } from "@/components/shopping/useShoppingView";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 // Global, but only this panel (and what it renders) uses it; imported here so
 // the shopping list's look travels with the shopping list.
@@ -35,6 +35,14 @@ import "@/styles/ui-shopping.css";
 import { apiFetch, errorFrom } from "@/lib/apiFetch";
 import { showToast } from "@/lib/toast";
 import { weeksFromNow } from "@/lib/planLinks";
+import {
+  dayToAddTo,
+  loadedRange,
+  shownRange,
+  weekTouches,
+  type DateRange,
+  type ShoppingDays,
+} from "@/lib/shoppingDates";
 
 export interface ShoppingListIngredientData {
   ingredientText: string;
@@ -54,14 +62,21 @@ export interface ShoppingListDayData {
   meals: ShoppingListMealData[];
 }
 
-/** Something added to the week's list by hand — or by Home Assistant. */
+/** Something added to a week's list by hand — or by Home Assistant. */
 export interface ShoppingExtraData {
   id: string;
   text: string;
   onHand: boolean;
+  /** The Sunday of the week it was added to. */
+  week: string;
 }
 
-type ViewMode = "today" | "week";
+/** What the Export menu calls the days it takes. */
+const DAYS_NAMES: Record<ShoppingDays, string> = {
+  today: "Today",
+  next7: "The next 7 days",
+  week: "This week",
+};
 
 /** A line's identity, as shopping_list_status keys it. */
 function lineId(date: string, mealType: string, recipeId: string, ingredientText: string) {
@@ -93,6 +108,7 @@ function stapleNameFor(text: string): string {
 
 export default function ShoppingListPanel({
   week,
+  range = null,
   today,
   scope,
   requestedUserId,
@@ -104,6 +120,8 @@ export default function ShoppingListPanel({
   bare = false,
 }: {
   week: string;
+  /** Dates picked on the Shopping page. The list is for those, not the week. */
+  range?: DateRange | null;
   /** Today where the viewer is, from the server (see src/lib/viewerToday.ts). */
   today: string;
   scope: Scope;
@@ -138,10 +156,13 @@ export default function ShoppingListPanel({
   const [aisleCorrections, setAisleCorrections] = useState<Record<string, string>>(initialAisleCorrections);
   const [newExtra, setNewExtra] = useState("");
   const [adding, setAdding] = useState(false);
-  const [chosenMode, setMode] = useState<ViewMode>("today");
-  // "Today" is only a choice in the week that has today in it.
-  const isThisWeek = weeksFromNow(week, today) === 0;
-  const mode: ViewMode = isThisWeek ? chosenMode : "week";
+  const [chosenDays, setChosenDays] = useShoppingDays();
+  // "Today" and the rest are only choices in the week that has today in it.
+  const isThisWeek = !range && weeksFromNow(week, today) === 0;
+  // What the server was asked for, and the part of it on screen.
+  const loaded = range ?? loadedRange(week, today);
+  const shown = isThisWeek ? shownRange(chosenDays, today) : loaded;
+  const onlyToday = isThisWeek && chosenDays === "today";
   const [view, setView] = useShoppingView();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [stapleBusy, setStapleBusy] = useState(false);
@@ -162,19 +183,13 @@ export default function ShoppingListPanel({
   // local state changes here (ticking an ingredient) don't retrigger it, and
   // it adds no fetch of its own. Adjusted during render, so the old list never
   // paints after the new one has arrived.
-  const [synced, setSynced] = useState({ initialDays, scope, requestedUserId, week });
-  if (
-    synced.initialDays !== initialDays ||
-    synced.scope !== scope ||
-    synced.requestedUserId !== requestedUserId ||
-    synced.week !== week
-  ) {
+  const listKey = `${loaded.from}|${loaded.to}|${scope}|${requestedUserId}`;
+  const [synced, setSynced] = useState({ initialDays, listKey });
+  if (synced.initialDays !== initialDays || synced.listKey !== listKey) {
     // Items added by hand belong to one week of one plan. The fetch below
     // brings the right ones; until then, none beats another week's.
-    if (synced.scope !== scope || synced.requestedUserId !== requestedUserId || synced.week !== week) {
-      setExtras(initialExtras);
-    }
-    setSynced({ initialDays, scope, requestedUserId, week });
+    if (synced.listKey !== listKey) setExtras(initialExtras);
+    setSynced({ initialDays, listKey });
     setDays(initialDays);
   }
 
@@ -184,7 +199,7 @@ export default function ShoppingListPanel({
   // state. The server's ticks are the truth; ask for them.
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ week, scope });
+    const params = new URLSearchParams({ from: loaded.from, to: loaded.to, scope });
     if (scope === "private") params.set("userId", requestedUserId);
     fetch(`/api/shopping-list?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -212,19 +227,17 @@ export default function ShoppingListPanel({
     return () => {
       cancelled = true;
     };
-  }, [scope, requestedUserId, week]);
+  }, [scope, requestedUserId, loaded.from, loaded.to]);
 
-  const visibleDays = useMemo(() => {
-    if (mode === "week") return days;
-    const todayDay = days.find((d) => d.date === today);
-    return todayDay ? [todayDay] : [];
-  }, [days, mode, today]);
+  const { from, to } = shown;
+  const visibleDays = useMemo(() => days.filter((d) => d.date >= from && d.date <= to), [days, from, to]);
+  const visibleExtras = useMemo(() => extras.filter((x) => weekTouches(x.week, { from, to })), [extras, from, to]);
 
   const stapleOf = useMemo(() => stapleLineMatcher(staples), [staples]);
   // Both views need it: Combined for its aisles, By meal for the cupboard group.
   const combined = useMemo(
-    () => buildCombinedList(visibleDays, extras, { staples, aisleCorrections }),
-    [visibleDays, extras, staples, aisleCorrections]
+    () => buildCombinedList(visibleDays, visibleExtras, { staples, aisleCorrections }),
+    [visibleDays, visibleExtras, staples, aisleCorrections]
   );
 
   function setLineStates(states: Map<string, boolean>) {
@@ -324,7 +337,6 @@ export default function ShoppingListPanel({
   }
 
   // Which list is on screen, for an answer that arrives after it has changed.
-  const listKey = `${week}|${scope}|${requestedUserId}`;
   const currentList = useRef(listKey);
   useEffect(() => {
     currentList.current = listKey;
@@ -339,7 +351,7 @@ export default function ShoppingListPanel({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        week,
+        week: dayToAddTo(shown, today),
         text,
         scope,
         userId: scope === "private" ? requestedUserId : undefined,
@@ -462,7 +474,14 @@ export default function ShoppingListPanel({
     // DownloadListener, so the in-browser version of this button silently did
     // nothing inside the mobile shell. The server route shares the same
     // builders, so the file is byte-identical either way.
-    const params = new URLSearchParams({ week, mode, format: exportFormat, scope, view });
+    const params = new URLSearchParams({ format: exportFormat, scope, view });
+    if (range) {
+      params.set("from", range.from);
+      params.set("to", range.to);
+    } else {
+      params.set("week", week);
+      params.set("mode", isThisWeek ? chosenDays : "week");
+    }
     if (scope === "private" && requestedUserId) {
       params.set("userId", requestedUserId);
     }
@@ -481,8 +500,8 @@ export default function ShoppingListPanel({
       html = buildCombinedHtml(combined);
     } else {
       const toBuy = daysWithoutStaples(visibleDays, staples);
-      text = buildShoppingListText(toBuy, extras);
-      html = buildShoppingListHtml(toBuy, extras);
+      text = buildShoppingListText(toBuy, visibleExtras);
+      html = buildShoppingListHtml(toBuy, visibleExtras);
     }
     try {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
@@ -503,9 +522,9 @@ export default function ShoppingListPanel({
   }
 
   const nothingToExport =
-    view === "combined" ? combined.groups.length === 0 : visibleDays.length === 0 && extras.length === 0;
+    view === "combined" ? combined.groups.length === 0 : visibleDays.length === 0 && visibleExtras.length === 0;
 
-  const radio = (group: string, value: string, label: string, checked: boolean, onChange: () => void) => (
+  const radio = (group: string, value: string, label: React.ReactNode, checked: boolean, onChange: () => void) => (
     <ToggleButton
       id={`${ids}-${group}-${value}`}
       type="radio"
@@ -529,8 +548,26 @@ export default function ShoppingListPanel({
       <div className="pickl-shop-controls">
         {isThisWeek && (
           <ButtonGroup className="pickl-segmented pickl-shop-days" aria-label="Which days">
-            {radio("mode", "today", "Today", mode === "today", () => setMode("today"))}
-            {radio("mode", "week", "Full Week", mode === "week", () => setMode("week"))}
+            {radio("days", "today", "Today", chosenDays === "today", () => setChosenDays("today"))}
+            {radio(
+              "days",
+              "next7",
+              <>
+                <span className="pickl-shop-long">Next </span>7 days
+              </>,
+              chosenDays === "next7",
+              () => setChosenDays("next7")
+            )}
+            {radio(
+              "days",
+              "week",
+              <>
+                <span className="pickl-shop-long">This </span>
+                <span className="pickl-shop-short">week</span>
+              </>,
+              chosenDays === "week",
+              () => setChosenDays("week")
+            )}
           </ButtonGroup>
         )}
         <ButtonGroup className="pickl-segmented pickl-shop-views" aria-label="How the list is arranged">
@@ -546,7 +583,8 @@ export default function ShoppingListPanel({
           className="pickl-shop-export"
         >
           <OverflowMenu.Header>
-            {mode === "today" ? "Today" : "The full week"}, {view === "combined" ? "by aisle" : "by meal"}
+            {range ? "The dates you chose" : isThisWeek ? DAYS_NAMES[chosenDays] : "The full week"},{" "}
+            {view === "combined" ? "by aisle" : "by meal"}
           </OverflowMenu.Header>
           <OverflowMenu.Item as="button" type="button" onClick={handleCopy} disabled={nothingToExport}>
             <ClipboardCopy size={16} aria-hidden="true" />
@@ -588,7 +626,7 @@ export default function ShoppingListPanel({
           under "Added by hand" (By meal). */}
       <section aria-labelledby={`${ids}-add-heading`}>
         <h6 id={`${ids}-add-heading`} className="visually-hidden">
-          Add to the week&rsquo;s list
+          Add to the list
         </h6>
         <Form onSubmit={addExtraItem} className="pickl-shop-add">
           <Plus size={18} className="pickl-shop-add-icon" aria-hidden="true" />
@@ -596,7 +634,7 @@ export default function ShoppingListPanel({
             value={newExtra}
             onChange={(e) => setNewExtra(e.target.value)}
             placeholder="Add something — milk, bin bags…"
-            aria-label="Add an item to the week's list"
+            aria-label="Add an item to the list"
             maxLength={200}
             enterKeyHint="done"
           />
@@ -608,11 +646,13 @@ export default function ShoppingListPanel({
 
       {visibleDays.length === 0 && (
         <p className="pickl-shop-empty pickl-shop-empty-lead">
-          {mode === "today"
-            ? "Nothing planned today — the jar's still shut."
-            : weeksFromNow(week, today) < 0
-              ? "Nothing was planned that week."
-              : "Nothing planned this week — the jar's still shut."}
+          {range
+            ? "Nothing planned for these days."
+            : !isThisWeek
+              ? weeksFromNow(week, today) < 0
+                ? "Nothing was planned that week."
+                : "Nothing planned that week yet — the jar's still shut."
+              : `Nothing planned ${{ today: "today", next7: "for the next 7 days", week: "this week" }[chosenDays]} — the jar's still shut.`}
         </p>
       )}
 
@@ -632,9 +672,9 @@ export default function ShoppingListPanel({
       ) : (
         <ByMealView
           days={visibleDays}
-          showDayHeadings={mode === "week"}
+          showDayHeadings={!onlyToday}
           stapleOf={stapleOf}
-          extras={extras}
+          extras={visibleExtras}
           onToggle={toggleIngredient}
           onToggleExtra={toggleExtra}
           onRemoveExtra={removeExtra}

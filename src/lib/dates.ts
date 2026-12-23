@@ -66,16 +66,27 @@ export interface WeekDay {
   dayOfWeek: string;
 }
 
-/** Returns the 7 days (Sun-Sat) of the week containing dateStr. */
-export function getWeekDays(dateStr: string): WeekDay[] {
-  const sunday = getSundayOfWeek(dateStr);
+function daysFrom(start: Date, count: number): WeekDay[] {
   const days: WeekDay[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
+  for (let i = 0; i < count; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
     days.push({ date: toDateString(d), dayOfWeek: DAY_NAMES[d.getDay()] });
   }
   return days;
+}
+
+/** Returns the 7 days (Sun-Sat) of the week containing dateStr. */
+export function getWeekDays(dateStr: string): WeekDay[] {
+  return daysFrom(getSundayOfWeek(dateStr), 7);
+}
+
+/** Every day from one date to another, both included; none if they are the wrong way round. */
+export function getDaysBetween(from: string, to: string): WeekDay[] {
+  const start = parseDateString(from);
+  // Rounded, as a day the clocks change in is 23 or 25 hours long.
+  const count = Math.round((parseDateString(to).getTime() - start.getTime()) / 86_400_000) + 1;
+  return daysFrom(start, Math.max(0, count));
 }
 
 /**

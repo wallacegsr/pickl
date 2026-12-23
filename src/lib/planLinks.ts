@@ -1,6 +1,7 @@
 import type { Scope } from "@/db/schema";
 import { weekStartOf } from "@/lib/dates";
 import { weekdayOfDate } from "@/lib/planSlots";
+import type { DateRange } from "@/lib/shoppingDates";
 
 /**
  * Which week is on screen: what it is called, and how to link to one.
@@ -34,14 +35,20 @@ export function weekName(date: string, today: string): string {
  *
  * This week is left out of the address rather than spelled out, so a page
  * bookmarked, installed or left open over the weekend shows the week it is
- * looked at in, not the one it was opened in.
+ * looked at in, not the one it was opened in. Dates picked for the shopping
+ * list are always spelled out: they are those dates and no others.
  */
 export function planHref(
   path: "/plan" | "/shopping",
-  view: { week: string; today: string; scope: Scope; userId?: string }
+  view: { today: string; scope: Scope; userId?: string } & ({ week: string } | { range: DateRange })
 ): string {
   const params = new URLSearchParams();
-  if (weeksFromNow(view.week, view.today) !== 0) params.set("week", weekStartOf(view.week));
+  if ("range" in view) {
+    params.set("from", view.range.from);
+    params.set("to", view.range.to);
+  } else if (weeksFromNow(view.week, view.today) !== 0) {
+    params.set("week", weekStartOf(view.week));
+  }
   params.set("scope", view.scope);
   if (view.scope === "private" && view.userId) params.set("userId", view.userId);
   return `${path}?${params.toString()}`;

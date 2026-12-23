@@ -2,11 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { shoppingListStatus, type MealType, type Scope } from "@/db/schema";
-import { getWeekPlan, MEAL_TYPE_LIST, ownerKey } from "@/lib/plan";
+import { getDaysBetween } from "@/lib/dates";
+import { getPlanDays, MEAL_TYPE_LIST, ownerKey } from "@/lib/plan";
 import { splitIngredients } from "@/lib/ingredients";
 import { aisleCorrections } from "@/lib/aisleCorrections";
 import { listStaples, type PantryStapleView } from "@/lib/pantryStaples";
 import type { PlanContext } from "@/lib/planContext";
+import { ensureRecurringThrough } from "@/lib/recurring";
+import { weekRange, type DateRange } from "@/lib/shoppingDates";
 import { setExtraOnHand } from "@/lib/shoppingExtras";
 
 export interface IngredientLine {
@@ -85,24 +88,37 @@ export function getOnHandMap(
   return map;
 }
 
-/**
- * Builds the shopping list for a calendar's whole week: one entry per day
- * that has at least one planned meal, each with a sub-list per planned meal
- * (unplanned slots are simply omitted), with each ingredient line's on-hand
- * status attached.
- */
+/** The shopping list for the whole week `referenceDate` is in. */
 export function buildShoppingListWeek(
   householdId: string,
   referenceDate: string,
   scope: Scope,
   userId: string
 ): ShoppingListDay[] {
-  const weekPlan = getWeekPlan(householdId, referenceDate, scope, userId);
-  const dates = weekPlan.map((d) => d.date);
+  return buildShoppingList(householdId, weekRange(referenceDate), scope, userId);
+}
+
+/**
+ * Builds a calendar's shopping list for a run of days: one entry per day
+ * that has at least one planned meal, each with a sub-list per planned meal
+ * (unplanned slots are simply omitted), with each ingredient line's on-hand
+ * status attached.
+ */
+export function buildShoppingList(
+  householdId: string,
+  range: DateRange,
+  scope: Scope,
+  userId: string
+): ShoppingListDay[] {
+  // As the plan does: a list for weeks ahead has the repeating meals in it,
+  // whether or not anyone has looked at those weeks yet.
+  ensureRecurringThrough(householdId, range.to);
+  const plan = getPlanDays(householdId, getDaysBetween(range.from, range.to), scope, userId);
+  const dates = plan.map((d) => d.date);
   const onHandMap = getOnHandMap(householdId, scope, userId, dates);
 
   const days: ShoppingListDay[] = [];
-  for (const day of weekPlan) {
+  for (const day of plan) {
     const meals: ShoppingListMeal[] = [];
     for (const mealType of MEAL_TYPE_LIST) {
       const slot = day.meals[mealType];

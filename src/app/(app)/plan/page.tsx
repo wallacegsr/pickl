@@ -4,7 +4,8 @@ import { getWeekDays, requestedWeek } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
 import { listPendingSuggestions, parseItems } from "@/lib/suggestions";
 import { pickerChipsFor } from "@/lib/pickerChips";
-import { buildShoppingListWeek } from "@/lib/shoppingList";
+import { buildShoppingList } from "@/lib/shoppingList";
+import { loadedRange } from "@/lib/shoppingDates";
 import { viewerToday } from "@/lib/viewerToday";
 import { auth } from "@/lib/auth";
 import { canEditSharedCalendar, householdScope, isAdmin } from "@/lib/permissions";
@@ -84,7 +85,7 @@ export default async function PlanPage(
   // The viewer's own ratings of meals already eaten, for the grid's stars and
   // "How was it?". Kept off `days` itself, which the shopping list also reads.
   const gridDays = forPlanGrid(attachMyCooks(days, session.user.id, today));
-  const shoppingListDays = buildShoppingListWeek(householdId, week, scope, effectiveUserId);
+  const shoppingListDays = buildShoppingList(householdId, loadedRange(week, today), scope, effectiveUserId);
 
   // Tags and ingredients for this week's recipes only, which is what the
   // "next meal" widget shows. The slot picker asks for the rest when it opens

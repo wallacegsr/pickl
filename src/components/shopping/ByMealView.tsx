@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { MealType } from "@/db/schema";
 import type { StapleLike } from "@/lib/pantryStapleMatch";
-import type { DayInput, ExtraInput } from "@/lib/shoppingCombine";
+import { dayNamer, type DayInput, type ExtraInput } from "@/lib/shoppingCombine";
 import PlanDate from "@/components/plan/PlanDate";
 import CrossedOffGroup from "./CrossedOffGroup";
 import ShoppingItemMenu from "./ShoppingItemMenu";
@@ -37,8 +37,8 @@ export default function ByMealView({
   showDayHeadings: boolean;
   stapleOf: (text: string) => StapleLike | null;
   /**
-   * The week's extras. They belong to the week, not a day, so they show
-   * under Today too: on today's trip to the shop they are still what you
+   * What was added by hand. It belongs to a week, not a day, so it shows
+   * under Today too: on today's trip to the shop it is still what you
    * went for.
    */
   extras: ExtraInput[];
@@ -50,6 +50,7 @@ export default function ByMealView({
 }) {
   const baseId = useId();
   const cross = useCrossOff();
+  const nameDay = dayNamer(days);
   const showsOpen = (key: string, onHand: boolean) => !onHand || cross.isLingering(key);
 
   const crossedOff: ReactNode[] = [];
@@ -80,7 +81,7 @@ export default function ByMealView({
               }}
               label={ing.ingredientText}
               ariaLabel={ing.onHand ? `Mark ${ing.ingredientText} as need to buy` : `Mark ${ing.ingredientText} as on hand`}
-              sub={showsOpen(key, ing.onHand) ? undefined : showDayHeadings ? `${day.dayOfWeek.slice(0, 3)} · ${heading}` : heading}
+              sub={showsOpen(key, ing.onHand) ? undefined : showDayHeadings ? `${nameDay(day)} · ${heading}` : heading}
               lingering={cross.isLingering(key)}
               arriving={cross.isArriving(key)}
               actions={

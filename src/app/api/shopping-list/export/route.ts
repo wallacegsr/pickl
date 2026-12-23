@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requestedWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
-import { buildShoppingListWeek, shoppingListSupport } from "@/lib/shoppingList";
-import { listExtras } from "@/lib/shoppingExtras";
+import { buildShoppingList, shoppingListSupport } from "@/lib/shoppingList";
+import { requestedRange, SHOPPING_DAYS, shownRange, weekRange, type ShoppingDays } from "@/lib/shoppingDates";
+import { listExtrasBetween } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
 import { buildCombinedList, daysWithoutStaples } from "@/lib/shoppingCombine";
 import {
@@ -34,6 +35,9 @@ import {
  * and the file this route has always produced) or `combined`, by aisle.
  * Either way, lines a pantry staple covers are left out — they are not
  * things to buy.
+ *
+ * The days are the panel's too: `from` and `to` when dates were picked,
+ * otherwise `mode` — `today`, `next7`, or `week` for the week `week` is in.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -42,12 +46,14 @@ export async function GET(req: NextRequest) {
   }
 
   const params = req.nextUrl.searchParams;
-  const week = requestedWeek(params.get("week"), await viewerToday());
+  const today = await viewerToday();
 
-  const modeParam = params.get("mode") || "week";
-  if (modeParam !== "today" && modeParam !== "week") {
+  const mode = (params.get("mode") || "week") as ShoppingDays;
+  if (!SHOPPING_DAYS.includes(mode)) {
     return NextResponse.json({ error: "Invalid mode" }, { status: 400 });
   }
+  const picked = requestedRange(params.get("from"), params.get("to"));
+  const range = picked ?? (mode === "week" ? weekRange(requestedWeek(params.get("week"), today)) : shownRange(mode, today));
 
   const formatParam = params.get("format") || "txt";
   if (formatParam !== "txt" && formatParam !== "csv") {
@@ -69,22 +75,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
-  const allDays = buildShoppingListWeek(
+  const days = buildShoppingList(
     resolved.context.householdId,
-    week,
+    range,
     resolved.context.scope,
     resolved.context.userId
   );
 
-  // Mirrors the panel's `visibleDays`: "today" narrows to the current date,
-  // and falls back to an empty list when today is outside the requested week.
-  const today = (await viewerToday());
-  const days =
-    modeParam === "today" ? allDays.filter((day) => day.date === today) : allDays;
-
   // Extras belong to the week rather than a day, so "today" includes them too:
   // they are what this trip to the shop is for.
-  const extras = listExtras(resolved.context, week);
+  const extras = listExtrasBetween(resolved.context, range);
   const { staples, aisleCorrections } = shoppingListSupport(resolved.context.householdId);
   let body: string;
   if (viewParam === "combined") {
@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
     body = formatParam === "csv" ? buildShoppingListCsv(toBuy, extras) : buildShoppingListText(toBuy, extras);
   }
   const mime = formatParam === "csv" ? "text/csv" : "text/plain";
-  const filename = shoppingListFilename(modeParam === "today" ? today : week, modeParam, formatParam, viewParam);
+  const filename = shoppingListFilename(range, picked ? "dates" : mode, formatParam, viewParam);
 
   return new NextResponse(body, {
     headers: {

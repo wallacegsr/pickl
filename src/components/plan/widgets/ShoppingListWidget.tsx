@@ -4,8 +4,8 @@ import ShoppingListPanel from "@/components/ShoppingListPanel";
 import { usePlanContext } from "../PlanContext";
 
 /**
- * The Today / Full Week ingredient checklist, with the same By meal |
- * Combined switch as the Shopping page (remembered per device, shared between
+ * The ingredient checklist for today, the next 7 days or the week, with the
+ * same switches as the Shopping page (remembered per device, shared between
  * the two). Staples and aisle corrections arrive with the panel's own fetch;
  * the staples themselves are managed on the Shopping page, which has the room.
  *

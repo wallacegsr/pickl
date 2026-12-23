@@ -26,7 +26,7 @@ function shortSummary(sources: readonly ShoppingSource[]): string {
   let byHand = false;
   for (const s of sources) {
     if (s.kind === "extra") byHand = true;
-    else meals.add(`${s.recipeName} · ${s.dayOfWeek.slice(0, 3)}`);
+    else meals.add(`${s.recipeName} · ${s.dayLabel}`);
   }
   if (meals.size === 0) return "Added by hand";
   if (meals.size === 1 && !byHand) return [...meals][0];
@@ -145,7 +145,7 @@ export default function CombinedView({
                     </li>
                   ) : (
                     <li key={`l-${n}`}>
-                      {s.recipeName} · {s.dayOfWeek.slice(0, 3)} {MEAL_LABELS[s.mealType].toLowerCase()}: {s.text}
+                      {s.recipeName} · {s.dayLabel} {MEAL_LABELS[s.mealType].toLowerCase()}: {s.text}
                     </li>
                   )
                 )}

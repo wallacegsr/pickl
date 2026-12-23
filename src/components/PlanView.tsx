@@ -631,7 +631,7 @@ export default function PlanView({
         </Alert>
       )}
 
-      <WeekNav path="/plan" week={week} today={today} scope={scope} userId={requestedUserId} />
+      <WeekNav week={week} today={today} scope={scope} userId={requestedUserId} />
 
       <PlanContextProvider
         value={{

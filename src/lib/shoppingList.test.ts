@@ -4,7 +4,11 @@ import { it } from "node:test";
 import { getWeekDays } from "@/lib/dates";
 import { householdToday } from "@/lib/householdTime";
 import { setPlanEntry } from "@/lib/plan";
-import { buildShoppingListWeek, setOnHand, setOnHandMany } from "@/lib/shoppingList";
+import { shiftDate, weekdayOfDate } from "@/lib/planSlots";
+import { createRule, HORIZON_DAYS } from "@/lib/recurring";
+import { shownRange } from "@/lib/shoppingDates";
+import { addExtra, listExtras, listExtrasBetween } from "@/lib/shoppingExtras";
+import { buildShoppingList, buildShoppingListWeek, setOnHand, setOnHandMany } from "@/lib/shoppingList";
 
 async function weekWithTwoRecipes() {
   const home = await makeHousehold();
@@ -69,4 +73,44 @@ it("keeps one household's list out of another's", async () => {
   const { today } = await weekWithTwoRecipes();
   const other = await makeHousehold();
   assert.deepEqual(buildShoppingListWeek(other.householdId, today, "shared", other.userId), []);
+});
+
+it("lists any run of days, over the end of a week and with both ends in it", async () => {
+  const { home, pie, today, context } = await weekWithTwoRecipes();
+  const plan = (date: string) =>
+    setPlanEntry({
+      ...context, today, date, mealType: "lunch", recipeIds: [pie], actingUserId: home.userId, action: "manual_set",
+    });
+  const { from, to } = shownRange("next7", today);
+  for (const date of [from, to, shiftDate(to, 1)]) plan(date);
+  const dates = buildShoppingList(home.householdId, { from, to }, "shared", home.userId).map((d) => d.date);
+  assert.equal(dates[0], from);
+  assert.equal(dates.at(-1), to);
+});
+
+it("has repeating meals in it for weeks nobody has opened yet", async () => {
+  const { home, curry, today, context } = await weekWithTwoRecipes();
+  const date = shiftDate(today, HORIZON_DAYS + 10);
+  createRule({
+    ...context,
+    actingUserId: home.userId,
+    input: {
+      weekday: weekdayOfDate(date), mealType: "dinner", recipeId: curry, tag: null,
+      everyWeeks: 1, startDate: date, endDate: null, enabled: true,
+    },
+  });
+  const days = buildShoppingList(home.householdId, { from: date, to: date }, "shared", home.userId);
+  assert.deepEqual(days.flatMap((d) => d.meals.map((m) => m.recipeName)), ["Curry"]);
+});
+
+it("brings what was added by hand from every week the dates touch", async () => {
+  const { home, today, context } = await weekWithTwoRecipes();
+  const nextWeek = shiftDate(today, 7);
+  for (const [date, text] of [[today, "milk"], [nextWeek, "candles"], [shiftDate(today, 14), "ice"]]) {
+    assert.ok(addExtra(context, date!, text!, home.userId).ok);
+  }
+  // Sorted: times are kept to the second, so these three were all added at once.
+  const texts = (items: { text: string }[]) => items.map((x) => x.text).sort();
+  assert.deepEqual(texts(listExtras(context, today)), ["milk"]);
+  assert.deepEqual(texts(listExtrasBetween(context, { from: today, to: nextWeek })), ["candles", "milk"]);
 });

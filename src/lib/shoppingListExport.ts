@@ -1,6 +1,7 @@
 import { csvField } from "@/lib/csv";
 import type { MealType } from "@/db/schema";
 import { sourcesSummary, type CombinedShoppingList } from "@/lib/shoppingCombine";
+import type { DateRange, ShoppingDays } from "@/lib/shoppingDates";
 
 export interface ExportIngredient {
   ingredientText: string;
@@ -193,15 +194,18 @@ export function buildCombinedHtml(list: CombinedShoppingList): string {
 
 export type ShoppingListView = "meal" | "combined";
 
+const FILENAME_DAYS: Record<ShoppingDays, string> = { today: "today", next7: "next-7-days", week: "week" };
+
 /**
  * By meal keeps the name it always had, so nothing changes for anyone who
  * never switches; the combined file says so in its name.
  */
 export function shoppingListFilename(
-  week: string,
-  mode: "today" | "week",
+  range: DateRange,
+  days: ShoppingDays | "dates",
   format: "txt" | "csv",
   view: ShoppingListView = "meal"
 ): string {
-  return `shopping-list-${week}-${mode}${view === "combined" ? "-combined" : ""}.${format}`;
+  const which = days === "dates" ? `to-${range.to}` : FILENAME_DAYS[days];
+  return `shopping-list-${range.from}-${which}${view === "combined" ? "-combined" : ""}.${format}`;
 }

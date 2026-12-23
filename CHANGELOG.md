@@ -20,6 +20,13 @@ changes with it — the two must never disagree about what is running.
     arrows. Items you add by hand stay with their week.
   - **Move to…** reaches the weeks on either side.
   - Past weeks can be looked back on, exported, and saved to use again.
+- **Shopping for the days you choose.** The list's switch now has **Next 7
+  days** between **Today** and the week, for a shop that doesn't fall on a
+  Sunday, and remembers your choice on each device.
+  - For any other dates, tap the dates on the Shopping page: up to 31 days,
+    and the arrows then step by as many days as you chose.
+  - Copying and downloading take the same days. On a list longer than a week,
+    Combined says which Monday it means ("Mon 28").
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for
@@ -68,6 +75,8 @@ changes with it — the two must never disagree about what is running.
   shopping tick that wasn't saved goes back and says so, a slot that fails to
   save can be closed or tried again, and errors from a shake show on screen.
 - A shake or a slot change saves completely or not at all.
+- Sheets on a phone sit on the bottom edge of the screen. There was a gap
+  under them, and a short one hung from the top.
 - Outside Docker, a failed database update stops Pickl with the reason in its
   log. It used to carry on with the old tables.
 

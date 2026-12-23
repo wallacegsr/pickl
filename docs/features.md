@@ -5,12 +5,12 @@ screenshots; [setup.md](setup.md) covers installing it.
 
 **Plan the week.** A Sunday–Saturday grid you fill by tapping a slot, or by
 letting the app choose: **🥒 Crunch Time** picks for today, **🫙 Weekly Picks**
-fills the rest of the week. Step to any other week with the arrows above the
-plan, or pick a date; the shopping list follows. Either pick can be limited to your starred recipes and
-to chosen tags, and both favor what your household rated well. A slot can
-hold a note instead of a recipe ("Eating out", "Leftovers"). Drag a meal to
-another day, or use **Move to…** in the slot, which also reaches the weeks on
-either side; **Copy last week** and **Saved
+fills the rest of the week. Either can be limited to your starred recipes and
+to chosen tags, and both favor what your household rated well. Step to any
+other week with the arrows above the plan, or pick a date; the shopping list
+follows. A slot can hold a note instead of a recipe ("Eating out",
+"Leftovers"). Drag a meal to another day, or use **Move to…** in the slot,
+which also reaches the weeks on either side; **Copy last week** and **Saved
 weeks** refill the empty slots of a week in one go. Days that have passed are
 dimmed and read-only, so the history the reports read stays true. Repeating
 meals keep a standing night in the plan, such as pizza every Friday, taking
@@ -40,9 +40,11 @@ phone opens whatever is planned next. Afterwards, **We made it** records the
 cook with 1–5 stars and a note, and the plan shows each past meal's stars, or
 a star to rate it.
 
-**Shop from it.** The week's ingredients as a checklist, plus anything else
-you add by hand, with text or CSV download — on the plan dashboard and on its
-own screen. Ticked items move down to a Crossed off section. **By meal** keeps
+**Shop from it.** The ingredients your meals need as a checklist, plus
+anything else you add by hand, with text or CSV download — on the plan
+dashboard and on its own screen. Show it for today, the next 7 days or the
+week, or on the Shopping page tap the dates and choose any others, up to 31
+days. Ticked items move down to a Crossed off section. **By meal** keeps
 each recipe's lines apart; **Combined** adds up the same ingredient across
 recipes ("2 onions" and "1 onion, sliced" become "3 onions") and sorts the list
 by supermarket aisle, which you can correct per item. Things the household
