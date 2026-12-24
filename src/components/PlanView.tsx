@@ -19,6 +19,7 @@ import {
 } from "@/components/plan/PlanContext";
 import type { DashboardLayout } from "@/lib/dashboard/widgets";
 import { usePickerRecipes } from "@/components/plan/usePickerRecipes";
+import type { Nutrition } from "@/lib/nutrition";
 import type { PlannedRecipeDetail } from "@/lib/planRecipes";
 import { tagOptionsFor, type TagMealCounts } from "@/lib/mealMask";
 import { apiFetch, errorFrom, wasUnreachable } from "@/lib/apiFetch";
@@ -50,6 +51,11 @@ export interface PlannedRecipeData {
    * a future day.
    */
   myCook?: { id: string; rating: number | null; note: string | null } | null;
+  /**
+   * What one serving has, for the day's total (see DayNutrition): null when
+   * the recipe doesn't say, absent when the viewer has turned it off.
+   */
+  nutrition?: Nutrition | null;
 }
 
 export interface PlanMealSlotData {

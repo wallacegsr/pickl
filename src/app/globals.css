@@ -2171,6 +2171,28 @@ h2,
   color: #fff;
 }
 
+/* What the day adds up to. Quiet until reached for: it is there to glance at. */
+.pickl-day-nutrition {
+  display: block;
+  /* Into the cell's own padding, so the figure has the column's full width. */
+  margin: 0.125rem -0.625rem 0 -0.375rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.375rem;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  background: none;
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.pickl-day-nutrition:hover {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
+
 /* Today: a green edge and the faintest green wash, in both themes, instead
    of a mustard row that was the brightest thing on a dark page. Through the
    table's own state variable so Bootstrap's cell painting does the work. */
@@ -2485,9 +2507,11 @@ a.pickl-slot-chip:focus-visible {
     border-bottom-width: 0;
   }
 
-  /* The day heads its meals: "Thursday  Dec 17  [Today]" on one line. */
+  /* The day heads its meals: "Thursday  Dec 17  [Today]" on one line. What it
+     adds up to joins them, or on the narrowest phones takes a second one. */
   .pickl-plan-table .pickl-plan-daycell {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 0.5rem;
     padding: 0.25rem 0.25rem 0.375rem;
@@ -2513,6 +2537,15 @@ a.pickl-slot-chip:focus-visible {
   .pickl-plan-table .pickl-today-pill {
     margin-top: 0;
     align-self: center;
+  }
+
+  /* At the far end of the day's line, tall enough for a thumb without making
+     the line any taller. */
+  .pickl-plan-table .pickl-day-nutrition {
+    margin: -0.625rem -0.25rem -0.625rem auto;
+    padding: 0.75rem 0.5rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
 
   /* A meal: its label in a narrow column, then the meal. Past the 44px

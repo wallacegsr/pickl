@@ -12,6 +12,7 @@ import { planHref, weekName } from "@/lib/planLinks";
 import { shiftDate } from "@/lib/planSlots";
 import type { PlanDayData } from "@/components/PlanView";
 import { usePlanContext } from "../PlanContext";
+import DayNutrition from "../DayNutrition";
 import ExternalEventItem from "../ExternalEventItem";
 import PlanDate from "../PlanDate";
 import PlanThumb from "../PlanThumb";
@@ -291,6 +292,7 @@ export default function PlanGridWidget() {
                   <span className="pickl-day-full">{day.dayOfWeek}</span>
                   <PlanDate date={day.date} className="pickl-day-date" />
                   {isToday && <span className="pickl-today-pill">Today</span>}
+                  <DayNutrition day={day} />
                 </td>
                 {MEAL_TYPES.map((mt) => {
                   const slot = day.meals[mt];

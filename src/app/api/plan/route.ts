@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { planEntrySchema } from "@/lib/validators";
 import { getWeekPlan, normalizePlanNote, setPlanEntry } from "@/lib/plan";
-import { attachMyCooks, forPlanGrid } from "@/lib/planRatings";
+import { planGrid } from "@/lib/planGrid";
 import { viewerToday } from "@/lib/viewerToday";
 import { getWeekDays, requestedWeek } from "@/lib/dates";
 import { ensureRecurringThrough } from "@/lib/recurring";
@@ -27,19 +27,14 @@ export async function GET(req: NextRequest) {
   }
 
   ensureRecurringThrough(resolved.context.householdId, getWeekDays(week)[6]!.date);
-  // With the viewer's own ratings of the meals already eaten — the page does
-  // the same, so the grid looks the same after a refetch as on first load.
-  const plan = attachMyCooks(
-    getWeekPlan(resolved.context.householdId, week, resolved.context.scope, resolved.context.userId),
-    session.user.id,
-    await viewerToday()
-  );
+  const { householdId, scope, userId } = resolved.context;
+  const plan = getWeekPlan(householdId, week, scope, userId);
 
   return NextResponse.json({
     week,
-    scope: resolved.context.scope,
-    userId: resolved.context.userId || null,
-    days: forPlanGrid(plan),
+    scope,
+    userId: userId || null,
+    days: planGrid(plan, resolved.context, session.user.id, await viewerToday()),
   });
 }
 

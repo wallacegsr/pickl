@@ -14,8 +14,10 @@ which also reaches the weeks on either side; **Copy last week** and **Saved
 weeks** refill the empty slots of a week in one go. Days that have passed are
 dimmed and read-only, so the history the reports read stays true. Repeating
 meals keep a standing night in the plan, such as pizza every Friday, taking
-turns through every recipe with a tag. On a phone the week comes first and
-the page opens on today.
+turns through every recipe with a tag. When recipes have nutrition, each day
+shows what it adds up to for one person; tap it to see what each meal adds, or
+turn it off in your preferences. On a phone the week comes first and the page
+opens on today.
 
 **Keep the recipes.** A shared House Jar plus a Secret Stash only you can see,
 with server-side search (several terms separated by commas must all match),

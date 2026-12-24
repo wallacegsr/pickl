@@ -46,6 +46,12 @@ changes with it — the two must never disagree about what is running.
     6", goes in the recipe's notes.
   - It shows progress, can be stopped, and picks up where it left off if you
     import the same file again.
+- **Each day's nutrition on the plan.** Under the date is what the day adds up
+  to for one person, with one serving of each meal. Tap it for protein, carbs
+  and fat, and what each meal adds.
+  - "1,115+ kcal" means at least that much: something planned has no nutrition,
+    or is a note such as "Eating out". A day with no figures shows nothing.
+  - Anyone can turn it off for themselves under Preferences → Appearance.
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for

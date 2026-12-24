@@ -16,7 +16,7 @@ import { users } from "@/db/schema";
 import PlanView from "@/components/PlanView";
 import { isOverlayEnabledForUser } from "@/lib/calendar/read";
 import { getDashboardLayout } from "@/lib/dashboard/store";
-import { attachMyCooks, forPlanGrid } from "@/lib/planRatings";
+import { planGrid } from "@/lib/planGrid";
 import { plannedRecipeDetails, tagMealCounts } from "@/lib/planRecipes";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -82,9 +82,7 @@ export default async function PlanPage(
   // now, so looking ahead shows Pizza Friday rather than an empty Friday.
   ensureRecurringThrough(householdId, getWeekDays(week)[6]!.date);
   const days = getWeekPlan(householdId, week, scope, effectiveUserId);
-  // The viewer's own ratings of meals already eaten, for the grid's stars and
-  // "How was it?". Kept off `days` itself, which the shopping list also reads.
-  const gridDays = forPlanGrid(attachMyCooks(days, session.user.id, today));
+  const gridDays = planGrid(days, resolved.context, session.user.id, today);
   const shoppingListDays = buildShoppingList(householdId, loadedRange(week, today), scope, effectiveUserId);
 
   // Tags and ingredients for this week's recipes only, which is what the

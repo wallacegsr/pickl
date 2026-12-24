@@ -116,6 +116,7 @@ export default async function PreferencesPage(
               <AppearanceSettingsPanel
                 userId={user.id}
                 savedPreference={user.themePreference}
+                savedShowNutrition={user.showPlanNutrition}
                 savedChips={parsePickerChips(user.pickerChips)}
                 defaultChips={defaultChips}
                 tagSuggestions={listVisibleTags(session.user).map((t) => t.name)}

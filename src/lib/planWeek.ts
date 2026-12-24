@@ -9,6 +9,7 @@ import {
   getSlotEntries,
   getWeekPlan,
   isNoteEntry,
+  mayPlan,
   ownerKey,
   setPlanEntry,
 } from "@/lib/plan";
@@ -184,15 +185,7 @@ function usableRecipeIds(context: PlanContext, ids: string[]): Set<string> {
     .from(recipes)
     .where(and(eq(recipes.householdId, context.householdId), inArray(recipes.id, unique)))
     .all();
-  return new Set(
-    rows
-      .filter(
-        (r) =>
-          r.visibility === "shared" ||
-          (context.scope === "private" && r.visibility === "private" && r.ownerUserId === context.userId)
-      )
-      .map((r) => r.id)
-  );
+  return new Set(rows.filter((r) => mayPlan(r, context)).map((r) => r.id));
 }
 
 export interface FillResult {

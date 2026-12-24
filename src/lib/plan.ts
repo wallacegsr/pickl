@@ -180,6 +180,15 @@ export function plannableRecipes(householdId: string, scope: Scope, userId: stri
   return and(eq(recipes.householdId, householdId), visible)!;
 }
 
+/** The same rule, asked of a recipe of this household already in hand. */
+export function mayPlan(
+  recipe: Pick<Recipe, "visibility" | "ownerUserId">,
+  calendar: { scope: Scope; userId: string }
+): boolean {
+  if (recipe.visibility === "shared") return true;
+  return calendar.scope === "private" && recipe.visibility === "private" && recipe.ownerUserId === calendar.userId;
+}
+
 export function getRecipePool(
   householdId: string,
   scope: Scope,

@@ -19,7 +19,7 @@ import {
   setPalette,
   type Palette,
 } from "@/lib/palette";
-import { apiFetch } from "@/lib/apiFetch";
+import { apiFetch, errorFrom } from "@/lib/apiFetch";
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   { value: "light", label: "Light", hint: "Always use the light theme." },
@@ -34,12 +34,14 @@ const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
 export default function AppearanceSettingsPanel({
   userId,
   savedPreference,
+  savedShowNutrition,
   savedChips,
   defaultChips,
   tagSuggestions,
 }: {
   userId: string;
   savedPreference: string;
+  savedShowNutrition: boolean;
   /** This person's own chip tags; empty means they have not chosen. */
   savedChips: string[];
   /** What the picker offers when they have not — shown so "Default" is not a mystery. */
@@ -116,6 +118,22 @@ export default function AppearanceSettingsPanel({
   }
 
   const router = useRouter();
+
+  const [showNutrition, setShowNutrition] = useState(savedShowNutrition);
+  const [nutritionError, setNutritionError] = useState<string | null>(null);
+
+  async function chooseNutrition(show: boolean) {
+    setShowNutrition(show);
+    setNutritionError(null);
+    const res = await apiFetch("/api/preferences/plan-nutrition", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ show }),
+    });
+    if (res.ok) return router.refresh();
+    setShowNutrition(!show);
+    setNutritionError(await errorFrom(res, "Couldn't save that."));
+  }
 
   // Chips: an empty list is the default set, so "Default" simply saves none.
   const [custom, setCustom] = useState(savedChips.length > 0);
@@ -229,6 +247,26 @@ export default function AppearanceSettingsPanel({
             />
           ))}
         </Form>
+        <hr className="my-4" />
+
+        <h3 className="h6 mb-1">Nutrition on the plan</h3>
+        <p className="text-muted small mb-2">
+          What each day adds up to for one person, from the recipes that have
+          nutrition. Only changes what you see.
+        </p>
+        <Form.Check
+          type="switch"
+          id="show-plan-nutrition"
+          label="Show each day’s calories"
+          checked={showNutrition}
+          onChange={(e) => void chooseNutrition(e.target.checked)}
+        />
+        {nutritionError && (
+          <p className="text-danger small mt-1 mb-0" role="alert">
+            {nutritionError}
+          </p>
+        )}
+
         <hr className="my-4" />
 
         <h3 className="h6 mb-1">Recipe picker chips</h3>

@@ -54,6 +54,19 @@ ever about today, and the shopping list shows the whole week, with no switch
 for which days. A past week can be read, saved to reuse and exported, not
 changed.
 
+### What a day adds up to
+
+`planGrid()` (`src/lib/planGrid.ts`) gives the page and `GET /api/plan` the same
+week, with each recipe's nutrition per serving unless the viewer has turned it
+off. `DayNutrition.tsx` adds it up in the browser (`src/lib/nutrition.ts`), so
+the total follows an edit at once.
+
+- It is one serving of everything planned: the plan doesn't know who eats what.
+- **Not known is never counted as none.** A recipe without a figure, or a note,
+  makes that total "at least" (a `+`).
+- A recipe moved into someone's private stash after it was planned keeps its
+  name on the shared plan, and gives no figures.
+
 ### Which days a shopping list is for
 
 A shop needn't run Sunday to Saturday, so a list is built for any run of days
@@ -347,6 +360,8 @@ src/
   lib/                       Auth config, validators, mail (SMTP, DB settings + env fallback),
                               crypto.ts (AES-256-GCM encrypt/decrypt for the stored SMTP
                               password), date helpers (Sunday-start week math), plan/shake logic,
+                              planGrid.ts + nutrition.ts (the week as the grid shows it, what a
+                              day adds up to),
                               shoppingList.ts (ingredient aggregation + on-hand status),
                               shoppingDates.ts (which days a list covers),
                               shoppingChanges.ts + shoppingOutbox.ts + savedShopping.ts (changes

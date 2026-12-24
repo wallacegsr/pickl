@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `show_plan_nutrition` integer DEFAULT true NOT NULL;

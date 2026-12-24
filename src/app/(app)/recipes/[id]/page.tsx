@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { db } from "@/db";
 import { parseRecipeMealTypes, planEntries, recipes } from "@/db/schema";
+import { nutritionFacts, nutritionOf } from "@/lib/nutrition";
 import { auth } from "@/lib/auth";
 import {
   canAccessPrivateCalendar,
@@ -16,6 +17,7 @@ import { viewerToday } from "@/lib/viewerToday";
 import { attachTagsToRecipe } from "@/lib/tags";
 import { splitIngredients } from "@/lib/ingredients";
 import { ChevronLeft, Lock } from "lucide-react";
+import NutritionFacts from "@/components/NutritionFacts";
 import RecipeActions from "@/components/recipes/RecipeActions";
 import RecipeCookingView from "@/components/recipes/RecipeCookingView";
 import RecipePhotos from "@/components/recipes/RecipePhotos";
@@ -96,12 +98,8 @@ export default async function RecipePage(props: {
   const shareLink = editable ? getShareLink(recipe.id) : null;
 
   // Per serving, so never scaled; only the figures the recipe has.
-  const nutrition = [
-    recipe.caloriesPerServing != null ? { value: `${recipe.caloriesPerServing}`, unit: "kcal" } : null,
-    recipe.proteinGrams != null ? { value: `${recipe.proteinGrams} g`, unit: "protein" } : null,
-    recipe.carbsGrams != null ? { value: `${recipe.carbsGrams} g`, unit: "carbs" } : null,
-    recipe.fatGrams != null ? { value: `${recipe.fatGrams} g`, unit: "fat" } : null,
-  ].filter((n) => n !== null);
+  const perServing = nutritionOf(recipe);
+  const nutrition = perServing ? nutritionFacts(perServing) : [];
 
   const meta = [
     parseRecipeMealTypes(recipe.mealType)
@@ -173,16 +171,7 @@ export default async function RecipePage(props: {
             ))}
             <CookRatingSummary />
           </p>
-          {nutrition.length > 0 && (
-            <p className="pickl-recipe-nutrition">
-              <span className="pickl-recipe-nutrition-label">Per serving</span>
-              {nutrition.map((n) => (
-                <span key={n.unit}>
-                  <strong>{n.value}</strong> {n.unit}
-                </span>
-              ))}
-            </p>
-          )}
+          {nutrition.length > 0 && <NutritionFacts label="Per serving" facts={nutrition} className="mb-2" />}
           {(withTags.tags.length > 0 || recipe.sourceUrl) && (
             <div className="pickl-recipe-tags">
               {withTags.tags.map((t) => (

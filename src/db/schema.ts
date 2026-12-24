@@ -223,6 +223,13 @@ export const users = sqliteTable("users", {
   showCalendarOverlay: integer("show_calendar_overlay", { mode: "boolean" })
     .notNull()
     .default(false),
+  // Whether each day on the plan shows what it adds up to in calories (see
+  // src/lib/planGrid.ts). On unless they turn it off: it only ever repeats
+  // numbers the household's own recipes carry, but not everyone wants them
+  // beside every dinner.
+  showPlanNutrition: integer("show_plan_nutrition", { mode: "boolean" })
+    .notNull()
+    .default(true),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),

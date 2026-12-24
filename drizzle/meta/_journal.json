@@ -183,6 +183,13 @@
       "when": 1798016341778,
       "tag": "0025_two_factor_and_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798079478036,
+      "tag": "0026_plan_nutrition",
+      "breakpoints": true
     }
   ]
 }
