@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { recipes, type Recipe } from "@/db/schema";
 import { attachTagsToRecipe, parseTagInput, setRecipeTags } from "@/lib/tags";
+import { tagKey } from "@/lib/tagNames";
 import type { recipeSchema } from "@/lib/validators";
 import { canEditRecipe, type SessionUser } from "@/lib/permissions";
 import type { z } from "zod";
@@ -126,31 +127,73 @@ export function findEditableRecipe(
 }
 
 /**
- * Which of these source URLs the household already has, as a set.
+ * Which of these source URLs this user can already see a recipe from, with
+ * the names of the recipes from each (as tagKey folds them).
  *
  * `sourceUrl` is the only field that identifies a recipe rather than merely
- * describing it, which is why duplicate detection uses it and nothing else.
- * Matching on name would refuse the second "Chicken Soup" a household is
- * perfectly entitled to have.
+ * describing it, which is why duplicate detection starts from it. Matching on
+ * name alone would refuse the second "Chicken Soup" a household is perfectly
+ * entitled to have.
  *
- * Unscoped by visibility on purpose: the question is whether the household
- * already holds this recipe, and a private copy someone else owns still
- * counts — otherwise an import creates a duplicate its owner cannot see.
+ * Someone else's private copy doesn't count. It used to, which was harmless
+ * for a scraper's file, but two people bringing in their own collections have
+ * many recipes in common, and the second was told theirs were "already in the
+ * jar" when neither they nor the household could find them there.
  */
-export function existingSourceUrls(
-  householdId: string,
-  urls: string[]
-): Set<string> {
-  const wanted = urls.filter(Boolean);
-  if (wanted.length === 0) return new Set();
+export function existingSourceUrls(householdId: string, userId: string, urls: string[]): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>();
+  const wanted = [...new Set(urls.filter(Boolean))];
+  if (wanted.length === 0) return found;
 
-  const rows = db
-    .select({ sourceUrl: recipes.sourceUrl })
+  for (const { sourceUrl, name } of db
+    .select({ sourceUrl: recipes.sourceUrl, name: recipes.name })
     .from(recipes)
-    .where(and(eq(recipes.householdId, householdId), inArray(recipes.sourceUrl, wanted)))
-    .all();
+    .where(
+      and(
+        eq(recipes.householdId, householdId),
+        inArray(recipes.sourceUrl, wanted),
+        or(eq(recipes.visibility, "shared"), eq(recipes.ownerUserId, userId))
+      )
+    )
+    .all()) {
+    if (!sourceUrl) continue;
+    const names = found.get(sourceUrl) ?? new Set<string>();
+    found.set(sourceUrl, names.add(tagKey(name)));
+  }
+  return found;
+}
 
-  return new Set(rows.map((r) => r.sourceUrl).filter((u): u is string => Boolean(u)));
+/**
+ * The recipe this user can already see that says the same as this one: the
+ * same name, and the same ingredients or the same method. For a recipe that
+ * came from no web page, so has no address to be recognised by. Either will
+ * do, so correcting one of them doesn't make it look like a new recipe.
+ */
+export function findSameRecipe(
+  householdId: string,
+  userId: string,
+  data: Pick<RecipeInput, "name" | "ingredients" | "instructions">
+): Recipe | undefined {
+  const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+  const ingredients = squash(data.ingredients);
+  const method = squash(data.instructions);
+  return db
+    .select()
+    .from(recipes)
+    .where(
+      and(
+        eq(recipes.householdId, householdId),
+        eq(recipes.name, data.name),
+        or(eq(recipes.visibility, "shared"), eq(recipes.ownerUserId, userId))
+      )
+    )
+    .orderBy(recipes.createdAt)
+    .all()
+    .find((r) => {
+      const sameIngredients = squash(r.ingredients) === ingredients;
+      const sameMethod = squash(r.instructions) === method;
+      return (sameIngredients && sameMethod) || (sameIngredients && ingredients !== "") || (sameMethod && method !== "");
+    });
 }
 
 /**
@@ -158,11 +201,10 @@ export function existingSourceUrls(
  * and, if this user can read one of them, which — for link import's "you
  * already have this one" warning.
  *
- * `exists` follows existingSourceUrls (any recipe in the household counts,
- * whoever's stash it is in), but only a recipe the user may read is ever
- * named or linked, so the warning never reveals what is in someone else's
- * Secret Stash beyond the fact the household has it — which the file
- * importer's "already in the jar" already says.
+ * `exists` counts any recipe in the household, whoever's stash it is in,
+ * since this is a warning and stops nothing; but only a recipe the user may
+ * read is ever named or linked, so it never reveals what is in someone else's
+ * Secret Stash beyond the fact the household has it.
  */
 export function findSourceUrlDuplicate(
   householdId: string,

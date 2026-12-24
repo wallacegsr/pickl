@@ -384,6 +384,11 @@ a.pickl-recipe-source:hover {
   border-top: 1px solid rgba(var(--bs-emphasis-color-rgb), 0.07);
 }
 
+.pickl-ingredient-list > .pickl-ingredient-heading {
+  padding: 0.75rem 0 0.375rem;
+  font-weight: 600;
+}
+
 .pickl-ingredient {
   display: flex;
   gap: 0.625rem;

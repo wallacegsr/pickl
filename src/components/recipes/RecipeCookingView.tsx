@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useSearchParams } from "next/navigation";
 import { Button, Col, Form, Row } from "react-bootstrap";
 import { CookingPot } from "lucide-react";
-import { splitSteps } from "@/lib/ingredients";
+import { isIngredientHeading, splitSteps } from "@/lib/ingredients";
 import { scaleIngredientLine } from "@/lib/ingredientParse";
 import CookMode from "./CookMode";
 import { CookTimerTray, StepText } from "./CookTimers";
@@ -214,18 +214,24 @@ export default function RecipeCookingView({
               <p className="text-body-secondary mt-3">No ingredients listed.</p>
             ) : (
               <ul className="pickl-ingredient-list">
-                {lines.map((line, i) => (
-                  <li key={i}>
-                    <Form.Check
-                      id={`ingredient-${i}`}
-                      type="checkbox"
-                      className={`pickl-ingredient${used.has(i) ? " is-used" : ""}`}
-                      checked={used.has(i)}
-                      onChange={() => toggleIngredient(i)}
-                      label={line}
-                    />
-                  </li>
-                ))}
+                {lines.map((line, i) =>
+                  isIngredientHeading(line) ? (
+                    <li key={i} className="pickl-ingredient-heading">
+                      {line}
+                    </li>
+                  ) : (
+                    <li key={i}>
+                      <Form.Check
+                        id={`ingredient-${i}`}
+                        type="checkbox"
+                        className={`pickl-ingredient${used.has(i) ? " is-used" : ""}`}
+                        checked={used.has(i)}
+                        onChange={() => toggleIngredient(i)}
+                        label={line}
+                      />
+                    </li>
+                  )
+                )}
               </ul>
             )}
           </section>

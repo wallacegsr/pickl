@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { recipes, shoppingListStatus, type MealType, type Scope } from "@/db/schema";
 import { getDaysBetween } from "@/lib/dates";
 import { getPlanDays, MEAL_TYPE_LIST, ownerKey } from "@/lib/plan";
-import { splitIngredients } from "@/lib/ingredients";
+import { isIngredientHeading, splitIngredients } from "@/lib/ingredients";
 import { aisleCorrections } from "@/lib/aisleCorrections";
 import { listStaples, type PantryStapleView } from "@/lib/pantryStaples";
 import type { PlanContext } from "@/lib/planContext";
@@ -126,7 +126,8 @@ export function buildShoppingList(
       // One shopping-list block per recipe, so a two-recipe dinner lists both
       // under the same meal rather than merging their ingredients.
       for (const { recipe } of slot.recipes) {
-        const ingredients = splitIngredients(recipe.ingredients).map((ingredientText) => ({
+        const lines = splitIngredients(recipe.ingredients).filter((line) => !isIngredientHeading(line));
+        const ingredients = lines.map((ingredientText) => ({
           ingredientText,
           onHand:
             onHandMap.get(onHandKey(day.date, mealType, recipe.id, ingredientText)) ??

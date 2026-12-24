@@ -90,6 +90,21 @@ docker compose exec pickl node scripts/reset-two-factor.mjs someone@example.com
 Calendar sync is set up per person; see [calendars.md](calendars.md). Home
 Assistant and the API: [api.md](api.md).
 
+## Bring your recipes
+
+**From Paprika**, choose Export in its settings (in the File menu on a
+computer) and pick **Paprika Recipe Format**. In Pickl, open Recipes → Import →
+From a file and choose the `.paprikarecipes` file it made.
+
+- Photos come along, and categories become tags. A rating, difficulty or
+  anything else Pickl has no field for goes in the recipe's notes. Favorites
+  aren't carried over.
+- Keep Pickl open until it's done. If it stops part way, import the same
+  file again: recipes already in the jar are skipped.
+- An admin can add them for the whole household. Anyone can add them privately.
+
+**From another Pickl**, export there (Recipes → ⋯) and choose that file.
+
 ## Get the phone app
 
 **Android.** Install the app, then enter your server's address. It checks the

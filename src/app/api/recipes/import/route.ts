@@ -3,8 +3,9 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { householdScope } from "@/lib/permissions";
 import { suspensionError } from "@/lib/households";
-import { importRecipes, readRecipeArray } from "@/lib/recipeImport";
-import { logAuditEntry } from "@/lib/audit";
+import { readRecipeArray } from "@/lib/recipeFile";
+import { importRecipes } from "@/lib/recipeImport";
+import { recordImport } from "@/lib/importAudit";
 import { readBodyCapped } from "@/lib/requestBody";
 import { FOREIGN_WRITE_ERROR, isForeignWrite } from "@/lib/requestGuards";
 
@@ -13,7 +14,8 @@ import { FOREIGN_WRITE_ERROR, isForeignWrite } from "@/lib/requestGuards";
  *
  * Takes an array of exactly what `POST /api/recipes` accepts — the shape the
  * recipe scraper already writes, and the shape `GET /api/recipes/export`
- * gives back, so a file that came out of Pickl goes straight back in.
+ * gives back, so a file that came out of Pickl goes straight back in. Exports
+ * from other apps are turned into that shape by the page, in the browser.
  *
  * Any signed-in member may import. Importing into the shared pool needs the
  * same permission as creating a shared recipe by hand, which the importer
@@ -23,6 +25,9 @@ import { FOREIGN_WRITE_ERROR, isForeignWrite } from "@/lib/requestGuards";
 const optionsSchema = z.object({
   visibility: z.enum(["shared", "private"]).optional(),
   allowDuplicates: z.boolean().optional(),
+  /** The import page sends a file in parts (src/lib/importRun.ts): which file this is part of. */
+  run: z.uuid().optional(),
+  addedUrls: z.array(z.string().max(5000)).max(500).optional(),
 });
 
 /** How many recipes one request may carry. */
@@ -115,19 +120,7 @@ export async function POST(req: NextRequest) {
     parsedOptions.data
   );
 
-  // One row for the batch, not one per recipe — see the recipe_import note in
-  // src/lib/audit.ts.
-  if (summary.imported > 0 || summary.failed > 0 || summary.photos > 0) {
-    logAuditEntry({
-      userId: session.user.id,
-      action: "recipe_import",
-      notes:
-        `Imported ${summary.imported} recipe(s)` +
-        (summary.skipped ? `, skipped ${summary.skipped} already in the jar` : "") +
-        (summary.photos ? `, stored ${summary.photos} photo(s)` : "") +
-        (summary.failed ? `, ${summary.failed} could not be read` : ""),
-    });
-  }
+  recordImport(session.user.id, summary, parsedOptions.data.run);
 
   return NextResponse.json(summary, { status: summary.imported > 0 ? 201 : 200 });
 }

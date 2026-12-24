@@ -17,6 +17,16 @@ export function splitIngredients(ingredients: string): string[] {
 }
 
 /**
+ * Whether a line of the ingredients names a part of the recipe ("Sauce:",
+ * "For the dough:") rather than something to buy or tick off. A colon at the
+ * end is how people write one, and how other recipe apps mark them; a line
+ * that starts with a quantity is an ingredient whatever it ends with.
+ */
+export function isIngredientHeading(line: string): boolean {
+  return /^[^\d¼½¾⅓⅔⅛⅜⅝⅞].*:$/u.test(line.trim());
+}
+
+/**
  * The method as steps: one per paragraph or line, with any "1." / "Step 2:"
  * numbering the author typed dropped, since the list numbers them itself.
  * Shared by the recipe page and the API, so both number a method the same way.

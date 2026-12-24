@@ -38,6 +38,14 @@ changes with it — the two must never disagree about what is running.
     carries on.
   - The device keeps a copy of the lists it has shown, and nothing else.
     Signing out deletes it, and so does someone else signing in.
+- **Moving from Paprika.** Import → From a file takes a Paprika export
+  (`.paprikarecipes`), whole collections included.
+  - Photos come along, and categories become tags, or the meal if that's what
+    they name. Times, servings, nutrition and source go in their own fields.
+  - What Pickl has no field for, such as difficulty, a rating or "serves 4 to
+    6", goes in the recipe's notes.
+  - It shows progress, can be stopped, and picks up where it left off if you
+    import the same file again.
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for
@@ -72,6 +80,15 @@ changes with it — the two must never disagree about what is running.
   higher up the page. Tags look the same everywhere.
 - The menu marks the page you tapped straight away, before it has loaded.
 - Weekly Picks says so when there is nothing left to fill.
+- **Importing a file has no size limit.** It used to stop at 500 recipes or
+  100 MB, so a large jar's own export couldn't go back in. Imported photos get
+  their small copies straight away, so tiles load quickly.
+- An import skips recipes with no source link when the jar has one with the
+  same name and the same ingredients or method. It used to add them again.
+- An import no longer skips a recipe because it's in someone else's Secret
+  Stash, where you couldn't find it.
+- A line of the ingredients that ends in a colon ("Sauce:") is shown as a
+  heading, and stays off the shopping list.
 - The shopping list and calendar events write dates the way you do ("Dec 27"),
   like the plan.
 
@@ -92,6 +109,9 @@ changes with it — the two must never disagree about what is running.
   page opens the page you wanted by itself once Pickl can be reached.
 - Changing server in the Android app clears what the old server's pages had
   stored on the phone, as well as signing out.
+- Two recipes from the same page, such as a cake and its icing, both come in
+  from a file. The second was skipped.
+- Pasted times such as "1 1/2 hours" and "30 min to 1 hour" are read correctly.
 - Sheets on a phone sit on the bottom edge of the screen. There was a gap
   under them, and a short one hung from the top.
 - Outside Docker, a failed database update stops Pickl with the reason in its

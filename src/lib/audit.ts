@@ -147,18 +147,19 @@ export interface LogAuditEntryInput {
  *
  * Null for a platform operator: deployment-level actions (SMTP, the OAuth
  * client) belong to no household, and no household's audit log should list
- * them.
+ * them. Returns the row's id.
  */
-export function logAuditEntry(input: LogAuditEntryInput) {
+export function logAuditEntry(input: LogAuditEntryInput): string {
   const actor = db
     .select({ householdId: users.householdId })
     .from(users)
     .where(eq(users.id, input.userId))
     .get();
 
+  const id = randomUUID();
   db.insert(auditLog)
     .values({
-      id: randomUUID(),
+      id,
       householdId: actor?.householdId ?? null,
       userId: input.userId,
       action: input.action,
@@ -171,4 +172,5 @@ export function logAuditEntry(input: LogAuditEntryInput) {
       notes: input.notes ?? null,
     })
     .run();
+  return id;
 }

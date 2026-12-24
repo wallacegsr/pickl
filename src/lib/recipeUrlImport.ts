@@ -1,6 +1,7 @@
 import { inspectImage, MAX_IMAGE_BYTES } from "@/lib/imageFile";
 import { normalizePublicUrl, safeFetch, SafeFetchError, type SafeFetchOptions } from "@/lib/net/safeFetch";
 import { extractRecipe, type UrlRecipeDraft } from "@/lib/recipeSchemaOrg";
+import { cleanSourceUrl } from "@/lib/sourceUrl";
 
 /**
  * Link import: fetch a recipe page, read its recipe, fetch its photo.
@@ -26,9 +27,6 @@ const PHOTO_ATTEMPTS = 2;
 
 const HTML_TYPES = new Set(["text/html", "application/xhtml+xml"]);
 
-/** Query parameters that only say how someone arrived, never which recipe. */
-const TRACKING_PARAM = /^(utm_[a-z_]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl)$/i;
-
 export class RecipeImportError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {
@@ -53,16 +51,6 @@ export interface UrlImportResult {
    * as given, without tracking parameters, and where redirects landed.
    */
   sourceUrls: string[];
-}
-
-/** The URL with tracking parameters and the fragment removed. */
-export function cleanSourceUrl(url: URL): URL {
-  const clean = new URL(url.href);
-  for (const key of [...clean.searchParams.keys()]) {
-    if (TRACKING_PARAM.test(key)) clean.searchParams.delete(key);
-  }
-  clean.hash = "";
-  return clean;
 }
 
 /**

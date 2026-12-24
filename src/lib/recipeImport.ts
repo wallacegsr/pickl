@@ -3,9 +3,11 @@ import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { recipeSchema } from "@/lib/validators";
 import { canEditRecipe, canEditSharedRecipes, type SessionUser } from "@/lib/permissions";
-import { createRecipe, existingSourceUrls } from "@/lib/recipes";
-import { addRecipePhoto, hasRecipePhotos, MAX_PHOTOS_PER_RECIPE } from "@/lib/recipeImages";
+import { createRecipe, existingSourceUrls, findSameRecipe, type RecipeInput } from "@/lib/recipes";
+import { addRecipePhoto, hasRecipePhotos, MAX_PHOTOS_PER_RECIPE, setRecipePhotoThumb } from "@/lib/recipeImages";
 import { MAX_IMAGE_BYTES } from "@/lib/imageFile";
+import { pointsAtOneRecipe } from "@/lib/sourceUrl";
+import { tagKey } from "@/lib/tagNames";
 
 /**
  * Bulk recipe import.
@@ -54,11 +56,19 @@ export interface ImportOptions {
    */
   visibility?: "shared" | "private";
   /**
-   * Import recipes whose source URL the household already has. Off by
-   * default: re-running a scrape is the normal case, and silently doubling
-   * the jar is not what anyone wants from it.
+   * Import recipes the jar already has, going by source URL, or by name and
+   * content for one without. Off by default: running the same file again is
+   * the normal case, and silently doubling the jar is not what anyone wants
+   * from it.
    */
   allowDuplicates?: boolean;
+  /**
+   * Source URLs that earlier parts of the same file have just added. A file
+   * is sent in parts, and one page can hold two recipes (a cake and its
+   * frosting): without this the second part's would look like a recipe the
+   * jar had all along. The same name from the same page is still a duplicate.
+   */
+  addedUrls?: string[];
 }
 
 /**
@@ -85,18 +95,15 @@ export function importRecipes(
     return { index, result };
   });
 
-  const wantedUrls = parsed
-    .filter((p) => p.result.success)
-    .map((p) => (p.result.success ? p.result.data.sourceUrl : null))
-    .filter((u): u is string => Boolean(u));
-
-  const alreadyHave = options.allowDuplicates
-    ? new Set<string>()
-    : existingSourceUrls(householdId, wantedUrls);
-
-  // Tracks URLs seen within this batch too, so a file containing the same
-  // recipe twice imports it once.
-  const seenInBatch = new Set<string>();
+  // Which recipes the jar has from each address: `before` this file, where
+  // the address alone settles it, and including what this file has added.
+  const inJar = existingSourceUrls(
+    householdId,
+    user.id,
+    parsed.flatMap((p) => (p.result.success ? [recipeAddress(p.result.data.sourceUrl)] : []))
+  );
+  const before = new Set(inJar.keys());
+  for (const url of options.addedUrls ?? []) before.delete(url);
 
   for (const { index, result } of parsed) {
     if (!result.success) {
@@ -126,20 +133,28 @@ export function importRecipes(
 
     const photos = readPhotos(items[index]);
 
-    const url = data.sourceUrl || "";
-    if (url && (alreadyHave.has(url) || seenInBatch.has(url))) {
+    const url = recipeAddress(data.sourceUrl);
+    const nameKey = tagKey(data.name);
+    const same = options.allowDuplicates
+      ? null
+      : url
+        ? before.has(url) || inJar.get(url)?.has(nameKey)
+          ? { how: "by source URL", target: () => photoTargetFor(user, householdId, url, nameKey) }
+          : null
+        : sameWords(user, householdId, data);
+    if (same) {
       const row: ImportRowResult = {
         index,
         name: data.name,
         status: "skipped",
-        reason: "Already in the jar, by source URL.",
+        reason: `Already in the jar, ${same.how}.`,
       };
       // A recipe imported before photos existed, or without them, gets them
       // now. Only one with no photos at all, so a re-import never adds the
       // same photo twice or undoes someone's choice of which to keep, and
       // only one this person could have edited by hand.
-      if (photos.files.length > 0 && !seenInBatch.has(url)) {
-        const target = photoTargetFor(user, householdId, url);
+      if (photos.files.length > 0) {
+        const target = same.target();
         if (target) {
           const stored = storePhotos(target, photos.files, user.id);
           row.photos = stored.count;
@@ -147,11 +162,10 @@ export function importRecipes(
           if (stored.count > 0) row.reason = `Already in the jar; added ${stored.count} photo(s) to it.`;
         }
       }
-      if (url) seenInBatch.add(url);
       rows.push(row);
       continue;
     }
-    if (url) seenInBatch.add(url);
+    if (url) inJar.set(url, (inJar.get(url) ?? new Set()).add(nameKey));
 
     const created = createRecipe({ householdId, actingUserId: user.id, data });
     const row: ImportRowResult = { index, name: data.name, status: "imported" };
@@ -172,20 +186,42 @@ export function importRecipes(
   };
 }
 
+/** A source URL that identifies a recipe, or "" when it is only a site's front page. */
+function recipeAddress(sourceUrl: string | null | undefined): string {
+  return sourceUrl && pointsAtOneRecipe(sourceUrl) ? sourceUrl : "";
+}
+
+/** For a recipe with no address of its own: one here with the same name and the same words. */
+function sameWords(user: SessionUser, householdId: string, data: RecipeInput) {
+  const recipe = findSameRecipe(householdId, user.id, data);
+  if (!recipe) return null;
+  return {
+    how: "with the same ingredients or method",
+    target: () => (canEditRecipe(user, recipe) && !hasRecipePhotos(recipe.id) ? recipe.id : null),
+  };
+}
+
+interface RowPhoto {
+  data: Buffer;
+  thumb: Buffer | null;
+}
+
 /** Base64 for the largest photo allowed, plus room for a data: prefix. */
 const MAX_PHOTO_BASE64 = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64;
 
 /**
  * The photos a row carries, decoded: `photos: [{ data: "<base64>" }, …]`,
  * cover first. `data` may also be a whole data: URL. Any `contentType`
- * alongside is ignored, since the bytes say what the image is.
+ * alongside is ignored, since the bytes say what the image is. `thumb`, the
+ * same photo made small, is what the import page adds: only a browser can
+ * make one, and without it every tile loads the full photo.
  *
  * Separate from recipeSchema on purpose: photos are not a column, and keeping
  * them out of the schema keeps them out of POST /api/recipes, where a JSON
  * body full of base64 is the wrong way to add a photo.
  */
-function readPhotos(item: unknown): { files: Buffer[]; problems: string[] } {
-  const files: Buffer[] = [];
+function readPhotos(item: unknown): { files: RowPhoto[]; problems: string[] } {
+  const files: RowPhoto[] = [];
   const problems: string[] = [];
   const list = item && typeof item === "object" ? (item as { photos?: unknown }).photos : undefined;
   if (list === undefined || list === null) return { files, problems };
@@ -205,36 +241,51 @@ function readPhotos(item: unknown): { files: Buffer[]; problems: string[] } {
       problems.push(`Photo ${i + 1} is over ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
       continue;
     }
-    const base64 = raw.startsWith("data:") ? raw.slice(raw.indexOf(",") + 1) : raw;
-    files.push(Buffer.from(base64, "base64"));
+    const small = (entry as { thumb?: unknown }).thumb;
+    files.push({
+      data: fromBase64(raw),
+      thumb: typeof small === "string" && small.length <= MAX_PHOTO_BASE64 ? fromBase64(small) : null,
+    });
   }
   return { files, problems };
 }
 
+function fromBase64(text: string): Buffer {
+  return Buffer.from(text.startsWith("data:") ? text.slice(text.indexOf(",") + 1) : text, "base64");
+}
+
 /** Adds photos to a recipe in order, reporting any the checks refused. */
-function storePhotos(recipeId: string, files: Buffer[], userId: string): { count: number; problems: string[] } {
+function storePhotos(recipeId: string, files: RowPhoto[], userId: string): { count: number; problems: string[] } {
   let count = 0;
   const problems: string[] = [];
   files.forEach((file, i) => {
-    const added = addRecipePhoto(recipeId, file, userId);
-    if (added.ok) count++;
-    else problems.push(`Photo ${i + 1}: ${added.error}`);
+    const added = addRecipePhoto(recipeId, file.data, userId);
+    if (!added.ok) {
+      problems.push(`Photo ${i + 1}: ${added.error}`);
+      return;
+    }
+    count++;
+    // One that is refused is no loss: the full photo stands in for it.
+    if (file.thumb) setRecipePhotoThumb(recipeId, added.photo.id, file.thumb);
   });
   return { count, problems };
 }
 
 /**
  * Which recipe already here, by source URL, should receive a re-import's
- * photos: one this user may edit that has none yet. The oldest, if several.
+ * photos: one this user may edit that has none yet. When the page gave
+ * several, the one with the same name, so a frosting's photo doesn't land on
+ * the cake.
  */
-function photoTargetFor(user: SessionUser, householdId: string, url: string): string | null {
+function photoTargetFor(user: SessionUser, householdId: string, url: string, nameKey: string): string | null {
   const candidates = db
     .select()
     .from(recipes)
     .where(and(eq(recipes.householdId, householdId), eq(recipes.sourceUrl, url)))
     .orderBy(recipes.createdAt)
     .all();
-  for (const recipe of candidates) {
+  const named = candidates.filter((r) => tagKey(r.name) === nameKey);
+  for (const recipe of candidates.length > 1 && named.length > 0 ? named : candidates) {
     if (canEditRecipe(user, recipe) && !hasRecipePhotos(recipe.id)) return recipe.id;
   }
   return null;
@@ -252,30 +303,4 @@ function readName(item: unknown): string | null {
     if (typeof name === "string" && name.trim()) return name.trim().slice(0, 120);
   }
   return null;
-}
-
-/**
- * Pulls the recipe array out of a submitted payload.
- *
- * Accepts a bare array (what the scraper writes) or an object wrapping one
- * under `recipes` (what Pickl's own export writes, so the file can carry a
- * version alongside the data). Anything else is rejected by name, because
- * "Invalid input" on a file you just exported is a maddening message.
- */
-export function readRecipeArray(
-  body: unknown
-): { ok: true; items: unknown[] } | { ok: false; error: string } {
-  if (Array.isArray(body)) return { ok: true, items: body };
-
-  if (body && typeof body === "object" && "recipes" in body) {
-    const inner = (body as { recipes?: unknown }).recipes;
-    if (Array.isArray(inner)) return { ok: true, items: inner };
-    return { ok: false, error: 'The "recipes" property is not a list of recipes.' };
-  }
-
-  return {
-    ok: false,
-    error:
-      "Expected a list of recipes, or an object with a \"recipes\" list — which is what Pickl's own export gives you.",
-  };
 }

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, List, X } from "lucide-react";
 import { CookTimerTray, StepText } from "./CookTimers";
 import type { CookTimers } from "./useCookTimers";
 import { useCookLog } from "./CookLog";
+import { isIngredientHeading } from "@/lib/ingredients";
 
 /**
  * Cook mode: the method one step at a time, full screen, in big type, for a
@@ -185,23 +186,29 @@ export default function CookMode({
           {ingredients.length === 0 ? (
             <p className="text-body-secondary mb-0">No ingredients listed.</p>
           ) : (
-            ingredients.map((line, i) => (
-              <div className="form-check mb-2" key={i}>
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id={`cook-ingredient-${i}`}
-                  checked={used.has(i)}
-                  onChange={() => onToggleIngredient(i)}
-                />
-                <label
-                  className={`form-check-label${used.has(i) ? " text-decoration-line-through text-body-secondary" : ""}`}
-                  htmlFor={`cook-ingredient-${i}`}
-                >
+            ingredients.map((line, i) =>
+              isIngredientHeading(line) ? (
+                <p key={i} className="fw-semibold mt-3 mb-2">
                   {line}
-                </label>
-              </div>
-            ))
+                </p>
+              ) : (
+                <div className="form-check mb-2" key={i}>
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id={`cook-ingredient-${i}`}
+                    checked={used.has(i)}
+                    onChange={() => onToggleIngredient(i)}
+                  />
+                  <label
+                    className={`form-check-label${used.has(i) ? " text-decoration-line-through text-body-secondary" : ""}`}
+                    htmlFor={`cook-ingredient-${i}`}
+                  >
+                    {line}
+                  </label>
+                </div>
+              )
+            )
           )}
         </section>
       )}

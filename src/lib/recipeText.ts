@@ -19,6 +19,8 @@
  * to instructions, which is the field a person reads anyway.
  */
 
+import { parseNumber } from "@/lib/ingredientParse";
+
 export interface RecipeDraft {
   name: string;
   ingredients: string;
@@ -94,39 +96,60 @@ function nutritionField(label: string): NutritionField {
   return "caloriesPerServing";
 }
 
+/** "1 1/2", "1 and 1/2", "1½" and "1,5" as decimals, so "1 1/2 hours" isn't read as 2 hours. */
+function withDecimals(text: string): string {
+  return text
+    .replace(/(\d)\s+(?:and|&)\s+(?=\d+\/\d|[¼½¾⅓⅔⅛⅜⅝⅞])/g, "$1 ")
+    .replace(/\d+\s+\d+\/\d+|\d+\/\d+|\d*\s*[¼½¾⅓⅔⅛⅜⅝⅞]/g, (m) => {
+      const n = parseNumber(m);
+      return n === null ? m : ` ${n}`;
+    })
+    .replace(/(\d),(\d)/g, "$1.$2");
+}
+
+const MINUTES_PER = { d: 1440, h: 60, m: 1 } as const;
+
+function addUpDuration(text: string): number | null {
+  const clock = text.match(/^\s*(\d{1,2}):([0-5]\d)\s*(?:h(?:(?:ou)?rs?)?)?\s*$/);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+
+  let total = 0;
+  let matched = false;
+  const spelledOut = text.replace(/(\d\s*h(?:(?:ou)?rs?)?\s*\d{1,2})\s*$/, "$1 min");
+  for (const m of spelledOut.matchAll(/(\d+(?:\.\d+)?)[\s-]*(d(?:ays?)?|h(?:(?:ou)?rs?)?|m(?:in(?:ute)?s?)?)(?![a-z])/g)) {
+    total += Number(m[1]) * MINUTES_PER[m[2][0] as keyof typeof MINUTES_PER];
+    matched = true;
+  }
+  return matched ? Math.round(total) : null;
+}
+
 /**
- * Minutes out of a human duration: "1 hr 10 mins", "90 minutes", "1.5 hours".
+ * Minutes out of a human duration: "1 hr 10 mins", "90 minutes", "1 1/2
+ * hours", "1:30". A range counts as its longer end, which is the safe one to
+ * plan an evening around.
  *
  * Returns null rather than 0 when nothing parses, so an unreadable time leaves
  * the field empty instead of asserting a recipe takes no time at all.
  */
 export function parseDurationMinutes(raw: string): number | null {
-  const text = raw.toLowerCase();
-  let total = 0;
-  let matched = false;
+  const text = withDecimals(raw.toLowerCase());
 
-  for (const m of text.matchAll(/([0-9]+(?:\.[0-9]+)?)\s*(h(?:ou)?rs?|h\b|m(?:in(?:ute)?s?)?\b)/g)) {
-    const value = Number(m[1]);
-    if (!Number.isFinite(value)) continue;
-    total += m[2].startsWith("h") ? value * 60 : value;
-    matched = true;
-  }
-  if (matched) return Math.round(total);
+  const ends = text.split(/\s*[-–—]\s*(?=\d)|\s+to\s+(?=\d)/);
+  const minutes = (ends.length > 1 ? addUpDuration(ends.at(-1)!) : null) ?? addUpDuration(text);
+  if (minutes !== null) return minutes;
 
   // A bare number with no unit, as in "Prep: 20". Minutes is the only sane
   // reading for a recipe.
-  const bare = text.match(/^\s*([0-9]+(?:\.[0-9]+)?)\s*$/);
-  if (bare) return Math.round(Number(bare[1]));
-
-  return null;
+  const bare = ends.at(-1)!.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+  return bare ? Math.round(Number(bare[1])) : null;
 }
 
-/** First integer in the text: "6", "12 cookies", "about 4 people". */
+/** First whole number in the text: "6", "12 cookies", "about 4 people", "2 dozen". */
 export function parseServings(raw: string): number | null {
-  const m = raw.match(/([0-9]+)/);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return Number.isFinite(n) ? n : null;
+  const dozen = raw.match(/(\d+|\ba)?\s*\bdozen\b/i);
+  if (dozen) return 12 * (Number(dozen[1]) || 1);
+  const m = raw.match(/\d+/);
+  return m ? Number(m[0]) : null;
 }
 
 const EMPTY: RecipeDraft = {

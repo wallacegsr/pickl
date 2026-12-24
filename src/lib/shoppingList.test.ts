@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { it } from "node:test";
 import { getWeekDays } from "@/lib/dates";
 import { householdToday } from "@/lib/householdTime";
+import { isIngredientHeading } from "@/lib/ingredients";
 import { setPlanEntry } from "@/lib/plan";
 import { shiftDate, weekdayOfDate } from "@/lib/planSlots";
 import { createRule, HORIZON_DAYS } from "@/lib/recurring";
@@ -13,7 +14,7 @@ import { applyShoppingChanges, buildShoppingList, buildShoppingListWeek, setOnHa
 
 async function weekWithTwoRecipes() {
   const home = await makeHousehold();
-  const curry = await makeRecipe(home, "Curry", { ingredients: "2 onions\n1 tin tomatoes\n\n" });
+  const curry = await makeRecipe(home, "Curry", { ingredients: "2 onions\n\nSauce:\n1 tin tomatoes\n\n" });
   const pie = await makeRecipe(home, "Onion pie", { ingredients: "2 onions\n200g flour" });
   const today = householdToday(home.householdId);
   const date = getWeekDays(today).at(-1)!.date; // Saturday: never in the past
@@ -35,6 +36,11 @@ async function weekWithTwoRecipes() {
       .flatMap((meal) => meal.ingredients.filter((i) => i.onHand).map((i) => `${meal.recipeName}: ${i.ingredientText}`));
   return { home, curry, pie, today, date, context, ticked };
 }
+
+it("leaves out lines that only name a part of the recipe", () => {
+  for (const heading of ["Sauce:", "For the dough:", "To serve (optional): "]) assert.ok(isIngredientHeading(heading), heading);
+  for (const item of ["2 cups flour, divided:", "½ onion:", "salt", "Dressing: 2 tbsp oil"]) assert.ok(!isIngredientHeading(item), item);
+});
 
 it("lists each planned recipe's ingredients under its own name", async () => {
   const { home, today, date } = await weekWithTwoRecipes();

@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Nav, Spinner } from "react-bootstrap";
-import ListRow, { ListRows } from "@/components/ui/ListRow";
+import ImportFilePane from "@/components/recipes/ImportFilePane";
 import RecipeForm, { type RecipeFormValues } from "@/components/RecipeForm";
-import type { ImportSummary } from "@/lib/recipeImport";
 import { preparePhoto, type PreparedPhoto } from "@/lib/photoPrepare";
 import { apiFetch } from "@/lib/apiFetch";
 
@@ -22,8 +20,9 @@ import { apiFetch } from "@/lib/apiFetch";
  *   - PASTE is one recipe a person has in front of them, and the parse is
  *     guesswork, so it ends in the ordinary recipe form for them to check. It
  *     saves through POST /api/recipes like anything typed by hand.
- *   - FILE is many recipes from a tool, already in Pickl's shape, so there is
- *     nothing to review one-by-one — it reports per row instead.
+ *   - FILE is a whole collection from another app or another Pickl. Nobody
+ *     reviews four hundred recipes one by one, so it reports per row instead
+ *     (src/components/recipes/ImportFilePane.tsx).
  *
  * This page is also the share target (the web manifest's, and the Android
  * app's): a shared link arrives as `sharedUrl` and is fetched straight away;
@@ -77,7 +76,7 @@ export default function RecipeImport({
       ) : pane === "paste" ? (
         <PastePane isAdmin={isAdmin} existingTags={existingTags} initialText={sharedText ?? ""} />
       ) : (
-        <FilePane isAdmin={isAdmin} />
+        <ImportFilePane isAdmin={isAdmin} />
       )}
     </div>
   );
@@ -359,226 +358,4 @@ function PastePane({
       </Button>
     </Form>
   );
-}
-
-// ---------------------------------------------------------------------------
-// File
-// ---------------------------------------------------------------------------
-
-function FilePane({ isAdmin }: { isAdmin: boolean }) {
-  const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [json, setJson] = useState("");
-  // A chosen file is kept as a file, not poured into the textarea: with
-  // photos inside, a scraper batch runs to tens of megabytes, which a
-  // textarea renders slowly enough to freeze the page.
-  const [file, setFile] = useState<File | null>(null);
-  const [visibility, setVisibility] = useState<"shared" | "private">(
-    isAdmin ? "shared" : "private"
-  );
-  const [allowDuplicates, setAllowDuplicates] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<ImportSummary | null>(null);
-
-  function chooseFile(chosen: File) {
-    setError(null);
-    setFile(chosen);
-    setJson("");
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setSummary(null);
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(file ? await file.text() : json);
-    } catch {
-      setBusy(false);
-      setError("That is not valid JSON. Check the file opens in a text editor.");
-      return;
-    }
-
-    // Options ride alongside the recipes. A bare array gets wrapped so the
-    // visibility choice here always reaches the server, whatever shape the
-    // file was in.
-    const body = Array.isArray(parsed)
-      ? { recipes: parsed, options: { visibility, allowDuplicates } }
-      : { ...(parsed as object), options: { visibility, allowDuplicates } };
-
-    const res = await apiFetch("/api/recipes/import", {
-      // A whole collection with its photos, over a home upload link.
-      timeoutMs: 10 * 60_000,
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    setBusy(false);
-
-    const payload = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(payload?.error ?? "The import failed.");
-      return;
-    }
-    setSummary(payload as ImportSummary);
-    // The recipe list behind this page is now stale.
-    router.refresh();
-  }
-
-  const problems =
-    summary?.rows.filter(
-      (r) => r.status !== "imported" || (r.photoProblems && r.photoProblems.length > 0)
-    ) ?? [];
-
-  return (
-    <Form onSubmit={submit}>
-      <p className="text-muted">
-        A list of recipes in Pickl&rsquo;s own shape — what{" "}
-        <strong>Export recipes</strong> gives you, and what the recipe scraper
-        writes. Recipes already in the jar are skipped by matching their source
-        URL. Photos in the file come along, and one already here that has no
-        photos yet gets them.
-      </p>
-
-      <Form.Group className="mb-3" controlId="import-file">
-        <Form.Label>Choose a file</Form.Label>
-        <Form.Control
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          onChange={(e) => {
-            const chosen = (e.target as HTMLInputElement).files?.[0];
-            if (chosen) chooseFile(chosen);
-          }}
-        />
-        {file && (
-          <Form.Text className="d-block">
-            {file.name}, {formatSize(file.size)}.{" "}
-            <Button
-              variant="link"
-              size="sm"
-              className="p-0 align-baseline"
-              onClick={() => {
-                setFile(null);
-                if (fileRef.current) fileRef.current.value = "";
-              }}
-            >
-              Clear
-            </Button>
-          </Form.Text>
-        )}
-      </Form.Group>
-
-      <Form.Group className="mb-3" controlId="import-json">
-        <Form.Label>…or paste the JSON</Form.Label>
-        <Form.Control
-          as="textarea"
-          rows={8}
-          value={json}
-          disabled={Boolean(file)}
-          onChange={(e) => setJson(e.target.value)}
-          placeholder='[{ "name": "Chilli", "ingredients": "…", "mealType": ["dinner"] }]'
-          style={{ fontFamily: "var(--bs-font-monospace)", fontSize: "0.85rem" }}
-        />
-      </Form.Group>
-
-      <fieldset className="mb-3">
-        <legend className="fs-6 fw-semibold">Add them as</legend>
-        <Form.Check
-          type="radio"
-          id="import-shared"
-          name="import-visibility"
-          label={
-            <>
-              Shared with the household
-              {!isAdmin && (
-                <span className="d-block text-muted small">
-                  Only admins can add shared recipes.
-                </span>
-              )}
-            </>
-          }
-          checked={visibility === "shared"}
-          disabled={!isAdmin}
-          onChange={() => setVisibility("shared")}
-        />
-        <Form.Check
-          type="radio"
-          id="import-private"
-          name="import-visibility"
-          label="Private to me"
-          checked={visibility === "private"}
-          onChange={() => setVisibility("private")}
-        />
-        <Form.Text>
-          This decides for every recipe in the file, whatever the file itself
-          says.
-        </Form.Text>
-      </fieldset>
-
-      <Form.Check
-        type="checkbox"
-        id="import-duplicates"
-        className="mb-3"
-        label="Import recipes already in the jar"
-        checked={allowDuplicates}
-        onChange={(e) => setAllowDuplicates(e.target.checked)}
-      />
-
-      {error && <Alert variant="danger">{error}</Alert>}
-
-      {/* The outcome as a sentence and a list of rows, not a card wrapping a
-          three-column table: "row 4 — Chicken Pie — already here" is one line
-          of prose, and a table made it three cells to read. */}
-      {summary && (
-        <section className="mb-3">
-          <h3 className="h6">
-            {summary.imported} imported
-            {summary.skipped > 0 && `, ${summary.skipped} already here`}
-            {summary.failed > 0 && `, ${summary.failed} could not be read`}
-            {summary.photos > 0 && ` · ${summary.photos} photo${summary.photos === 1 ? "" : "s"} stored`}
-          </h3>
-          {problems.length > 0 && (
-            <ListRows label="Rows that need a look">
-              {problems.map((r) => (
-                <ListRow
-                  key={r.index}
-                  title={r.name ?? "No name"}
-                  meta={`Row ${r.index + 1} · ${[r.reason, ...(r.photoProblems ?? [])].filter(Boolean).join(" ")}`}
-                  trailing={
-                    r.status === "failed" ? (
-                      <span className="text-danger">Failed</span>
-                    ) : r.status === "skipped" ? (
-                      "Skipped"
-                    ) : (
-                      "Imported"
-                    )
-                  }
-                />
-              ))}
-            </ListRows>
-          )}
-        </section>
-      )}
-
-      <Button type="submit" disabled={busy || (!file && !json.trim())}>
-        {busy ? (
-          <>
-            <Spinner as="span" animation="border" size="sm" className="me-2" />
-            Importing…
-          </>
-        ) : (
-          "Import"
-        )}
-      </Button>
-    </Form>
-  );
-}
-
-/** "2.4 MB", "640 KB". */
-function formatSize(bytes: number): string {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

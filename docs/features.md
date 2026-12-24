@@ -23,7 +23,8 @@ filters for meal, tags, favorites and quick recipes, sorting by name, newest or
 plan history, and paging that stays fast at thousands of recipes. Select many
 at once to tag, copy between jar and stash, or delete. Import a recipe from a
 link (most recipe sites publish the recipe in a form Pickl can read), a pasted
-recipe or a whole file; export everything or just what a search found. On
+recipe or a whole file. Moving from Paprika, its export brings the whole
+collection, photos and categories included. Export everything or just what a search found. On
 Android, or with Pickl installed as an app, share a recipe page to Pickl and
 it opens as an import. Give a recipe photos, a cover and a gallery. Add them
 from a file or, on a phone, straight from the camera; covers show as

@@ -250,6 +250,28 @@ when a slot is about to be opened (`usePickerRecipes.ts`), so opening the plan
 or changing a meal sends the same amount with 100 recipes as with 3,000.
 
 
+## Importing a collection
+
+A file is read in the browser and sent to `/api/recipes/import` in parts of
+about 2.5 MB (`src/lib/importRun.ts`), rather than uploaded whole. A collection
+with photos can be hundreds of megabytes, and the server has no image library:
+the browser can shrink each photo and make its thumbnail on the way.
+
+- `importSources.ts` opens the file, going by its contents rather than its
+  name, and hands over one recipe at a time. `paprika.ts` turns a Paprika recipe
+  into Pickl's shape, reading the zip with `zip.ts`. **Another app's format
+  goes beside it** and needs nothing on the server.
+- The server takes only Pickl's own shape, and checks every recipe with the
+  schema a typed one goes through (`recipeImport.ts`).
+- **Nothing remembers how far an import got.** Recipes already in the jar are
+  skipped, so the same file again does the rest. A recipe is recognised by its
+  source URL, or without one by its name and its ingredients or method. Later
+  parts name the URLs that earlier ones added, so that two recipes from one page
+  both arrive.
+- The parts of one import share an id, which keeps it to one line in the audit
+  log (`importAudit.ts`).
+
+
 ## Requests, failures and messages
 
 Browser code calls the API through `apiFetch()` (`src/lib/apiFetch.ts`). A
@@ -331,6 +353,8 @@ src/
                               to a list, the queue that sends them, the device's own copy),
                               ingredientParse.ts (quantity, unit and food from a line; scaling;
                               combining), shoppingCombine.ts + aisles.ts (the Combined view),
+                              importRun.ts + importSources.ts + paprika.ts + zip.ts (importing a
+                              file, in the browser), recipeImport.ts (and on the server),
                               cookLog.ts (cooks and ratings, the shake's rating weights),
                               recipeSchemaOrg.ts (reading a recipe from a web page),
                               permissions.ts (role/scope checks), tags.ts + tagNames.ts (tag
@@ -356,7 +380,7 @@ drizzle/                    Generated SQL migrations (drizzle-kit)
 `npm test` runs every `*.test.ts` under `src/` with Node's own test runner, in
 a few seconds and with nothing to set up. They cover what is easy to get subtly
 wrong: ingredient parsing, shopping totals, changes to a list made offline,
-repeating meals, the shake, sign-in limits, two-factor codes, the origin check
+imports, repeating meals, the shake, sign-in limits, two-factor codes, the origin check
 and failed migrations. A test that needs a database imports
 `src/test/database.ts` first, which gives that file a migrated one of its own
 in a temporary folder. They run on every push (`.github/workflows/checks.yml`).
