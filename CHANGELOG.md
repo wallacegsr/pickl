@@ -15,6 +15,9 @@ changes with it — the two must never disagree about what is running.
 
 - On a device set to reduce motion, the lines of **Meals over time** on Past
   Preserves stopped partway up, so they read lower than the real numbers.
+- When Google ends a calendar connection, Pickl now says it needs
+  reconnecting, on the plan and under Preferences → Calendars, where a button
+  does it. It used to show only an error.
 
 ## [2.11.0] - 2026-12-23
 

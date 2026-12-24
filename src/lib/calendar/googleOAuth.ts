@@ -173,17 +173,32 @@ export interface CodeExchangeResult {
   accountEmail: string | null;
 }
 
-/** Turns a Google API/auth error into one readable line, never echoing tokens. */
-export function describeGoogleError(err: unknown): string {
-  const anyErr = err as {
-    response?: { data?: { error?: string; error_description?: string } };
-    message?: string;
-  };
-  const data = anyErr?.response?.data;
-  if (data?.error_description || data?.error) {
-    return String(data.error_description || data.error);
-  }
-  return anyErr?.message || String(err);
+/** The parts of a failed token request worth reading. */
+interface GoogleAuthError {
+  response?: { data?: { error?: string; error_description?: string } };
+  message?: string;
+}
+
+/** Turns a Google auth error into one readable line, never echoing tokens. */
+function describeGoogleError(err: unknown): string {
+  const { response, message } = (err ?? {}) as GoogleAuthError;
+  return String(response?.data?.error_description || response?.data?.error || message || err);
+}
+
+/**
+ * Whether Google refused the authorization itself, which only reconnecting
+ * fixes, as opposed to a failure that may pass.
+ *
+ * `invalid_grant` is its catch-all for "this refresh token is dead": revoked
+ * by the user, or expired because the OAuth consent screen is still in Testing
+ * (7-day token lifetime). Read from the code, never from the description that
+ * comes with it: "Token has been expired or revoked." doesn't contain it.
+ */
+function isRejectedAuthorization(err: unknown): boolean {
+  const { response, message } = (err ?? {}) as GoogleAuthError;
+  return /invalid_grant|unauthorized_client|invalid_client/i.test(
+    String(response?.data?.error || message)
+  );
 }
 
 /** Exchanges an authorization code for tokens and the account's email. */
@@ -258,12 +273,9 @@ export async function getAccessTokenForAccount(
   } catch (err) {
     if (err instanceof ReauthRequiredError) throw err;
     const detail = describeGoogleError(err);
-    // `invalid_grant` is Google's catch-all for "this refresh token is
-    // dead": revoked by the user, or expired because the OAuth consent
-    // screen is still in Testing (7-day token lifetime).
-    if (/invalid_grant|unauthorized_client|invalid_client/i.test(detail)) {
+    if (isRejectedAuthorization(err)) {
       throw new ReauthRequiredError(
-        `Google rejected the stored authorization (${detail}). Reconnect your Google account — if this keeps happening weekly, ask your administrator to set the OAuth consent screen to "In production".`
+        `Google rejected the stored authorization (${detail.replace(/\.$/, "")}). Reconnect your Google account — if this keeps happening weekly, ask your administrator to set the OAuth consent screen to "In production".`
       );
     }
     throw new Error(`Google authentication failed: ${detail}`);
