@@ -21,6 +21,7 @@ import type { DashboardLayout } from "@/lib/dashboard/widgets";
 import { usePickerRecipes } from "@/components/plan/usePickerRecipes";
 import type { Nutrition } from "@/lib/nutrition";
 import type { PlannedRecipeDetail } from "@/lib/planRecipes";
+import type { UnitSystem } from "@/lib/unitSystem";
 import { tagOptionsFor, type TagMealCounts } from "@/lib/mealMask";
 import { apiFetch, errorFrom, wasUnreachable } from "@/lib/apiFetch";
 import { clearToasts, showToast } from "@/lib/toast";
@@ -100,6 +101,7 @@ export default function PlanView({
   initialDays,
   shoppingListDays,
   plannedRecipes,
+  units,
   tagCounts,
   pickerChips,
   canEditShared,
@@ -125,6 +127,8 @@ export default function PlanView({
   shoppingListDays: ShoppingListDayData[];
   /** Tags and ingredients of the recipes planned this week, by recipe id. */
   plannedRecipes: Record<string, PlannedRecipeDetail>;
+  /** What the viewer reads amounts in, whoever's plan it is. */
+  units: UnitSystem;
   /** What the shake's tag filter can offer, counted per combination of meals. */
   tagCounts: TagMealCounts[];
   /** Which tag chips the slot picker offers; see the Appearance preferences. */
@@ -648,6 +652,7 @@ export default function PlanView({
           isEditable,
           days,
           plannedRecipes,
+          units,
           warmPicker: picker.load,
           openSlotEditor,
           selectedMeals,

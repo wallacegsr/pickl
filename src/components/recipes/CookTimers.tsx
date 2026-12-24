@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { Pause, Play, Timer, X } from "lucide-react";
+import { convertText } from "@/lib/recipeAmounts";
 import { findDurations, formatCountdown, formatDuration } from "@/lib/stepDurations";
+import type { UnitSystem } from "@/lib/unitSystem";
 import type { CookTimers } from "./useCookTimers";
 
 /**
@@ -11,22 +13,34 @@ import type { CookTimers } from "./useCookTimers";
  */
 
 /**
- * The step as written, with each wait it mentions ("simmer for 35 minutes")
- * turned into the control that times it, in place. A separate "Start 35 min"
+ * The step, in the reader's units, with each wait it mentions ("simmer for 35
+ * minutes") turned into the control that times it, in place. A separate "Start 35 min"
  * button under the step said the same thing twice and pushed the next step
  * down; the words themselves are where the eye already is.
  *
  * Tapping starts a countdown; while it runs the words carry the time left
- * and stop being a button, so the same wait can't be started twice.
+ * and stop being a button, so the same wait can't be started twice. A timer
+ * is known by where its words are in the recipe as written, so changing units
+ * doesn't lose one that is running.
  */
-export function StepText({ stepIndex, text, timers }: { stepIndex: number; text: string; timers: CookTimers }) {
+export function StepText({
+  stepIndex,
+  text,
+  units,
+  timers,
+}: {
+  stepIndex: number;
+  text: string;
+  units: UnitSystem;
+  timers: CookTimers;
+}) {
   const durations = findDurations(text);
-  if (durations.length === 0) return <>{text}</>;
+  if (durations.length === 0) return <>{convertText(text, units)}</>;
 
   const parts: ReactNode[] = [];
   let at = 0;
   for (const d of durations) {
-    if (d.start > at) parts.push(text.slice(at, d.start));
+    if (d.start > at) parts.push(convertText(text.slice(at, d.start), units));
     at = d.end;
     const source = `${stepIndex}:${d.start}`;
     const label = `Step ${stepIndex + 1} · ${formatDuration(d.seconds)}`;
@@ -81,7 +95,7 @@ export function StepText({ stepIndex, text, timers }: { stepIndex: number; text:
       </button>
     );
   }
-  if (at < text.length) parts.push(text.slice(at));
+  if (at < text.length) parts.push(convertText(text.slice(at), units));
   return <>{parts}</>;
 }
 

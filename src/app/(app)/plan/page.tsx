@@ -6,6 +6,7 @@ import { listPendingSuggestions, parseItems } from "@/lib/suggestions";
 import { pickerChipsFor } from "@/lib/pickerChips";
 import { buildShoppingList } from "@/lib/shoppingList";
 import { loadedRange } from "@/lib/shoppingDates";
+import { unitsFor } from "@/lib/unitPreference";
 import { viewerToday } from "@/lib/viewerToday";
 import { auth } from "@/lib/auth";
 import { canEditSharedCalendar, householdScope, isAdmin } from "@/lib/permissions";
@@ -150,6 +151,7 @@ export default async function PlanPage(
         shoppingListDays={shoppingListDays}
         dashboardLayout={dashboardLayout}
         plannedRecipes={plannedRecipes}
+        units={unitsFor(session.user.id)}
         tagCounts={tagMealCounts(resolved.context)}
         pickerChips={pickerChips}
         canEditShared={canEditSharedCalendar(session.user)}

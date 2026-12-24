@@ -7,6 +7,7 @@ import { CookTimerTray, StepText } from "./CookTimers";
 import type { CookTimers } from "./useCookTimers";
 import { useCookLog } from "./CookLog";
 import { isIngredientHeading } from "@/lib/ingredients";
+import type { UnitSystem } from "@/lib/unitSystem";
 
 /**
  * Cook mode: the method one step at a time, full screen, in big type, for a
@@ -16,7 +17,7 @@ import { isIngredientHeading } from "@/lib/ingredients";
  * enough for a floury knuckle); arrow keys and a sideways swipe do the same.
  * The step shown is the page's own "where you are" marker, so leaving cook
  * mode keeps your place on the page and coming back resumes it. The
- * ingredients, scaled as on the page, are a drawer away, and ticking one off
+ * ingredients, scaled and in the units of the page, are a drawer away, and ticking one off
  * there ticks it on the page too.
  *
  * The screen is kept awake while this is open (the caller asks for the wake
@@ -42,28 +43,31 @@ export default function CookMode({
   show,
   recipeName,
   steps,
+  units,
   step,
   onStep,
   onExit,
   ingredients,
   used,
   onToggleIngredient,
-  scaleNote,
+  amountsNote,
   timers,
   wakeLockActive,
 }: {
   show: boolean;
   recipeName: string;
+  /** As the recipe has them. */
   steps: string[];
+  units: UnitSystem;
   step: number;
   onStep: (index: number) => void;
   onExit: () => void;
-  /** Already scaled. */
+  /** Already scaled, and in `units`. */
   ingredients: string[];
   used: Set<number>;
   onToggleIngredient: (index: number) => void;
-  /** "Scaled from 6", when the amounts are. */
-  scaleNote: string | null;
+  /** "For 8, scaled from 6 · Converted to metric", when the amounts are. */
+  amountsNote: string;
   timers: CookTimers;
   wakeLockActive: boolean;
 }) {
@@ -160,7 +164,7 @@ export default function CookMode({
           <div style={{ width: `${((index + 1) / Math.max(count, 1)) * 100}%` }} />
         </div>
         <p className="pickl-cook-step" key={index}>
-          <StepText stepIndex={index} text={steps[index] ?? ""} timers={timers} />
+          <StepText stepIndex={index} text={steps[index] ?? ""} units={units} timers={timers} />
         </p>
         {last && cookLog && (
           <div className="pickl-cook-done">
@@ -178,11 +182,11 @@ export default function CookMode({
         <section id="pickl-cook-ingredients" className="pickl-cook-drawer" aria-label="Ingredients">
           <div className="d-flex align-items-baseline gap-2 mb-2">
             <h2 className="h5 mb-0">Ingredients</h2>
-            {scaleNote && <span className="small text-body-secondary">{scaleNote}</span>}
             <button type="button" className="btn btn-link ms-auto p-0" onClick={() => setDrawerOpen(false)}>
               Close
             </button>
           </div>
+          {amountsNote && <p className="small text-body-secondary mb-2">{amountsNote}</p>}
           {ingredients.length === 0 ? (
             <p className="text-body-secondary mb-0">No ingredients listed.</p>
           ) : (

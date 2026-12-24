@@ -16,7 +16,7 @@ import { usePlanContext } from "../PlanContext";
  * here.
  */
 export default function ShoppingListWidget() {
-  const { week, today, scope, requestedUserId, shoppingListDays } = usePlanContext();
+  const { week, today, scope, requestedUserId, units, shoppingListDays } = usePlanContext();
   return (
     <ShoppingListPanel
       bare
@@ -24,6 +24,7 @@ export default function ShoppingListWidget() {
       today={today}
       scope={scope}
       requestedUserId={requestedUserId}
+      units={units}
       initialDays={shoppingListDays}
     />
   );

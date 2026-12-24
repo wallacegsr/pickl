@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Col, Form, Row } from "react-bootstrap";
+import { Button, Form } from "react-bootstrap";
 import { CookingPot } from "lucide-react";
 import { isIngredientHeading, splitSteps } from "@/lib/ingredients";
-import { scaleIngredientLine } from "@/lib/ingredientParse";
+import { convertText, ingredientLine } from "@/lib/recipeAmounts";
+import type { UnitSystem } from "@/lib/unitSystem";
 import CookMode from "./CookMode";
 import { CookTimerTray, StepText } from "./CookTimers";
+import { UnitsSelect, useRecipeUnits } from "./RecipeUnits";
 import ServingsScaler from "./ServingsScaler";
 import { useCookTimers } from "./useCookTimers";
 import { formatFactor, formatServes, useRecipeScale } from "./useRecipeScale";
@@ -28,9 +30,12 @@ import "@/styles/ui-recipe-page.css";
  * They are not the shopping list's ticks, which mean "we have this".
  *
  * Ticks are keyed by line index, not by the line's text, so they survive the
- * amounts being rescaled (useRecipeScale) — the line changes, its place in
- * the list doesn't. The servings control sits at the top of the ingredients,
- * the only thing it changes.
+ * amounts being rescaled (useRecipeScale) or shown in other units
+ * (useRecipeUnits) — the line changes, its place in the list doesn't. The
+ * servings control sits at the top of the ingredients, the only thing it
+ * changes. Units change the method too, but are offered in the same place:
+ * the amounts are where someone sees they need them. A recipe with nothing to
+ * convert doesn't offer them.
  *
  * The waits a step mentions are timers where they're written (StepText,
  * useCookTimers). "Start cooking" opens cook mode, one step at a time;
@@ -56,6 +61,7 @@ export default function RecipeCookingView({
   ingredients,
   instructions,
   servings,
+  ownUnits = null,
   actions,
   children,
 }: {
@@ -65,6 +71,8 @@ export default function RecipeCookingView({
   ingredients: string[];
   instructions: string;
   servings: number | null;
+  /** The units the reader has chosen for every recipe. Left out on the public page, which can't know. */
+  ownUnits?: UnitSystem | null;
   /** Beside "Start cooking". */
   actions?: ReactNode;
   /** Between the Start cooking bar and the ingredients and method. */
@@ -91,14 +99,21 @@ export default function RecipeCookingView({
   }, [cookOpen]);
 
   const scale = useRecipeScale(servings);
-  const lines = ingredients.map((line) => scaleIngredientLine(line, scale.factor));
-  // Cook mode has no servings control beside its list, so it says what the
-  // amounts are for; the page's note sits under the control that says it.
+  const { units, setUnits, keep: keepUnits, keeping } = useRecipeUnits(ownUnits);
+  const lines = ingredients.map((line) => ingredientLine(line, { factor: scale.factor, units }));
+  const changesIn = (to: UnitSystem) =>
+    ingredients.some((line) => ingredientLine(line, { units: to }) !== line) ||
+    steps.some((step) => convertText(step, to) !== step);
+  const converted = changesIn(units);
+  const canConvert = changesIn("metric") || changesIn("imperial");
+  // Cook mode has no controls beside its list, so it says what the amounts
+  // are for; the page's note sits under the control that says it.
   const scaleNote = !scale.scaled
     ? null
     : scale.base !== null
       ? `For ${formatServes(scale.serves ?? scale.base)}, scaled from ${formatServes(scale.base)}`
       : `Scaled ${formatFactor(scale.factor)}`;
+  const cookNote = [scaleNote, converted && `Converted to ${units}`].filter(Boolean).join(" · ");
   const pageScaleNote = !scale.scaled
     ? null
     : scale.base !== null
@@ -192,126 +207,139 @@ export default function RecipeCookingView({
 
       {children}
 
-      <Row className="g-4 gx-lg-5">
-        <Col lg={4}>
-          <section className="pickl-recipe-ingredients" aria-labelledby="recipe-ingredients-heading">
-            <div className="pickl-recipe-colhead">
-              <h2 className="h5 mb-0" id="recipe-ingredients-heading">
-                Ingredients
-              </h2>
-            </div>
-            <ServingsScaler servings={servings} />
-            {pageScaleNote && (
-              <p className="pickl-scale-note">
-                {pageScaleNote}
-                <span aria-hidden="true"> · </span>
-                <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={scale.reset}>
-                  Reset
+      <div className="pickl-recipe-columns">
+        <section className="pickl-recipe-ingredients" aria-labelledby="recipe-ingredients-heading">
+          <div className="pickl-recipe-colhead">
+            <h2 className="h5 mb-0" id="recipe-ingredients-heading">
+              Ingredients
+            </h2>
+            {canConvert && <UnitsSelect units={units} setUnits={setUnits} />}
+          </div>
+          <ServingsScaler servings={servings} />
+          {pageScaleNote && (
+            <p className="pickl-scale-note">
+              {pageScaleNote}
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={scale.reset}>
+                Reset
+              </button>
+            </p>
+          )}
+          {(converted || (canConvert && keepUnits)) && (
+            <p className="pickl-scale-note">
+              {converted && "Converted and rounded"}
+              {converted && keepUnits && <span aria-hidden="true"> · </span>}
+              {keepUnits && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm p-0 align-baseline"
+                  onClick={keepUnits}
+                  disabled={keeping}
+                >
+                  {units === "original" ? "Always show as written" : `Always use ${units}`}
                 </button>
-              </p>
-            )}
-            {lines.length === 0 ? (
-              <p className="text-body-secondary mt-3">No ingredients listed.</p>
-            ) : (
-              <ul className="pickl-ingredient-list">
-                {lines.map((line, i) =>
-                  isIngredientHeading(line) ? (
-                    <li key={i} className="pickl-ingredient-heading">
-                      {line}
-                    </li>
-                  ) : (
-                    <li key={i}>
-                      <Form.Check
-                        id={`ingredient-${i}`}
-                        type="checkbox"
-                        className={`pickl-ingredient${used.has(i) ? " is-used" : ""}`}
-                        checked={used.has(i)}
-                        onChange={() => toggleIngredient(i)}
-                        label={line}
-                      />
-                    </li>
-                  )
-                )}
-              </ul>
-            )}
-          </section>
-        </Col>
-        <Col lg={8}>
-          <section aria-labelledby="recipe-method-heading">
-            <div className="pickl-recipe-colhead">
-              <h2 className="h5 mb-0" id="recipe-method-heading">
-                Method
-              </h2>
-              <div className="ms-auto d-flex align-items-center gap-3">
-                {started && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="p-0"
-                    onClick={() => {
-                      setUsed(new Set());
-                      setCurrentStep(null);
-                      save(new Set(), null);
+              )}
+            </p>
+          )}
+          {lines.length === 0 ? (
+            <p className="text-body-secondary mt-3">No ingredients listed.</p>
+          ) : (
+            <ul className="pickl-ingredient-list">
+              {lines.map((line, i) =>
+                isIngredientHeading(line) ? (
+                  <li key={i} className="pickl-ingredient-heading">
+                    {line}
+                  </li>
+                ) : (
+                  <li key={i}>
+                    <Form.Check
+                      id={`ingredient-${i}`}
+                      type="checkbox"
+                      className={`pickl-ingredient${used.has(i) ? " is-used" : ""}`}
+                      checked={used.has(i)}
+                      onChange={() => toggleIngredient(i)}
+                      label={line}
+                    />
+                  </li>
+                )
+              )}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="recipe-method-heading">
+          <div className="pickl-recipe-colhead">
+            <h2 className="h5 mb-0" id="recipe-method-heading">
+              Method
+            </h2>
+            <div className="ms-auto d-flex align-items-center gap-3">
+              {started && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="p-0"
+                  onClick={() => {
+                    setUsed(new Set());
+                    setCurrentStep(null);
+                    save(new Set(), null);
+                  }}
+                >
+                  Start over
+                </Button>
+              )}
+              {wakeLock.supported && (
+                <Form.Check
+                  type="switch"
+                  id="keep-screen-on"
+                  className="pickl-keep-awake"
+                  label="Keep screen on"
+                  checked={keepAwake}
+                  onChange={(e) => setKeepAwake(e.target.checked)}
+                />
+              )}
+            </div>
+          </div>
+          {steps.length === 0 ? (
+            <p className="text-body-secondary">No method written yet.</p>
+          ) : (
+            <ol className="pickl-method">
+              {steps.map((step, i) => {
+                const active = currentStep === i;
+                return (
+                  // The whole step marks your place for a mouse or a finger;
+                  // the number is the same switch for a keyboard. Not one
+                  // big button any more: the timers in the text are buttons,
+                  // and a button can't hold buttons.
+                  <li
+                    key={i}
+                    className={`pickl-method-step${active ? " is-current" : ""}`}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("button, a")) return;
+                      // Selecting a phrase to copy isn't choosing the step.
+                      if (window.getSelection()?.isCollapsed === false) return;
+                      chooseStep(i);
                     }}
                   >
-                    Start over
-                  </Button>
-                )}
-                {wakeLock.supported && (
-                  <Form.Check
-                    type="switch"
-                    id="keep-screen-on"
-                    className="pickl-keep-awake"
-                    label="Keep screen on"
-                    checked={keepAwake}
-                    onChange={(e) => setKeepAwake(e.target.checked)}
-                  />
-                )}
-              </div>
-            </div>
-            {steps.length === 0 ? (
-              <p className="text-body-secondary">No method written yet.</p>
-            ) : (
-              <ol className="pickl-method">
-                {steps.map((step, i) => {
-                  const active = currentStep === i;
-                  return (
-                    // The whole step marks your place for a mouse or a finger;
-                    // the number is the same switch for a keyboard. Not one
-                    // big button any more: the timers in the text are buttons,
-                    // and a button can't hold buttons.
-                    <li
-                      key={i}
-                      className={`pickl-method-step${active ? " is-current" : ""}`}
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("button, a")) return;
-                        // Selecting a phrase to copy isn't choosing the step.
-                        if (window.getSelection()?.isCollapsed === false) return;
-                        chooseStep(i);
-                      }}
+                    <button
+                      type="button"
+                      className="pickl-method-num"
+                      onClick={() => chooseStep(i)}
+                      aria-pressed={active}
+                      aria-label={`Step ${i + 1}`}
+                      aria-describedby={`step-text-${i}`}
+                      title={active ? "You're here. Tap again to clear" : "Mark this as the step you're on"}
                     >
-                      <button
-                        type="button"
-                        className="pickl-method-num"
-                        onClick={() => chooseStep(i)}
-                        aria-pressed={active}
-                        aria-label={`Step ${i + 1}`}
-                        aria-describedby={`step-text-${i}`}
-                        title={active ? "You're here. Tap again to clear" : "Mark this as the step you're on"}
-                      >
-                        {i + 1}
-                      </button>
-                      <p className="pickl-method-text" id={`step-text-${i}`}>
-                        <StepText stepIndex={i} text={step} timers={timers} />
-                      </p>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
-        </Col>
-      </Row>
+                      {i + 1}
+                    </button>
+                    <p className="pickl-method-text" id={`step-text-${i}`}>
+                      <StepText stepIndex={i} text={step} units={units} timers={timers} />
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      </div>
 
       {/* Cook mode traps focus inside itself, so it draws its own tray. */}
       {!cookOpen && <CookTimerTray timers={timers} />}
@@ -320,13 +348,14 @@ export default function RecipeCookingView({
         show={cookOpen && hydrated}
         recipeName={recipeName}
         steps={steps}
+        units={units}
         step={currentStep ?? 0}
         onStep={goToStep}
         onExit={exitCookMode}
         ingredients={lines}
         used={used}
         onToggleIngredient={toggleIngredient}
-        scaleNote={scaleNote}
+        amountsNote={cookNote}
         timers={timers}
         wakeLockActive={wakeLock.active}
       />

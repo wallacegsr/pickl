@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `units` text DEFAULT 'original' NOT NULL;

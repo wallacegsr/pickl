@@ -1,8 +1,11 @@
 import type { MealType } from "@/db/schema";
 import { aisleFor, aisleLabel, aisleOrder, AISLES, isAisleId, type AisleId } from "@/lib/aisles";
-import { combineIngredients, parseIngredient } from "@/lib/ingredientParse";
+import { combineIngredients, type MergeInput } from "@/lib/ingredientCombine";
+import { parseIngredient } from "@/lib/ingredientParse";
 import { stapleMatcher, type StapleLike } from "@/lib/pantryStapleMatch";
+import { ingredientLine } from "@/lib/recipeAmounts";
 import { rangeLength } from "@/lib/shoppingDates";
+import type { UnitSystem } from "@/lib/unitSystem";
 
 /**
  * The shopping list's "Combined" view: every line of the chosen days, plus the
@@ -11,7 +14,9 @@ import { rangeLength } from "@/lib/shoppingDates";
  *
  * Pure and client-safe. It runs in the browser for the panel, and on the
  * server for Download and /api/v1, from the same inputs — so what you see,
- * what you download and what Home Assistant counts cannot disagree.
+ * what you download and what Home Assistant counts cannot disagree. Only the
+ * units can differ: /api/v1 has amounts as the recipes give them, and the
+ * panel and Download have them the way the person reading likes.
  *
  * Nothing is stored about a combined item. Its tick is derived — ticked when
  * every line under it is — and ticking it writes each line's own row, so the
@@ -90,6 +95,8 @@ export interface CombineOptions {
   staples: readonly StapleLike[];
   /** foodKey → aisle id: the household's corrections. */
   aisleCorrections?: Record<string, string>;
+  /** Whose units the amounts are in; as the recipes have them unless said. */
+  units?: UnitSystem;
 }
 
 /** A line read as a food key, memoised: one week asks about "salt" many times. */
@@ -142,8 +149,8 @@ export function buildCombinedList(
   const stapleOf = stapleLineMatcher(options.staples);
   const nameDay = dayNamer(days);
 
-  const toBuy: { text: string; ref: ShoppingSource }[] = [];
-  const inCupboard: { text: string; ref: ShoppingSource }[] = [];
+  const toBuy: MergeInput<ShoppingSource>[] = [];
+  const inCupboard: MergeInput<ShoppingSource>[] = [];
   for (const day of days) {
     for (const meal of day.meals) {
       for (const ing of meal.ingredients) {
@@ -166,11 +173,15 @@ export function buildCombinedList(
   // the salt is not in the cupboard. It is combined apart from the recipes'
   // salt, which stays in the cupboard group, so both read truthfully.
   for (const extra of extras) {
-    toBuy.push({ text: extra.text, ref: { kind: "extra", id: extra.id, text: extra.text, onHand: extra.onHand } });
+    toBuy.push({
+      text: extra.text,
+      byHand: true,
+      ref: { kind: "extra", id: extra.id, text: extra.text, onHand: extra.onHand },
+    });
   }
 
   const groups = new Map<AisleId, CombinedShoppingItem[]>();
-  for (const combined of combineIngredients(toBuy)) {
+  for (const combined of combineIngredients(toBuy, options.units)) {
     const sources = combined.lines.map((l) => l.ref);
     const corrected = isAisleId(corrections[combined.foodKey]);
     let aisle = aisleFor(combined.foodKey, corrections);
@@ -192,7 +203,7 @@ export function buildCombinedList(
 
   const byName = (a: CombinedShoppingItem, b: CombinedShoppingItem) => a.foodKey.localeCompare(b.foodKey);
 
-  const cupboard = combineIngredients(inCupboard)
+  const cupboard = combineIngredients(inCupboard, options.units)
     .map((combined) => ({
       key: `cupboard:${combined.foodKey}`,
       foodKey: combined.foodKey,
@@ -241,6 +252,20 @@ export function daysWithoutStaples<D extends DayInput>(days: readonly D[], stapl
     if (meals.length > 0) out.push({ ...day, meals });
   }
   return out;
+}
+
+/** The By meal list with its lines in someone's units, for its exports. */
+export function daysInUnits<D extends DayInput>(days: readonly D[], units: UnitSystem): D[] {
+  return days.map((day) => ({
+    ...day,
+    meals: day.meals.map((meal) => ({
+      ...meal,
+      ingredients: meal.ingredients.map((ing) => ({
+        ...ing,
+        ingredientText: ingredientLine(ing.ingredientText, { units }),
+      })),
+    })),
+  }));
 }
 
 /** "Bolognese · Mon, Curry · Thu, added by hand": where a combined item came from. */

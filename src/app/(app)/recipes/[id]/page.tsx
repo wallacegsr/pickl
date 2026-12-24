@@ -24,6 +24,7 @@ import RecipePhotos from "@/components/recipes/RecipePhotos";
 import { CookHistory, CookLogProvider, CookRatingSummary, WeMadeItButton } from "@/components/recipes/CookLog";
 import { listRecipePhotos } from "@/lib/recipeImages";
 import { listCooksForRecipe, ratingSummaries } from "@/lib/cookLog";
+import { unitsFor } from "@/lib/unitPreference";
 import { getShareLink, householdSharingEnabled } from "@/lib/recipeShare";
 
 const MEAL_LABELS: Record<string, string> = {
@@ -50,8 +51,9 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
  * its own permission check. Anything else is a plain 404, so a private
  * recipe's existence isn't revealed by its id.
  *
- * `?serves=8` (or `?scale=2`) opens it scaled and `?cook=1` opens it in cook
- * mode; see useRecipeScale and RecipeCookingView. `&entry=<planEntryId>`
+ * `?serves=8` (or `?scale=2`) opens it scaled, `?units=metric` in those units
+ * and `?cook=1` in cook mode; see useRecipeScale, RecipeUnits and
+ * RecipeCookingView. `&entry=<planEntryId>`
  * (from the Cook tab, for a planned meal) makes cook mode's closing "How was
  * it?" rate that meal on the plan; see rateableEntryId.
  */
@@ -202,6 +204,7 @@ export default async function RecipePage(props: {
           ingredients={splitIngredients(recipe.ingredients)}
           instructions={recipe.instructions}
           servings={recipe.servings}
+          ownUnits={unitsFor(session.user.id)}
           actions={<WeMadeItButton />}
         >
           {/* Notes come before the cooking: on a scraped recipe they hold the

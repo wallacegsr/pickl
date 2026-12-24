@@ -30,6 +30,7 @@ const MEAL_LABELS: Record<MealType, string> = {
 export default function ByMealView({
   days,
   showDayHeadings,
+  readLine,
   stapleOf,
   extras,
   onToggle,
@@ -39,6 +40,8 @@ export default function ByMealView({
 }: {
   days: DayInput[];
   showDayHeadings: boolean;
+  /** A recipe's line as this person reads it, in their units. Everything but the words on screen goes by the original. */
+  readLine: (text: string) => string;
   stapleOf: (text: string) => StapleLike | null;
   /**
    * What was added by hand. It belongs to a week, not a day, so it shows
@@ -84,6 +87,7 @@ export default function ByMealView({
         const rows: ReactNode[] = [];
         toBuy.forEach((ing, i) => {
           const key = lineRow(day.date, meal, ing.ingredientText);
+          const line = readLine(ing.ingredientText);
           const row = (
             <ShoppingRow
               key={key}
@@ -94,15 +98,15 @@ export default function ByMealView({
                 cross.pressed(key, input, checked);
                 onToggle(day.date, meal.mealType, meal.recipeId, ing.ingredientText, checked);
               }}
-              label={ing.ingredientText}
-              ariaLabel={ing.onHand ? `Mark ${ing.ingredientText} as need to buy` : `Mark ${ing.ingredientText} as on hand`}
+              label={line}
+              ariaLabel={ing.onHand ? `Mark ${line} as need to buy` : `Mark ${line} as on hand`}
               sub={showsOpen(key, ing.onHand) ? undefined : showDayHeadings ? `${nameDay(day)} · ${heading}` : heading}
               lingering={cross.isLingering(key)}
               arriving={cross.isArriving(key)}
               actions={
                 onAlwaysHave && (
                   <ShoppingItemMenu
-                    itemLabel={ing.ingredientText}
+                    itemLabel={line}
                     actions={[{ label: "Always have this", onSelect: () => onAlwaysHave(ing.ingredientText) }]}
                   />
                 )

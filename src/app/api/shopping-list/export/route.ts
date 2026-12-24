@@ -6,7 +6,8 @@ import { buildShoppingList, shoppingListSupport } from "@/lib/shoppingList";
 import { requestedRange, SHOPPING_DAYS, shownRange, weekRange, type ShoppingDays } from "@/lib/shoppingDates";
 import { listExtrasBetween } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
-import { buildCombinedList, daysWithoutStaples } from "@/lib/shoppingCombine";
+import { buildCombinedList, daysInUnits, daysWithoutStaples } from "@/lib/shoppingCombine";
+import { unitsFor } from "@/lib/unitPreference";
 import {
   buildCombinedCsv,
   buildCombinedText,
@@ -35,6 +36,8 @@ import {
  * and the file this route has always produced) or `combined`, by aisle.
  * Either way, lines a pantry staple covers are left out — they are not
  * things to buy.
+ *
+ * Amounts are in the units whoever is asking has chosen, as on their screen.
  *
  * The days are the panel's too: `from` and `to` when dates were picked,
  * otherwise `mode` — `today`, `next7`, or `week` for the week `week` is in.
@@ -86,12 +89,13 @@ export async function GET(req: NextRequest) {
   // they are what this trip to the shop is for.
   const extras = listExtrasBetween(resolved.context, range);
   const { staples, aisleCorrections } = shoppingListSupport(resolved.context.householdId);
+  const units = unitsFor(session.user.id);
   let body: string;
   if (viewParam === "combined") {
-    const list = buildCombinedList(days, extras, { staples, aisleCorrections });
+    const list = buildCombinedList(days, extras, { staples, aisleCorrections, units });
     body = formatParam === "csv" ? buildCombinedCsv(list) : buildCombinedText(list);
   } else {
-    const toBuy = daysWithoutStaples(days, staples);
+    const toBuy = daysInUnits(daysWithoutStaples(days, staples), units);
     body = formatParam === "csv" ? buildShoppingListCsv(toBuy, extras) : buildShoppingListText(toBuy, extras);
   }
   const mime = formatParam === "csv" ? "text/csv" : "text/plain";

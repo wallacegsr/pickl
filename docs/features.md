@@ -37,11 +37,12 @@ recipe for someone without an account.
 **Cook from it.** Each recipe has its own page: ingredients you can tick off,
 scaled to however many you're feeding, and the method as numbered steps where
 any time a step mentions ("20 minutes") is a button that starts a timer.
+**Units** shows any recipe in metric or imperial, oven temperatures and tin
+sizes included, and each person can choose which they always want.
 **Start cooking** shows one step at a time in large type and keeps the screen
-on; the **Cook** tab on a
-phone opens whatever is planned next. Afterwards, **We made it** records the
-cook with 1–5 stars and a note, and the plan shows each past meal's stars, or
-a star to rate it.
+on; the **Cook** tab on a phone opens whatever is planned next. Afterwards,
+**We made it** records the cook with 1–5 stars and a note, and the plan shows
+each past meal's stars, or a star to rate it.
 
 **Shop from it.** The ingredients your meals need as a checklist, plus
 anything else you add by hand, with text or CSV download — on the plan
@@ -53,7 +54,8 @@ shop. It works with no signal as well: a note says how old the list is, and
 what you tick or add is sent when the connection comes back. **By meal** keeps
 each recipe's lines apart; **Combined** adds up the same ingredient across
 recipes ("2 onions" and "1 onion, sliced" become "3 onions") and sorts the list
-by supermarket aisle, which you can correct per item. Things the household
+by supermarket aisle, which you can correct per item. Amounts are in your own
+units, so in metric a cup of flour adds to 500 g of it. Things the household
 always has, such as salt or olive oil, can be marked as staples so they stay
 off the list.
 

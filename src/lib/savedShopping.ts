@@ -1,5 +1,6 @@
 import { sameOwner, type ListOwner, type ShoppingChange, type ShoppingListData } from "@/lib/shoppingChanges";
 import { rangeLength, type DateRange } from "@/lib/shoppingDates";
+import type { UnitSystem } from "@/lib/unitSystem";
 
 /**
  * What this device keeps of the shopping list: a copy of the last lists
@@ -28,6 +29,8 @@ export interface SavedList {
   range: DateRange;
   /** Whether those are dates someone chose, rather than a week. */
   picked: boolean;
+  /** What its amounts were shown in. Absent from a copy an older Pickl made. */
+  units?: UnitSystem;
   /** Date.now() when the server last said this was the list. */
   asOf: number;
   data: ShoppingListData;

@@ -263,6 +263,23 @@ when a slot is about to be opened (`usePickerRecipes.ts`), so opening the plan
 or changing a meal sends the same amount with 100 recipes as with 3,000.
 
 
+## Metric and imperial
+
+Recipes are stored as they were written and converted on the way to the screen,
+so ticks, staples, aisles and the API all go by the recipe's own words.
+
+- `measures.ts` has the numbers: what converts to what, and how far to round.
+  `cupWeights.ts` has the grams in a cup of what bakers weigh.
+  `recipeAmounts.ts` finds the amounts, temperatures and sizes in a line or a
+  step and rewrites only those.
+- **Not sure means not changed.** A pint may be British or American, so it
+  stays a pint, and grams never become cups.
+- Amounts are converted before they're added up (`ingredientCombine.ts`), so
+  500 g of flour and a cup of it are one total. As written, they stay "500 g + 1
+  cup".
+- Each person's choice is `users.units`. A recipe's page can be in others for
+  one visit, as `?units=metric`, like its size (`?serves=`).
+
 ## Importing a collection
 
 A file is read in the browser and sent to `/api/recipes/import` in parts of
@@ -366,8 +383,10 @@ src/
                               shoppingDates.ts (which days a list covers),
                               shoppingChanges.ts + shoppingOutbox.ts + savedShopping.ts (changes
                               to a list, the queue that sends them, the device's own copy),
-                              ingredientParse.ts (quantity, unit and food from a line; scaling;
-                              combining), shoppingCombine.ts + aisles.ts (the Combined view),
+                              ingredientParse.ts (quantity, unit and food from a line),
+                              recipeAmounts.ts + measures.ts + cupWeights.ts (a recipe's text
+                              scaled and in someone's units), ingredientCombine.ts +
+                              shoppingCombine.ts + aisles.ts (adding up; the Combined view),
                               importRun.ts + importSources.ts + paprika.ts + zip.ts (importing a
                               file, in the browser), recipeImport.ts (and on the server),
                               cookLog.ts (cooks and ratings, the shake's rating weights),

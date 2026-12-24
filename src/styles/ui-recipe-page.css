@@ -239,6 +239,21 @@ a.pickl-recipe-source:hover {
   white-space: pre-wrap;
 }
 
+/* Ingredients beside the method once there is room for both, and never so
+   narrow that their controls don't fit on a line. */
+.pickl-recipe-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem 2.5rem;
+}
+
+@media (min-width: 992px) {
+  .pickl-recipe-columns {
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
+  }
+}
+
 /* A column's heading row: "Ingredients", "Method ... Start over, Keep screen on". */
 .pickl-recipe-colhead {
   display: flex;
@@ -338,6 +353,33 @@ a.pickl-recipe-source:hover {
   }
   .pickl-scaler .pickl-segmented > .btn {
     min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* "Units [Metric]", at the far end of the ingredients' heading row. */
+.pickl-recipe-ingredients > .pickl-recipe-colhead {
+  justify-content: space-between;
+}
+
+.pickl-units {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pickl-units .form-select {
+  width: auto;
+  border-color: transparent;
+  background-color: rgba(var(--bs-emphasis-color-rgb), 0.07);
+}
+
+.pickl-units .form-select:hover {
+  background-color: rgba(var(--bs-emphasis-color-rgb), 0.1);
+}
+
+@media (pointer: coarse) {
+  .pickl-units .form-select {
     min-height: 44px;
   }
 }

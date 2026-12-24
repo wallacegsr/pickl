@@ -1,23 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  combineIngredients,
-  foodKey,
-  formatQuantity,
-  parseIngredient,
-  parseNumber,
-  scaleIngredientLine,
-  singularize,
-} from "@/lib/ingredientParse";
+import { foodKey, formatQuantity, parseIngredient, parseNumber, singularize, unitLabel } from "@/lib/ingredientParse";
 
 /** What a line reads as, without the bookkeeping fields. */
 function read(line: string) {
   const { quantity, quantityMax, unit, food, foodKey: key } = parseIngredient(line);
   return { quantity, quantityMax, unit, food, key };
 }
-
-const labels = (...lines: string[]) =>
-  combineIngredients(lines.map((text) => ({ text, ref: null }))).map((item) => item.label);
 
 describe("parseNumber", () => {
   const cases: [string, number | null][] = [
@@ -26,9 +15,11 @@ describe("parseNumber", () => {
     ["1,5", 1.5],
     ["3/4", 0.75],
     ["1 1/2", 1.5],
+    ["1-1/2", 1.5],
     ["½", 0.5],
     ["1½", 1.5],
     ["1 ½", 1.5],
+    [".25", 0.25],
     ["1/0", null],
     ["", null],
     ["some", null],
@@ -82,6 +73,52 @@ describe("parseIngredient", () => {
     assert.deepEqual([quantity, unit, food], [1, "can", "coconut milk"]);
   });
 
+  it("takes one without brackets the same way", () => {
+    const { quantity, unit, food } = read("1 14-oz can coconut milk");
+    assert.deepEqual([quantity, unit, food], [1, "can", "coconut milk"]);
+  });
+
+  it("adds up an amount given in two parts", () => {
+    assert.deepEqual(read("2 lb 4 oz stewing beef"), {
+      quantity: 2.25,
+      quantityMax: null,
+      unit: "lb",
+      food: "stewing beef",
+      key: "stewing beef",
+    });
+    const { quantity, unit, key } = read("1 cup plus 2 tablespoons flour");
+    assert.deepEqual([quantity, unit, key], [1.125, "cup", "flour"]);
+  });
+
+  it("knows the same amount given twice", () => {
+    for (const line of ["200 g / 7 oz plain flour", "200g (7oz) plain flour", "200 g plain flour (about 7 ounces)"]) {
+      const { quantity, unit, key } = read(line);
+      assert.deepEqual([quantity, unit, key], [200, "g", "plain flour"], line);
+      assert.equal(parseIngredient(line).also.length, 1, line);
+    }
+  });
+
+  it("does not take another amount for the same one", () => {
+    // A different weight, the size of each, and what the brackets are really about.
+    for (const line of [
+      "1 lb beef (6 oz fat)",
+      "2 chicken breasts (about 150g each)",
+      "1 cup sugar, plus 1/4 cup (50 g) for the top",
+    ]) {
+      assert.deepEqual(parseIngredient(line).also, [], line);
+    }
+  });
+
+  it("reads past the marks a web page leaves", () => {
+    const { quantity, unit, key } = read("\u200b2 lbs. \u200b chicken thighs");
+    assert.deepEqual([quantity, unit, key], [2, "lb", "chicken thigh"]);
+  });
+
+  it("does not take a jar's size for an amount", () => {
+    const { quantity, unit } = read("2 quart size jars");
+    assert.deepEqual([quantity, unit], [2, null]);
+  });
+
   it("does not take a word that starts like a unit for one", () => {
     const { quantity, unit, food } = read("2 large eggs");
     assert.deepEqual([quantity, unit, food], [2, null, "large eggs"]);
@@ -104,58 +141,6 @@ describe("foodKey", () => {
   });
 });
 
-describe("scaleIngredientLine", () => {
-  const cases: [string, number, string][] = [
-    ["1 1/2 cups flour, sifted", 2, "3 cups flour, sifted"],
-    ["250g butter", 2, "500g butter"],
-    ["2 tablespoons oil", 0.5, "1 tablespoon oil"],
-    ["2 x 400g tins tomatoes", 1.5, "3 x 400g tins tomatoes"],
-    ["1 large onion, chopped", 2, "2 large onions, chopped"],
-    ["2 eggs", 0.5, "1 egg"],
-    ["1 tomato", 3, "3 tomatoes"],
-    ["Salt, to taste", 4, "Salt, to taste"],
-    ["Pinch of saffron", 4, "Pinch of saffron"],
-    ["2 eggs", 0, "2 eggs"],
-  ];
-  for (const [line, factor, expected] of cases) {
-    it(`${line} × ${factor}`, () => assert.equal(scaleIngredientLine(line, factor), expected));
-  }
-
-  it("leaves numbers later in the line as they are", () => {
-    assert.equal(scaleIngredientLine("2 chicken breasts (about 150g each)", 2), "4 chicken breasts (about 150g each)");
-  });
-});
-
-describe("combineIngredients", () => {
-  it("adds up the same food", () => {
-    assert.deepEqual(labels("2 onions", "1 onion"), ["3 onions"]);
-  });
-
-  it("converts between units that measure the same thing", () => {
-    assert.deepEqual(labels("500g flour", "1 kg flour"), ["1.5 kg flour"]);
-  });
-
-  it("keeps amounts it can't convert apart instead of guessing", () => {
-    assert.deepEqual(labels("500g flour", "1 cup flour"), ["500 g + 1 cup flour"]);
-  });
-
-  it("never turns pints into millilitres", () => {
-    assert.deepEqual(labels("1 pint milk", "500ml milk"), ["1 pint + 500 ml milk"]);
-  });
-
-  it("buys the top of a range", () => {
-    assert.deepEqual(labels("2-3 carrots"), ["3 carrots"]);
-  });
-
-  it("says when a line had no amount to add", () => {
-    assert.deepEqual(labels("200g parmesan", "Parmesan, to serve"), ["200 g parmesan, and more"]);
-  });
-
-  it("keeps different foods apart, in the order they came", () => {
-    assert.deepEqual(labels("1 red onion", "1 lemon", "2 red onions"), ["3 red onions", "1 lemon"]);
-  });
-});
-
 describe("formatQuantity", () => {
   it("writes fractions for cooking amounts and decimals for metric ones", () => {
     assert.equal(formatQuantity(1.5, "cup"), "1½");
@@ -163,5 +148,11 @@ describe("formatQuantity", () => {
     assert.equal(formatQuantity(1 / 3, "tsp"), "⅓");
     assert.equal(formatQuantity(237.4, "g"), "235");
     assert.equal(formatQuantity(12.4), "12");
+  });
+
+  it("only says cups for more than one, once rounded", () => {
+    assert.equal(unitLabel("cup", 1.03), "cup");
+    assert.equal(unitLabel("cup", 1.25), "cups");
+    assert.equal(unitLabel("g", 500), "g");
   });
 });

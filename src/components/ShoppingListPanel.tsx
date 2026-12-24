@@ -7,9 +7,12 @@ import { ClipboardCopy, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import type { MealType, Scope } from "@/db/schema";
 import type { AisleId } from "@/lib/aisles";
 import { parseIngredient } from "@/lib/ingredientParse";
+import { lineReader } from "@/lib/recipeAmounts";
 import type { StapleLike } from "@/lib/pantryStapleMatch";
+import type { UnitSystem } from "@/lib/unitSystem";
 import {
   buildCombinedList,
+  daysInUnits,
   daysWithoutStaples,
   stapleLineMatcher,
   type CombinedShoppingItem,
@@ -75,6 +78,7 @@ export default function ShoppingListPanel({
   today,
   scope,
   requestedUserId,
+  units,
   initialDays,
   initialExtras = [],
   initialStaples = [],
@@ -90,6 +94,8 @@ export default function ShoppingListPanel({
   today: string;
   scope: Scope;
   requestedUserId: string;
+  /** What the person looking reads amounts in, whoever's list it is. */
+  units: UnitSystem;
   initialDays: ShoppingListDayData[];
   /**
    * The week's extras, when the page has them to hand. Optional: the plan
@@ -141,6 +147,7 @@ export default function ShoppingListPanel({
     owner: { scope, userId: scope === "private" ? requestedUserId : "" },
     range: loaded,
     picked: range !== null,
+    units,
     initial: { days: initialDays, extras: initialExtras, staples: initialStaples, aisleCorrections: initialAisleCorrections },
     savedCopy,
   });
@@ -152,8 +159,12 @@ export default function ShoppingListPanel({
   const stapleOf = useMemo(() => stapleLineMatcher(staples), [staples]);
   // Both views need it: Combined for its aisles, By meal for the cupboard group.
   const combined = useMemo(
-    () => buildCombinedList(visibleDays, visibleExtras, { staples, aisleCorrections }),
-    [visibleDays, visibleExtras, staples, aisleCorrections]
+    () => buildCombinedList(visibleDays, visibleExtras, { staples, aisleCorrections, units }),
+    [visibleDays, visibleExtras, staples, aisleCorrections, units]
+  );
+  const readLine = useMemo(() => lineReader(units), [units]);
+  const converted = visibleDays.some((day) =>
+    day.meals.some((meal) => meal.ingredients.some((ing) => readLine(ing.ingredientText) !== ing.ingredientText))
   );
 
   function toggleIngredient(
@@ -296,7 +307,7 @@ export default function ShoppingListPanel({
       text = buildCombinedText(combined);
       html = buildCombinedHtml(combined);
     } else {
-      const toBuy = daysWithoutStaples(visibleDays, staples);
+      const toBuy = daysInUnits(daysWithoutStaples(visibleDays, staples), units);
       text = buildShoppingListText(toBuy, visibleExtras);
       html = buildShoppingListHtml(toBuy, visibleExtras);
     }
@@ -472,6 +483,7 @@ export default function ShoppingListPanel({
         <ByMealView
           days={visibleDays}
           showDayHeadings={!onlyToday}
+          readLine={readLine}
           stapleOf={stapleOf}
           extras={visibleExtras}
           onToggle={toggleIngredient}
@@ -479,6 +491,18 @@ export default function ShoppingListPanel({
           onRemoveExtra={removeExtra}
           onAlwaysHave={(text) => void addStaple(stapleNameFor(text))}
         />
+      )}
+
+      {converted && (
+        <p className="pickl-shop-units">
+          Recipes&rsquo; amounts are converted to {units} and rounded.
+          {!savedCopy && (
+            <>
+              {" "}
+              <Link href="/preferences?section=appearance">Change</Link>
+            </>
+          )}
+        </p>
       )}
 
       <CupboardGroup

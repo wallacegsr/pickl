@@ -141,6 +141,7 @@ function SavedShoppingList({ saved, asked, today }: { saved: Saved; asked: Asked
           today={today}
           scope={owner.scope}
           requestedUserId={owner.userId}
+          units={copy.units ?? "original"}
           initialDays={copy.data.days}
           initialExtras={copy.data.extras}
           initialStaples={copy.data.staples}

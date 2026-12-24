@@ -38,8 +38,9 @@ and a button that decides dinner when nobody can.
   decides tonight, favoring what your household rated well.
 - **Keeps the recipes.** Import from a link, or bring a whole collection from
   Paprika. Add photos, tags and nutrition, and search thousands quickly.
-- **Helps you cook.** Scale the servings, tap a time in a step to start a
-  timer, or cook one step at a time in large type.
+- **Helps you cook.** Scale the servings, switch between metric and imperial,
+  tap a time in a step to start a timer, or cook one step at a time in large
+  type.
 - **Writes the shopping list.** The week's ingredients, added up across
   recipes and sorted by aisle. Everyone sees each other's ticks, and it works
   with no signal.

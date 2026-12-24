@@ -230,6 +230,9 @@ export const users = sqliteTable("users", {
   showPlanNutrition: integer("show_plan_nutrition", { mode: "boolean" })
     .notNull()
     .default(true),
+  // The units this person reads recipes and shopping lists in: "original" (as
+  // each recipe has them), "metric" or "imperial" (src/lib/unitSystem.ts).
+  units: text("units").notNull().default("original"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),

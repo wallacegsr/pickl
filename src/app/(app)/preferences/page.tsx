@@ -17,6 +17,7 @@ import ApiTokensPanel from "@/components/ApiTokensPanel";
 import { householdAllowsApi, listApiTokens } from "@/lib/apiTokens";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import { recoveryCodesLeft, twoFactorOn } from "@/lib/twoFactor";
+import { unitsFor } from "@/lib/unitPreference";
 
 export const metadata = { title: "Preferences" };
 
@@ -116,6 +117,7 @@ export default async function PreferencesPage(
               <AppearanceSettingsPanel
                 userId={user.id}
                 savedPreference={user.themePreference}
+                savedUnits={unitsFor(user.id)}
                 savedShowNutrition={user.showPlanNutrition}
                 savedChips={parsePickerChips(user.pickerChips)}
                 defaultChips={defaultChips}

@@ -150,6 +150,12 @@
   font-size: 1rem;
 }
 
+.pickl-shop-units {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
 /* --- Rows ------------------------------------------------------------- */
 .pickl-shop-list {
   list-style: none;

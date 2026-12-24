@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { foodKey } from "@/lib/ingredientParse";
-import { buildCombinedList, type DayInput, type ExtraInput } from "@/lib/shoppingCombine";
+import { buildCombinedList, daysInUnits, type DayInput, type ExtraInput } from "@/lib/shoppingCombine";
 
 type Line = string | [text: string, onHand: boolean];
 
@@ -89,7 +89,26 @@ describe("buildCombinedList", () => {
     assert.equal(moved.aisleOf("tomato"), "produce");
   });
 
+  it("has recipes' amounts in the reader's units, and a hand-added one as typed", () => {
+    const week = [meal("2026-03-02", "Pie", ["1 lb potatoes", "2 cups flour"])];
+    const { items } = toBuy(week, [extra("2 pounds plums")], { staples: [], units: "metric" });
+    assert.deepEqual(items.map((i) => i.label).sort(), ["2 lb plums", "240 g flour", "450 g potatoes"]);
+    // What is ticked is still the line as the recipe has it.
+    assert.deepEqual(items.map((i) => i.sources[0]!.text).sort(), ["1 lb potatoes", "2 cups flour", "2 pounds plums"]);
+  });
+
   it("is empty for a week with nothing planned", () => {
     assert.deepEqual(buildCombinedList([], [], { staples: [] }), { groups: [], cupboard: [] });
+  });
+});
+
+describe("daysInUnits", () => {
+  it("changes the words of each line and nothing else", () => {
+    const [day] = daysInUnits([meal("2026-03-02", "Pie", [["1 lb potatoes", true], "2 eggs"])], "metric");
+    assert.deepEqual(day!.meals[0]!.ingredients, [
+      { ingredientText: "450 g potatoes", onHand: true },
+      { ingredientText: "2 eggs", onHand: false },
+    ]);
+    assert.deepEqual([day!.date, day!.meals[0]!.recipeId], ["2026-03-02", "Pie"]);
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { MealType } from "@/db/schema";
 import { splitIngredients } from "@/lib/ingredients";
 import { MEAL_ORDER, isMealOver } from "@/lib/mealTimes";
+import { ingredientLine } from "@/lib/recipeAmounts";
 import type { PlanDayData } from "@/components/PlanView";
 import RecipeThumb from "@/components/recipes/RecipeThumb";
 import { usePlanContext } from "../PlanContext";
@@ -91,7 +92,7 @@ export function whenLabel(date: string, today: string, meal: MealType, dayOfWeek
  * about a recent meal (CookNudge).
  */
 export default function RecipeQuickLookWidget() {
-  const { days, today, plannedRecipes, scope, requestedUserId } = usePlanContext();
+  const { days, today, plannedRecipes, units, scope, requestedUserId } = usePlanContext();
 
   // The clock is read after mount, not during render: the server's time and
   // timezone are not the viewer's, and rendering with them would disagree
@@ -168,7 +169,7 @@ export default function RecipeQuickLookWidget() {
           {recipe ? (
             <ul className="small mb-0 mt-2 ps-3">
               {splitIngredients(recipe.ingredients).map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>{ingredientLine(line, { units })}</li>
               ))}
             </ul>
           ) : (

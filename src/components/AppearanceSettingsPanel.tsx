@@ -20,6 +20,7 @@ import {
   type Palette,
 } from "@/lib/palette";
 import { apiFetch, errorFrom } from "@/lib/apiFetch";
+import { UNIT_SYSTEM_LABELS, UNIT_SYSTEMS, type UnitSystem } from "@/lib/unitSystem";
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   { value: "light", label: "Light", hint: "Always use the light theme." },
@@ -31,9 +32,16 @@ const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   },
 ];
 
+const UNIT_HINTS: Record<UnitSystem, string> = {
+  original: "Whatever each recipe uses.",
+  metric: "Grams, millilitres and °C. Cups of flour, sugar and other baking basics become grams.",
+  imperial: "Ounces, pounds, US cups and °F.",
+};
+
 export default function AppearanceSettingsPanel({
   userId,
   savedPreference,
+  savedUnits,
   savedShowNutrition,
   savedChips,
   defaultChips,
@@ -41,6 +49,7 @@ export default function AppearanceSettingsPanel({
 }: {
   userId: string;
   savedPreference: string;
+  savedUnits: UnitSystem;
   savedShowNutrition: boolean;
   /** This person's own chip tags; empty means they have not chosen. */
   savedChips: string[];
@@ -118,6 +127,22 @@ export default function AppearanceSettingsPanel({
   }
 
   const router = useRouter();
+
+  const [units, setUnits] = useState(savedUnits);
+  const [unitsError, setUnitsError] = useState<string | null>(null);
+
+  async function chooseUnits(next: UnitSystem) {
+    setUnits(next);
+    setUnitsError(null);
+    const res = await apiFetch("/api/preferences/units", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ units: next }),
+    });
+    if (res.ok) return router.refresh();
+    setUnits(units);
+    setUnitsError(await errorFrom(res, "Couldn't save that."));
+  }
 
   const [showNutrition, setShowNutrition] = useState(savedShowNutrition);
   const [nutritionError, setNutritionError] = useState<string | null>(null);
@@ -247,6 +272,38 @@ export default function AppearanceSettingsPanel({
             />
           ))}
         </Form>
+        <hr className="my-4" />
+
+        <h3 className="h6 mb-1">Measurements</h3>
+        <p className="text-muted small mb-2">
+          What you see amounts in, on recipes and shopping lists. The recipes
+          themselves stay as they were written.
+        </p>
+        <Form>
+          {UNIT_SYSTEMS.map((system) => (
+            <Form.Check
+              key={system}
+              type="radio"
+              name="units"
+              id={`units-${system}`}
+              className="mb-2"
+              checked={units === system}
+              onChange={() => void chooseUnits(system)}
+              label={
+                <>
+                  {UNIT_SYSTEM_LABELS[system]}
+                  <span className="d-block text-muted small">{UNIT_HINTS[system]}</span>
+                </>
+              }
+            />
+          ))}
+        </Form>
+        {unitsError && (
+          <p className="text-danger small mt-1 mb-0" role="alert">
+            {unitsError}
+          </p>
+        )}
+
         <hr className="my-4" />
 
         <h3 className="h6 mb-1">Nutrition on the plan</h3>

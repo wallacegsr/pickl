@@ -5,6 +5,7 @@ import type { MealType, Scope } from "@/db/schema";
 import type { PlanDayData, PlannedRecipeData } from "@/components/PlanView";
 import type { PlannedRecipeDetail } from "@/lib/planRecipes";
 import type { ShoppingListDayData } from "@/lib/shoppingChanges";
+import type { UnitSystem } from "@/lib/unitSystem";
 
 /**
  * One of the viewer's own external calendar events, as returned by
@@ -64,6 +65,8 @@ export interface PlanContextValue {
    * calendar can no longer plan (gone private since) has no entry.
    */
   plannedRecipes: Record<string, PlannedRecipeDetail>;
+  /** What the viewer reads amounts in, whoever's plan it is. */
+  units: UnitSystem;
   /**
    * Starts fetching the slot picker's recipes, if they aren't here yet. The
    * grid calls it when a pointer or the keyboard reaches it.

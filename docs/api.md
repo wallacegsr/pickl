@@ -208,6 +208,9 @@ none. Each `url` is the photo below.
 can be `null`, and `nutrition` itself is `null` when the recipe gives none.
 The recipe list doesn't include it.
 
+Amounts in `ingredients` and `steps` are as the recipe has them, here and in
+the shopping list, whichever units the token's owner sees in the app.
+
 ### `GET /api/v1/recipes/{id}/images/{imageId}`
 
 The photo itself, as JPEG, PNG or WebP, with the token in the header like any

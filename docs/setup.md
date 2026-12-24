@@ -72,11 +72,11 @@ and `src/lib/planContext.ts`.
 
 Each person's **User Settings** cover their name, sign-in email (confirmed
 from the new address), password, calendar connections, light or dark mode, one
-of six colour schemes, whether the plan shows nutrition, and which tags the
-meal picker offers. Changing the password signs out every other device. A
-forgotten password is reset from the sign-in page by an emailed link that
-works once, for an hour, and signs out every device when used. Without SMTP
-that link is only written to the server log.
+of six colour schemes, metric or imperial, whether the plan shows nutrition,
+and which tags the meal picker offers. Changing the password signs out every
+other device. A forgotten password is reset from the sign-in page by an emailed
+link that works once, for an hour, and signs out every device when used.
+Without SMTP that link is only written to the server log.
 
 **Two-factor sign-in** is under Preferences → Password & security. Scan the
 code with an authenticator app and save the ten recovery codes it gives you:

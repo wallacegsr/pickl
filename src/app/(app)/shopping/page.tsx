@@ -6,6 +6,7 @@ import { resolvePlanContext } from "@/lib/planContext";
 import { buildShoppingList, shoppingListSupport } from "@/lib/shoppingList";
 import { loadedRange, requestedRange } from "@/lib/shoppingDates";
 import { listExtrasBetween } from "@/lib/shoppingExtras";
+import { unitsFor } from "@/lib/unitPreference";
 import { viewerToday } from "@/lib/viewerToday";
 import { requestedWeek } from "@/lib/dates";
 import { planHref } from "@/lib/planLinks";
@@ -112,6 +113,7 @@ export default async function ShoppingPage(
         today={today}
         scope={scope}
         requestedUserId={searchParams.userId || session.user.id}
+        units={unitsFor(session.user.id)}
         initialDays={days}
         initialExtras={listExtrasBetween(resolved.context, loaded)}
         initialStaples={staples}

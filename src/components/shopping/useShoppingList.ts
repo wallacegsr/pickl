@@ -11,6 +11,7 @@ import {
   type ShoppingListDayData,
 } from "@/lib/shoppingChanges";
 import type { DateRange } from "@/lib/shoppingDates";
+import type { UnitSystem } from "@/lib/unitSystem";
 import {
   changesSince,
   makeChanges,
@@ -84,6 +85,7 @@ export function useShoppingList({
   owner: { scope, userId },
   range: { from, to },
   picked,
+  units,
   initial,
   savedCopy,
 }: {
@@ -91,6 +93,8 @@ export function useShoppingList({
   range: DateRange;
   /** Whether those are dates someone chose, rather than a week. */
   picked: boolean;
+  /** Kept with the copy for when there is no server to say. */
+  units: UnitSystem;
   initial: ShoppingListData;
   /** Set when `initial` is this device's copy rather than the server's page. */
   savedCopy?: { range: DateRange; asOf: number };
@@ -170,7 +174,7 @@ export function useShoppingList({
       savedAt = Date.now();
       // Only what the server has said yes to: the rest is kept in the queue.
       const saved = changesSince(changes.filter((c) => c.savedAt !== undefined), owner, covers);
-      saveList(account, { owner, range, picked, asOf, data: applyChanges(data, saved) });
+      saveList(account, { owner, range, picked, units, asOf, data: applyChanges(data, saved) });
     }
 
     function later(ms: number) {
@@ -262,7 +266,7 @@ export function useShoppingList({
       window.removeEventListener("offline", look);
       window.removeEventListener("pageshow", look);
     };
-  }, [from, to, picked, scope, userId]);
+  }, [from, to, picked, units, scope, userId]);
 
   useEffect(() => {
     if (stale > 0) askNow.current();

@@ -52,6 +52,18 @@ changes with it — the two must never disagree about what is running.
   - "1,115+ kcal" means at least that much: something planned has no nutrition,
     or is a note such as "Eating out". A day with no figures shows nothing.
   - Anyone can turn it off for themselves under Preferences → Appearance.
+- **Metric or imperial.** **Units**, beside a recipe's ingredients, shows any
+  recipe in grams and °C, or in ounces, cups and °F: the ingredients, and the
+  oven temperatures, amounts and tin sizes in its method.
+  - Cups of flour, sugar, butter and other baking basics become grams, and cups
+    of anything you pour become millilitres. Other cups stay, with the
+    millilitres beside them: "2 cups (480 ml) spinach".
+  - Amounts are rounded the way cookbooks print them, so a pound is 450 g and
+    350°F is 180°C. Where a recipe gives its own figure, that's the one used.
+  - Choose your units for every recipe under Preferences → Appearance. The
+    shopping list follows, and adds up cups of flour from one recipe with grams
+    from another.
+  - Recipes stay as they were written, for editing, exports and the API.
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for
@@ -97,6 +109,8 @@ changes with it — the two must never disagree about what is running.
   heading, and stays off the shopping list.
 - The shopping list and calendar events write dates the way you do ("Dec 27"),
   like the plan.
+- A total on the shopping list is in cups when there's a cup measure for it:
+  "½ cup olive oil", not "8 tbsp".
 
 ### Fixed
 
@@ -118,6 +132,13 @@ changes with it — the two must never disagree about what is running.
 - Two recipes from the same page, such as a cake and its icing, both come in
   from a file. The second was skipped.
 - Pasted times such as "1 1/2 hours" and "30 min to 1 hour" are read correctly.
+- **Scaling a recipe changes the whole amount.** "½ cup (1 stick) butter"
+  doubled left the 1 stick, "1 cup plus 2 tbsp" the 2 tbsp, and "1-1/2 cups"
+  was read as 1. The shopping list's totals had the same mistakes.
+- Doubling "1 bay leaf" or "1 large head of lettuce" gives "2 bay leaves" and
+  "2 large heads of lettuce".
+- A recipe's page no longer scrolls sideways in a narrower window, and its
+  ingredients have more room there.
 - Sheets on a phone sit on the bottom edge of the screen. There was a gap
   under them, and a short one hung from the top.
 - Outside Docker, a failed database update stops Pickl with the reason in its
