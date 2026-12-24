@@ -11,6 +11,8 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-23
+
 ### Fixed
 
 - On a device set to reduce motion, the lines of **Meals over time** on Past
@@ -18,6 +20,14 @@ changes with it — the two must never disagree about what is running.
 - When Google ends a calendar connection, Pickl now says it needs
   reconnecting, on the plan and under Preferences → Calendars, where a button
   does it. It used to show only an error.
+
+### Security
+
+- **Next.js 16.4.6 → 16.5.2**, fixing eight published advisories, and
+  **nodemailer 10.6.1 → 10.6.7**, fixing four. Pickl wasn't exposed to them:
+  it doesn't use the affected parts of Next.js, sends no attachments, and
+  refuses malformed addresses.
+- chart.js, google-auth-library and lucide-react are updated too.
 
 ## [2.11.0] - 2026-12-23
 
@@ -1190,7 +1200,8 @@ Initial public release: the container image published to
 - Light and dark themes.
 - Docker deployment, with the image published to GHCR.
 
-[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.11.0...HEAD
+[Unreleased]: https://github.com/wallacegsr/pickl/compare/v2.11.1...HEAD
+[2.11.1]: https://github.com/wallacegsr/pickl/compare/v2.11.0...v2.11.1
 [2.11.0]: https://github.com/wallacegsr/pickl/compare/v2.10.6...v2.11.0
 [2.10.6]: https://github.com/wallacegsr/pickl/compare/v2.10.5...v2.10.6
 [2.10.5]: https://github.com/wallacegsr/pickl/compare/v2.10.4...v2.10.5

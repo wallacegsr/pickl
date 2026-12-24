@@ -1,0 +1,4 @@
+- Charts show the right numbers when your phone is set to remove animations.
+- If Google ends a calendar connection, Pickl asks you to reconnect it.
+
+Both need Pickl 2.11.1 on your server.
