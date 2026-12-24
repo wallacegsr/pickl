@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Modal } from "react-bootstrap";
 import { ChevronLeft, ChevronRight, List, X } from "lucide-react";
 import { CookTimerTray, StepText } from "./CookTimers";
 import type { CookTimers } from "./useCookTimers";
 import { useCookLog } from "./CookLog";
+import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { isIngredientHeading } from "@/lib/ingredients";
 import type { UnitSystem } from "@/lib/unitSystem";
 
@@ -27,14 +28,6 @@ import type { UnitSystem } from "@/lib/unitSystem";
  * for a meal opened from the plan, which rates that planned meal (see
  * CookLogProvider). Finish just leaves; nothing is recorded unless asked.
  */
-
-const subscribeMotion = (onChange: () => void) => {
-  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const motionOnServer = () => false;
 
 /** How far a finger must travel sideways, in px, to count as a swipe. */
 const SWIPE_MIN = 60;
@@ -71,7 +64,7 @@ export default function CookMode({
   timers: CookTimers;
   wakeLockActive: boolean;
 }) {
-  const reducedMotion = useSyncExternalStore(subscribeMotion, prefersReducedMotion, motionOnServer);
+  const reducedMotion = useReducedMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const cookLog = useCookLog();

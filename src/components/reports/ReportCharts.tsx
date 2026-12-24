@@ -15,7 +15,8 @@ import {
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { getSundayOfWeek, toDateString } from "@/lib/dates";
-import { useChartTheme, usePrefersReducedMotion } from "./chartTheme";
+import { useReducedMotion } from "@/components/ui/useReducedMotion";
+import { useChartTheme } from "./chartTheme";
 
 /**
  * Structural props, naming only the fields each chart reads, rather than
@@ -129,7 +130,7 @@ const TOP_N = 10;
  */
 export function MealTypeChart({ rows }: { rows: MealTypeDatum[] }) {
   const theme = useChartTheme();
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = useReducedMotion();
 
   const counts = useMemo(() => {
     const tally = new Map<string, number>();
@@ -219,7 +220,7 @@ export function MealTypeChart({ rows }: { rows: MealTypeDatum[] }) {
  */
 export function MealsOverTimeChart({ rows }: { rows: MealOverTimeDatum[] }) {
   const theme = useChartTheme();
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = useReducedMotion();
 
   const { buckets, weekly } = useMemo(() => bucketByTime(rows), [rows]);
 
@@ -326,7 +327,7 @@ export function MealsOverTimeChart({ rows }: { rows: MealOverTimeDatum[] }) {
  */
 export function RecipeFrequencyChart({ rows }: { rows: FrequencyDatum[] }) {
   const theme = useChartTheme();
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = useReducedMotion();
 
   const top = useMemo(() => {
     const sorted = [...rows].sort((a, b) => b.count - a.count);

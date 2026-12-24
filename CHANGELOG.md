@@ -11,6 +11,11 @@ changes with it — the two must never disagree about what is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a device set to reduce motion, the lines of **Meals over time** on Past
+  Preserves stopped partway up, so they read lower than the real numbers.
+
 ## [2.11.0] - 2026-12-23
 
 ### Added

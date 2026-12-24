@@ -128,16 +128,3 @@ export function useChartTheme(): ChartTheme {
 
   return theme;
 }
-
-/** Honours the OS reduced-motion setting for chart entry animations. */
-export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const read = () => setReduced(media.matches);
-    read();
-    media.addEventListener("change", read);
-    return () => media.removeEventListener("change", read);
-  }, []);
-  return reduced;
-}
