@@ -1,0 +1,8 @@
+- Plan any week ahead, and shop for the next 7 days or any dates you pick.
+- Shop together: everyone's ticks show on the list within seconds.
+- Recipes in metric or imperial.
+- Each day's calories on the plan.
+- Two-factor sign-in.
+- Changing server clears what the old one stored on the phone.
+
+All but the last need Pickl 2.11.0 on your server.
