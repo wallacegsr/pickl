@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { shoppingListStatus, type MealType, type Scope } from "@/db/schema";
+import { recipes, shoppingListStatus, type MealType, type Scope } from "@/db/schema";
 import { getDaysBetween } from "@/lib/dates";
 import { getPlanDays, MEAL_TYPE_LIST, ownerKey } from "@/lib/plan";
 import { splitIngredients } from "@/lib/ingredients";
@@ -10,7 +10,8 @@ import { listStaples, type PantryStapleView } from "@/lib/pantryStaples";
 import type { PlanContext } from "@/lib/planContext";
 import { ensureRecurringThrough } from "@/lib/recurring";
 import { weekRange, type DateRange } from "@/lib/shoppingDates";
-import { setExtraOnHand } from "@/lib/shoppingExtras";
+import type { ChangeResult, ShoppingChange } from "@/lib/shoppingChanges";
+import { addExtra, deleteExtra, extraSince, setExtraOnHand } from "@/lib/shoppingExtras";
 
 export interface IngredientLine {
   ingredientText: string;
@@ -160,10 +161,21 @@ export interface SetOnHandInput {
   ingredientText: string;
   onHand: boolean;
   actingUserId: string;
+  /** When it was ticked, if that was before now. */
+  at?: Date;
 }
 
-/** The single write path for shopping_list_status: upserts by (scope, userId, date, mealType, recipeId, ingredientText). */
-export function setOnHand(input: SetOnHandInput) {
+/**
+ * The single write path for shopping_list_status: upserts by (scope, userId,
+ * date, mealType, recipeId, ingredientText).
+ *
+ * The last change made wins, which with a phone that had no signal is not
+ * always the last to arrive. So a row keeps when it was ticked rather than
+ * when that was heard, and a tick older than the row's leaves it alone.
+ * Returns whether it was written.
+ */
+export function setOnHand(input: SetOnHandInput): boolean {
+  const at = input.at ?? new Date();
   const owner = ownerKey(input.scope, input.userId);
 
   const existing = db
@@ -183,10 +195,11 @@ export function setOnHand(input: SetOnHandInput) {
     .get();
 
   if (existing) {
+    if (existing.updatedAt > at) return false;
     db.update(shoppingListStatus)
       .set({
         onHand: input.onHand,
-        updatedAt: new Date(),
+        updatedAt: at,
         updatedByUserId: input.actingUserId,
       })
       .where(eq(shoppingListStatus.id, existing.id))
@@ -203,60 +216,75 @@ export function setOnHand(input: SetOnHandInput) {
         recipeId: input.recipeId,
         ingredientText: input.ingredientText,
         onHand: input.onHand,
+        updatedAt: at,
         updatedByUserId: input.actingUserId,
       })
       .run();
   }
 
-  return { onHand: input.onHand };
+  return true;
 }
 
-/** One ingredient line, by the same identity setOnHand writes under. */
-export interface OnHandLine {
-  date: string;
-  mealType: MealType;
-  recipeId: string;
-  ingredientText: string;
-}
+/** A change as it reaches the server, with how long ago the person made it. */
+export type TimedShoppingChange = ShoppingChange & { ageMs: number };
 
 /**
- * Ticks (or unticks) many lines and extras at once: what ticking one item of
- * the Combined view does, since "3 onions" is two recipes' lines and maybe
- * something added by hand.
+ * Makes changes to one calendar's list, oldest first, and says what became of
+ * each. The only way the browser changes a list.
  *
- * One transaction, so the item never ends half-ticked — two of its three
- * lines saved and the third not — if something fails partway. Each line is
- * written by setOnHand, the single write path, so a combined tick leaves
- * exactly the rows the By meal view would have.
+ * A change can be hours old, from a phone that had no signal, and can arrive
+ * twice, when the answer to the first was lost. So each is safe to repeat, and
+ * gives way to anything done to the same item since. The age is the
+ * browser's own arithmetic between two readings of its own clock, so a phone
+ * set to the wrong time still gets it right.
  *
- * An extra that is no longer on this calendar (removed on another phone a
- * moment ago) is skipped rather than failing the rest: there is nothing left
- * to tick. The counts say what was written.
+ * One transaction, so ticking "3 onions" on the Combined view, which is two
+ * recipes' lines and maybe something added by hand, never ends half saved. A
+ * change that can't be made is answered rather than thrown, so one bad one
+ * doesn't take an afternoon's others with it.
  */
-export function setOnHandMany(
+export function applyShoppingChanges(
   context: PlanContext,
-  lines: OnHandLine[],
-  extraIds: string[],
-  onHand: boolean,
-  actingUserId: string
-): { lines: number; extras: number } {
-  return db.transaction(() => {
-    for (const line of lines) {
-      setOnHand({
-        householdId: context.householdId,
-        scope: context.scope,
-        userId: context.userId,
-        ...line,
-        onHand,
-        actingUserId,
-      });
+  changes: readonly TimedShoppingChange[],
+  actingUserId: string,
+  now: Date = new Date()
+): ChangeResult[] {
+  const known = new Map<string, boolean>();
+  const recipeExists = (id: string) => {
+    let exists = known.get(id);
+    if (exists === undefined) {
+      exists = Boolean(
+        db
+          .select({ id: recipes.id })
+          .from(recipes)
+          .where(and(eq(recipes.id, id), eq(recipes.householdId, context.householdId)))
+          .get()
+      );
+      known.set(id, exists);
     }
-    let extras = 0;
-    for (const id of new Set(extraIds)) {
-      if (setExtraOnHand(context, id, onHand)) extras++;
+    return exists;
+  };
+
+  const apply = (change: TimedShoppingChange): ChangeResult => {
+    const at = new Date(now.getTime() - change.ageMs);
+    if (change.kind === "line") {
+      if (!recipeExists(change.recipeId)) return { status: "gone" };
+      const { date, mealType, recipeId, ingredientText, onHand } = change;
+      const written = setOnHand({ ...context, date, mealType, recipeId, ingredientText, onHand, actingUserId, at });
+      return { status: written ? "saved" : "later" };
     }
-    return { lines: lines.length, extras };
-  });
+    if (change.kind === "add") {
+      const added = addExtra(context, change.week, change.text, actingUserId, { id: change.id, at });
+      return added.ok ? { status: "saved" } : { status: "refused", error: added.error };
+    }
+    const since = extraSince(context, change.id, at);
+    if (since !== "same") return { status: since };
+    if (change.kind === "remove") deleteExtra(context, change.id);
+    else setExtraOnHand(context, change.id, change.onHand, at);
+    return { status: "saved" };
+  };
+
+  return db.transaction(() => changes.map(apply));
 }
 
 /**

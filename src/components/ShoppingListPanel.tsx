@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button, ButtonGroup, Card, Form, ToggleButton } from "react-bootstrap";
 import { ClipboardCopy, FileSpreadsheet, FileText, Plus } from "lucide-react";
@@ -26,13 +26,22 @@ import AisleSheet from "@/components/shopping/AisleSheet";
 import ByMealView from "@/components/shopping/ByMealView";
 import CombinedView from "@/components/shopping/CombinedView";
 import CupboardGroup from "@/components/shopping/CupboardGroup";
+import ListStatus from "@/components/shopping/ListStatus";
 import PantryStaplesManager from "@/components/shopping/PantryStaplesManager";
+import { useShoppingList } from "@/components/shopping/useShoppingList";
 import { useShoppingDays, useShoppingView } from "@/components/shopping/useShoppingView";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 // Global, but only this panel (and what it renders) uses it; imported here so
 // the shopping list's look travels with the shopping list.
 import "@/styles/ui-shopping.css";
 import { apiFetch, errorFrom } from "@/lib/apiFetch";
+import { newId } from "@/lib/newId";
+import {
+  MAX_EXTRA_LENGTH,
+  type ShoppingChange,
+  type ShoppingExtraData,
+  type ShoppingListDayData,
+} from "@/lib/shoppingChanges";
 import { showToast } from "@/lib/toast";
 import { weeksFromNow } from "@/lib/planLinks";
 import {
@@ -44,58 +53,12 @@ import {
   type ShoppingDays,
 } from "@/lib/shoppingDates";
 
-export interface ShoppingListIngredientData {
-  ingredientText: string;
-  onHand: boolean;
-}
-
-export interface ShoppingListMealData {
-  mealType: MealType;
-  recipeId: string;
-  recipeName: string;
-  ingredients: ShoppingListIngredientData[];
-}
-
-export interface ShoppingListDayData {
-  date: string;
-  dayOfWeek: string;
-  meals: ShoppingListMealData[];
-}
-
-/** Something added to a week's list by hand — or by Home Assistant. */
-export interface ShoppingExtraData {
-  id: string;
-  text: string;
-  onHand: boolean;
-  /** The Sunday of the week it was added to. */
-  week: string;
-}
-
 /** What the Export menu calls the days it takes. */
 const DAYS_NAMES: Record<ShoppingDays, string> = {
   today: "Today",
   next7: "The next 7 days",
   week: "This week",
 };
-
-/** A line's identity, as shopping_list_status keys it. */
-function lineId(date: string, mealType: string, recipeId: string, ingredientText: string) {
-  return `${date}|${mealType}|${recipeId}|${ingredientText}`;
-}
-
-/** Sets the on-hand state of the named lines, leaving every other line as it is. */
-function applyLineStates(list: ShoppingListDayData[], states: Map<string, boolean>): ShoppingListDayData[] {
-  return list.map((day) => ({
-    ...day,
-    meals: day.meals.map((meal) => ({
-      ...meal,
-      ingredients: meal.ingredients.map((ing) => {
-        const next = states.get(lineId(day.date, meal.mealType, meal.recipeId, ing.ingredientText));
-        return next === undefined ? ing : { ...ing, onHand: next };
-      }),
-    })),
-  }));
-}
 
 /**
  * What "Always have this" calls the staple: the food as the line wrote it,
@@ -116,6 +79,7 @@ export default function ShoppingListPanel({
   initialExtras = [],
   initialStaples = [],
   initialAisleCorrections = {},
+  savedCopy,
   showStaplesManager = false,
   bare = false,
 }: {
@@ -129,13 +93,15 @@ export default function ShoppingListPanel({
   initialDays: ShoppingListDayData[];
   /**
    * The week's extras, when the page has them to hand. Optional: the plan
-   * dashboard's widget leaves it out and the fetch below fills them in.
+   * dashboard's widget leaves it out and the panel's first look fills them in.
    */
   initialExtras?: ShoppingExtraData[];
   /** The household's pantry staples, when the page has them; else fetched like extras. */
   initialStaples?: StapleLike[];
   /** The household's aisle corrections (foodKey → aisle id); else fetched. */
   initialAisleCorrections?: Record<string, string>;
+  /** Set on the offline page, where the list is this device's own copy: the days it has, and from when. */
+  savedCopy?: { range: DateRange; asOf: number };
   /**
    * Show the "Always in the cupboard" manager under the list. The Shopping
    * page does; the dashboard widget, which has less room, links there.
@@ -150,12 +116,7 @@ export default function ShoppingListPanel({
    */
   bare?: boolean;
 }) {
-  const [days, setDays] = useState<ShoppingListDayData[]>(initialDays);
-  const [extras, setExtras] = useState<ShoppingExtraData[]>(initialExtras);
-  const [staples, setStaples] = useState<StapleLike[]>(initialStaples);
-  const [aisleCorrections, setAisleCorrections] = useState<Record<string, string>>(initialAisleCorrections);
   const [newExtra, setNewExtra] = useState("");
-  const [adding, setAdding] = useState(false);
   const [chosenDays, setChosenDays] = useShoppingDays();
   // "Today" and the rest are only choices in the week that has today in it.
   const isThisWeek = !range && weeksFromNow(week, today) === 0;
@@ -170,64 +131,19 @@ export default function ShoppingListPanel({
   const [aisleBusy, setAisleBusy] = useState(false);
   const ids = useId();
 
-  // Re-sync from the server whenever it hands us a new list — both when the
-  // identity of "what plan we're viewing" changes (Household <-> Private, a
-  // different user's plan, a different week) and after a plan write.
-  //
-  // Depending on `initialDays` rather than only on those three is what keeps
-  // this panel live: shaking the jar or editing a slot ends in a
-  // `router.refresh()` in PlanView, which re-runs the server component and
-  // rebuilds this list from the same `getWeekPlan` data the grid above uses.
-  // Without it the list sat stale until a manual reload. `initialDays` is a
-  // prop reference, so this only fires when the server actually re-rendered —
-  // local state changes here (ticking an ingredient) don't retrigger it, and
-  // it adds no fetch of its own. Adjusted during render, so the old list never
-  // paints after the new one has arrived.
-  const listKey = `${loaded.from}|${loaded.to}|${scope}|${requestedUserId}`;
-  const [synced, setSynced] = useState({ initialDays, listKey });
-  if (synced.initialDays !== initialDays || synced.listKey !== listKey) {
-    // Items added by hand belong to one week of one plan. The fetch below
-    // brings the right ones; until then, none beats another week's.
-    if (synced.listKey !== listKey) setExtras(initialExtras);
-    setSynced({ initialDays, listKey });
-    setDays(initialDays);
-  }
-
-  // And once more from the API on arrival. Next's client router can hand back
-  // a cached render of a page visited earlier, whose ticks are from then — so
-  // ticking something on /plan and returning to /shopping showed the old
-  // state. The server's ticks are the truth; ask for them.
-  useEffect(() => {
-    let cancelled = false;
-    const params = new URLSearchParams({ from: loaded.from, to: loaded.to, scope });
-    if (scope === "private") params.set("userId", requestedUserId);
-    fetch(`/api/shopping-list?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            days?: ShoppingListDayData[];
-            extras?: ShoppingExtraData[];
-            staples?: StapleLike[];
-            aisleCorrections?: Record<string, string>;
-          } | null
-        ) => {
-          if (cancelled) return;
-          if (data?.days) setDays(data.days);
-          // Extras can change from outside this page — Home Assistant adding
-          // milk — so they come from here too, not only from the server render.
-          if (data?.extras) setExtras(data.extras);
-          // Household-wide, and changed from any list: someone else's
-          // "Always have this" should reach this one too.
-          if (data?.staples) setStaples(data.staples);
-          if (data?.aisleCorrections) setAisleCorrections(data.aisleCorrections);
-        }
-      )
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [scope, requestedUserId, loaded.from, loaded.to]);
+  const {
+    data: { days, extras, staples, aisleCorrections },
+    range: has,
+    change,
+    patch,
+    ...status
+  } = useShoppingList({
+    owner: { scope, userId: scope === "private" ? requestedUserId : "" },
+    range: loaded,
+    picked: range !== null,
+    initial: { days: initialDays, extras: initialExtras, staples: initialStaples, aisleCorrections: initialAisleCorrections },
+    savedCopy,
+  });
 
   const { from, to } = shown;
   const visibleDays = useMemo(() => days.filter((d) => d.date >= from && d.date <= to), [days, from, to]);
@@ -240,159 +156,38 @@ export default function ShoppingListPanel({
     [visibleDays, visibleExtras, staples, aisleCorrections]
   );
 
-  function setLineStates(states: Map<string, boolean>) {
-    setDays((prev) => applyLineStates(prev, states));
-  }
-
-  function setExtraStates(states: Map<string, boolean>) {
-    setExtras((prev) => prev.map((x) => (states.has(x.id) ? { ...x, onHand: states.get(x.id)! } : x)));
-  }
-
-  /**
-   * Flips one ingredient line, identified by slot AND recipe.
-   *
-   * The recipe is part of the identity, not decoration: a dinner can hold a
-   * main and a dessert, and two recipes sharing an ingredient would otherwise
-   * tick each other off — on screen here, and in the database, which keys the
-   * row the same way.
-   */
-  async function toggleIngredient(
+  function toggleIngredient(
     date: string,
     mealType: MealType,
     recipeId: string,
     ingredientText: string,
-    nextOnHand: boolean
+    onHand: boolean
   ) {
-    const id = lineId(date, mealType, recipeId, ingredientText);
-    // Optimistic update.
-    setLineStates(new Map([[id, nextOnHand]]));
-
-    const res = await apiFetch("/api/shopping-list", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date,
-        mealType,
-        recipeId,
-        ingredientText,
-        onHand: nextOnHand,
-        scope,
-        userId: scope === "private" ? requestedUserId : undefined,
-      }),
-    });
-
-    if (!res.ok) {
-      // Revert on failure.
-      setLineStates(new Map([[id, !nextOnHand]]));
-      showToast("error", await errorFrom(res, "Could not update this item."));
-    }
+    change([{ kind: "line", date, mealType, recipeId, ingredientText, onHand }]);
   }
 
-  /**
-   * Ticks a combined item: every line and extra under it, in one request and
-   * one transaction. On failure each goes back to what it was — not to the
-   * opposite, since some may already have been ticked on their own.
-   */
-  async function toggleCombined(item: CombinedShoppingItem, nextOnHand: boolean) {
-    const lines = new Map<string, boolean>();
-    const extraStates = new Map<string, boolean>();
-    const body = {
-      lines: [] as { date: string; mealType: MealType; recipeId: string; ingredientText: string }[],
-      extraIds: [] as string[],
-    };
-    for (const s of item.sources) {
-      if (s.kind === "extra") {
-        extraStates.set(s.id, s.onHand);
-        body.extraIds.push(s.id);
-      } else {
-        lines.set(lineId(s.date, s.mealType, s.recipeId, s.text), s.onHand);
-        body.lines.push({ date: s.date, mealType: s.mealType, recipeId: s.recipeId, ingredientText: s.text });
-      }
-    }
-    setLineStates(new Map([...lines.keys()].map((k) => [k, nextOnHand])));
-    setExtraStates(new Map([...extraStates.keys()].map((k) => [k, nextOnHand])));
-
-    const res = await apiFetch("/api/shopping-list/bulk", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...body,
-        onHand: nextOnHand,
-        scope,
-        userId: scope === "private" ? requestedUserId : undefined,
-      }),
-    });
-    if (!res.ok) {
-      setLineStates(lines);
-      setExtraStates(extraStates);
-      showToast("error", await errorFrom(res, "Could not update this item."));
-    }
+  /** Ticks a combined item: every line and extra under it, sent together. */
+  function toggleCombined(item: CombinedShoppingItem, onHand: boolean) {
+    change(
+      item.sources.map(
+        (s): ShoppingChange =>
+          s.kind === "extra"
+            ? { kind: "extra", id: s.id, onHand }
+            : { kind: "line", date: s.date, mealType: s.mealType, recipeId: s.recipeId, ingredientText: s.text, onHand }
+      )
+    );
   }
 
-  /** `?scope=&userId=` naming this list's calendar, for the extras routes. */
-  function calendarQuery() {
-    const params = new URLSearchParams({ scope });
-    if (scope === "private") params.set("userId", requestedUserId);
-    return params.toString();
-  }
-
-  // Which list is on screen, for an answer that arrives after it has changed.
-  const currentList = useRef(listKey);
-  useEffect(() => {
-    currentList.current = listKey;
-  }, [listKey]);
-
-  async function addExtraItem(e: React.FormEvent) {
+  function addExtraItem(e: React.FormEvent) {
     e.preventDefault();
-    const text = newExtra.trim();
+    const text = newExtra.replace(/\s+/g, " ").trim();
     if (!text) return;
-    setAdding(true);
-    const res = await apiFetch("/api/shopping-list/extras", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        week: dayToAddTo(shown, today),
-        text,
-        scope,
-        userId: scope === "private" ? requestedUserId : undefined,
-      }),
-    });
-    setAdding(false);
-    const added = res.ok ? ((await res.json().catch(() => null)) as ShoppingExtraData | null) : null;
-    if (!added) {
-      // What was typed stays in the box, ready to be sent again.
-      showToast("error", await errorFrom(res, "Could not add that."));
-      return;
-    }
-    if (currentList.current === listKey) setExtras((prev) => [...prev, added]);
+    change([{ kind: "add", id: newId(), week: dayToAddTo(shown, today), text }]);
     setNewExtra("");
   }
 
-  async function toggleExtra(id: string, onHand: boolean) {
-    const flip = (value: boolean) =>
-      setExtras((prev) => prev.map((x) => (x.id === id ? { ...x, onHand: value } : x)));
-    flip(onHand);
-    const res = await apiFetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ onHand }),
-    });
-    if (!res.ok) {
-      flip(!onHand);
-      showToast("error", await errorFrom(res, "Could not update this item."));
-    }
-  }
-
-  async function removeExtra(id: string) {
-    const res = await apiFetch(`/api/shopping-list/extras/${encodeURIComponent(id)}?${calendarQuery()}`, {
-      method: "DELETE",
-    });
-    if (!res.ok && res.status !== 404) {
-      showToast("error", await errorFrom(res, "Could not remove this item."));
-      return;
-    }
-    setExtras((prev) => prev.filter((x) => x.id !== id));
-  }
+  const toggleExtra = (id: string, onHand: boolean) => change([{ kind: "extra", id, onHand }]);
+  const removeExtra = (id: string) => change([{ kind: "remove", id }]);
 
   async function removeStaple(staple: StapleLike) {
     setStapleBusy(true);
@@ -402,7 +197,7 @@ export default function ShoppingListPanel({
       showToast("error", await errorFrom(res, "Could not remove that."));
       return;
     }
-    setStaples((prev) => prev.filter((s) => s.id !== staple.id));
+    patch((list) => ({ ...list, staples: list.staples.filter((s) => s.id !== staple.id) }));
   }
 
   /**
@@ -423,7 +218,9 @@ export default function ShoppingListPanel({
       showToast("error", await errorFrom(res, "Could not add that."));
       return false;
     }
-    setStaples((prev) => (prev.some((s) => s.id === staple.id) ? prev : [...prev, staple]));
+    patch((list) =>
+      list.staples.some((s) => s.id === staple.id) ? list : { ...list, staples: [...list.staples, staple] }
+    );
     if (res.status === 201) {
       // "Eggs is" reads wrong and so does "olive oil are"; a colon needs neither.
       showToast(
@@ -459,11 +256,11 @@ export default function ShoppingListPanel({
       showToast("error", await errorFrom(res, "Could not move that."));
       return;
     }
-    setAisleCorrections((prev) => {
-      const next = { ...prev };
+    patch((list) => {
+      const next = { ...list.aisleCorrections };
       if (aisle === null) delete next[item.foodKey];
       else next[item.foodKey] = aisle;
-      return next;
+      return { ...list, aisleCorrections: next };
     });
     setAisleTarget(null);
   }
@@ -521,6 +318,8 @@ export default function ShoppingListPanel({
     setTimeout(() => setCopyStatus("idle"), 2500);
   }
 
+  // Copying is done here, but a download is made by the server.
+  const away = status.link !== "ok";
   const nothingToExport =
     view === "combined" ? combined.groups.length === 0 : visibleDays.length === 0 && visibleExtras.length === 0;
 
@@ -595,7 +394,7 @@ export default function ShoppingListPanel({
             as="button"
             type="button"
             onClick={() => handleDownload("txt")}
-            disabled={nothingToExport}
+            disabled={nothingToExport || away}
           >
             <FileText size={16} aria-hidden="true" />
             Download text (.txt)
@@ -604,7 +403,7 @@ export default function ShoppingListPanel({
             as="button"
             type="button"
             onClick={() => handleDownload("csv")}
-            disabled={nothingToExport}
+            disabled={nothingToExport || away}
           >
             <FileSpreadsheet size={16} aria-hidden="true" />
             Download CSV (.csv)
@@ -635,10 +434,10 @@ export default function ShoppingListPanel({
             onChange={(e) => setNewExtra(e.target.value)}
             placeholder="Add something — milk, bin bags…"
             aria-label="Add an item to the list"
-            maxLength={200}
+            maxLength={MAX_EXTRA_LENGTH}
             enterKeyHint="done"
           />
-          <Button type="submit" size="sm" variant="outline-primary" disabled={adding || !newExtra.trim()}>
+          <Button type="submit" size="sm" variant="outline-primary" disabled={!newExtra.trim()}>
             Add
           </Button>
         </Form>
@@ -716,6 +515,8 @@ export default function ShoppingListPanel({
           onReset={() => void moveAisle(aisleTarget, null)}
         />
       )}
+
+      <ListStatus {...status} endsEarly={has.to < shown.to ? has.to : null} />
     </div>
   );
 

@@ -1,18 +1,35 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requestedWeek } from "@/lib/dates";
 import { viewerToday } from "@/lib/viewerToday";
-import { shoppingListStatusSchema } from "@/lib/validators";
-import { buildShoppingList, setOnHand, shoppingListSupport } from "@/lib/shoppingList";
+import { buildShoppingList, shoppingListSupport } from "@/lib/shoppingList";
 import { requestedRange, weekRange } from "@/lib/shoppingDates";
 import { listExtrasBetween } from "@/lib/shoppingExtras";
 import { resolvePlanContext } from "@/lib/planContext";
-import { suspensionError } from "@/lib/households";
 
-/** The list for `?from=&to=`, or else for the week `?week=` is in. */
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/**
+ * The list for `?from=&to=`, or else for the week `?week=` is in.
+ *
+ * A list on screen asks for this every few seconds, which is how a tick on one
+ * phone reaches another. `?have=` is the version it was last given; if nothing
+ * has changed since, the answer is an empty 204. The version is made from the
+ * list itself rather than counted up by whatever writes to it, so everything
+ * that can change a list is covered: a tick, the plan, an edited recipe,
+ * something Home Assistant added.
+ *
+ * `?account=` is who the page asking was opened by. If someone else has signed
+ * in since, from another tab, that page has no business showing their list.
+ */
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const account = req.nextUrl.searchParams.get("account");
+  if (account && account !== session.user.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -34,7 +51,7 @@ export async function GET(req: NextRequest) {
     resolved.context.userId
   );
 
-  return NextResponse.json({
+  const list = {
     ...range,
     scope: resolved.context.scope,
     userId: resolved.context.userId || null,
@@ -44,56 +61,10 @@ export async function GET(req: NextRequest) {
     // out itself (src/lib/shoppingCombine.ts): household-wide, so the same
     // for every calendar's list.
     ...shoppingListSupport(resolved.context.householdId),
-  });
-}
-
-/**
- * Toggles on-hand status for one ingredient line. Checking items off a
- * shopping list is a personal-use checklist, not a plan edit, so this only
- * requires read access to the calendar (matching plan_entries' private-scope
- * access rules), not shared-calendar edit permission.
- */
-export async function PUT(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  };
+  const version = createHash("sha256").update(JSON.stringify(list)).digest("base64url").slice(0, 22);
+  if (req.nextUrl.searchParams.get("have") === version) {
+    return new NextResponse(null, { status: 204, headers: NO_STORE });
   }
-
-  const body = await req.json().catch(() => null);
-  const parsed = shoppingListStatusSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid input" },
-      { status: 400 }
-    );
-  }
-
-  const { date, mealType, recipeId, ingredientText, onHand, scope, userId } = parsed.data;
-
-  const resolved = resolvePlanContext(session.user, scope, userId, "read");
-  if (!resolved.ok) {
-    return NextResponse.json({ error: resolved.error }, { status: resolved.status });
-  }
-
-  // This route resolves with mode "read" on purpose — ticking an item off is
-  // a personal checklist, not a plan edit — so the suspension check that
-  // resolvePlanContext does for writes has to be repeated here.
-  const suspended = suspensionError(resolved.context.householdId);
-  if (suspended) {
-    return NextResponse.json({ error: suspended.error }, { status: suspended.status });
-  }
-
-  const updated = setOnHand({
-    householdId: resolved.context.householdId,
-    scope: resolved.context.scope,
-    userId: resolved.context.userId,
-    date,
-    mealType,
-    recipeId,
-    ingredientText,
-    onHand,
-    actingUserId: session.user.id,
-  });
-
-  return NextResponse.json(updated);
+  return NextResponse.json({ ...list, version }, { headers: NO_STORE });
 }

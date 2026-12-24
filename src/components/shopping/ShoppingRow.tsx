@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
  */
 export default function ShoppingRow({
   id,
+  rowKey,
   checked,
   onChange,
   disabled,
@@ -25,6 +26,8 @@ export default function ShoppingRow({
   detail,
 }: {
   id: string;
+  /** The row's key in useCrossOff, which finds a focused row by it. */
+  rowKey?: string;
   checked: boolean;
   onChange?: (checked: boolean, input: HTMLInputElement) => void;
   disabled?: boolean;
@@ -50,6 +53,7 @@ export default function ShoppingRow({
         <input
           type="checkbox"
           id={id}
+          data-row={rowKey}
           className="form-check-input pickl-shop-check"
           checked={checked}
           disabled={disabled}

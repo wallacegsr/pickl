@@ -44,7 +44,10 @@ a star to rate it.
 anything else you add by hand, with text or CSV download — on the plan
 dashboard and on its own screen. Show it for today, the next 7 days or the
 week, or on the Shopping page tap the dates and choose any others, up to 31
-days. Ticked items move down to a Crossed off section. **By meal** keeps
+days. Ticked items move down to a Crossed off section. Everyone looking at the
+list sees each other's ticks within a few seconds, so two people can split a
+shop. It works with no signal as well: a note says how old the list is, and
+what you tick or add is sent when the connection comes back. **By meal** keeps
 each recipe's lines apart; **Combined** adds up the same ingredient across
 recipes ("2 onions" and "1 onion, sliced" become "3 onions") and sorts the list
 by supermarket aisle, which you can correct per item. Things the household

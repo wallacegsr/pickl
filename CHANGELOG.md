@@ -27,6 +27,17 @@ changes with it — the two must never disagree about what is running.
     and the arrows then step by as many days as you chose.
   - Copying and downloading take the same days. On a list longer than a week,
     Combined says which Monday it means ("Mon 28").
+- **Shopping together.** What one person ticks, adds or removes shows on
+  everyone else's list within a few seconds, so two people can split a shop.
+- **Shopping with no signal.** The list keeps working when Pickl can't be
+  reached, and opens from cold too. A note says how old the list is. Changes
+  are kept on the device and sent when the connection is back; if two people
+  changed the same item, the later change wins.
+  - Opening it from cold needs HTTPS, and needs the list to have been opened on
+    that device before. Over plain `http://`, a list that is already open
+    carries on.
+  - The device keeps a copy of the lists it has shown, and nothing else.
+    Signing out deletes it, and so does someone else signing in.
 - **Two-factor sign-in**, under Preferences → Password & security: a code from
   any authenticator app after your password, and ten recovery codes for a lost
   phone. If someone loses both, whoever runs the server can turn it off for
@@ -72,9 +83,15 @@ changes with it — the two must never disagree about what is running.
   guesses from anywhere used to block the right password for 15 minutes.
   Guesses are now counted by who is making them, too.
 - **A lost connection no longer looks like success, or freezes the page.** A
-  shopping tick that wasn't saved goes back and says so, a slot that fails to
-  save can be closed or tried again, and errors from a shake show on screen.
+  shopping tick that couldn't be saved is kept and sent later, a slot that
+  fails to save can be closed or tried again, and errors from a shake show on
+  screen.
 - A shake or a slot change saves completely or not at all.
+- Adding a photo to a recipe works when Pickl is opened over plain `http://`.
+- Signing out with no connection says that it couldn't, and the No connection
+  page opens the page you wanted by itself once Pickl can be reached.
+- Changing server in the Android app clears what the old server's pages had
+  stored on the phone, as well as signing out.
 - Sheets on a phone sit on the bottom edge of the screen. There was a gap
   under them, and a short one hung from the top.
 - Outside Docker, a failed database update stops Pickl with the reason in its

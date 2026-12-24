@@ -16,6 +16,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
@@ -469,6 +470,9 @@ class MainActivity : AppCompatActivity() {
                 // cookie for a host the user is walking away from is careless.
                 CookieManager.getInstance().removeAllCookies(null)
                 CookieManager.getInstance().flush()
+                // And the shopping list the old server's pages kept on this
+                // phone for shopping without a signal.
+                WebStorage.getInstance().deleteAllData()
                 binding.webView.clearHistory()
                 ServerStore.clear(this)
                 startActivity(

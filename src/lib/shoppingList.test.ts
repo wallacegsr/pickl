@@ -1,5 +1,6 @@
 import { makeHousehold, makeRecipe } from "@/test/database";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { it } from "node:test";
 import { getWeekDays } from "@/lib/dates";
 import { householdToday } from "@/lib/householdTime";
@@ -8,7 +9,7 @@ import { shiftDate, weekdayOfDate } from "@/lib/planSlots";
 import { createRule, HORIZON_DAYS } from "@/lib/recurring";
 import { shownRange } from "@/lib/shoppingDates";
 import { addExtra, listExtras, listExtrasBetween } from "@/lib/shoppingExtras";
-import { buildShoppingList, buildShoppingListWeek, setOnHand, setOnHandMany } from "@/lib/shoppingList";
+import { applyShoppingChanges, buildShoppingList, buildShoppingListWeek, setOnHand } from "@/lib/shoppingList";
 
 async function weekWithTwoRecipes() {
   const home = await makeHousehold();
@@ -57,16 +58,84 @@ it("ticks one recipe's line without ticking the same words in another", async ()
   assert.deepEqual(ticked(), []);
 });
 
+const MINUTE = 60_000;
+
 it("ticks a combined item's lines together, skipping an extra that is gone", async () => {
   const { home, curry, pie, date, context, ticked } = await weekWithTwoRecipes();
   const lines = [curry, pie].map((recipeId) => ({
-    date,
-    mealType: "dinner" as const,
-    recipeId,
-    ingredientText: "2 onions",
+    kind: "line" as const, date, mealType: "dinner" as const, recipeId, ingredientText: "2 onions", onHand: true, ageMs: 0,
   }));
-  assert.deepEqual(setOnHandMany(context, lines, ["no-such-extra"], true, home.userId), { lines: 2, extras: 0 });
+  const gone = { kind: "extra" as const, id: randomUUID(), onHand: true, ageMs: 0 };
+  assert.deepEqual(
+    applyShoppingChanges(context, [...lines, gone], home.userId).map((r) => r.status),
+    ["saved", "saved", "gone"]
+  );
   assert.deepEqual(ticked(), ["Curry: 2 onions", "Onion pie: 2 onions"]);
+});
+
+it("lets the last change made win, not the last to arrive", async () => {
+  const { home, curry, date, context, ticked } = await weekWithTwoRecipes();
+  const now = new Date();
+  const send = (onHand: boolean, minutesAgo: number) =>
+    applyShoppingChanges(
+      context,
+      [{ kind: "line", date, mealType: "dinner", recipeId: curry, ingredientText: "2 onions", onHand, ageMs: minutesAgo * MINUTE }],
+      home.userId,
+      now
+    )[0]!.status;
+  assert.equal(send(false, 5), "saved");
+  // Ticked in the shop before that, on a phone only now back in signal.
+  assert.equal(send(true, 10), "later");
+  assert.deepEqual(ticked(), []);
+  assert.equal(send(true, 1), "saved");
+  // The same one again, its first answer having been lost.
+  assert.equal(send(true, 1), "saved");
+  assert.deepEqual(ticked(), ["Curry: 2 onions"]);
+  // Changed your mind a moment after ticking: both arrive together, late.
+  assert.equal(send(false, 0.5), "saved");
+  assert.deepEqual(ticked(), []);
+});
+
+it("adds something once however often it is sent, and only to its own list", async () => {
+  const { home, today, context } = await weekWithTwoRecipes();
+  const milk = { kind: "add" as const, id: randomUUID(), week: today, text: "milk", ageMs: 10 * MINUTE };
+  const status = (...changes: Parameters<typeof applyShoppingChanges>[1]) =>
+    applyShoppingChanges(context, changes, home.userId).map((r) => r.status);
+  assert.deepEqual(status(milk, { kind: "extra", id: milk.id, onHand: true, ageMs: 5 * MINUTE }), ["saved", "saved"]);
+  assert.deepEqual(status(milk), ["saved"]);
+  assert.deepEqual(listExtras(context, today).map((x) => [x.id, x.text, x.onHand]), [[milk.id, "milk", true]]);
+
+  const other = await makeHousehold();
+  const theirs = { householdId: other.householdId, scope: "shared" as const, userId: other.userId };
+  assert.deepEqual(applyShoppingChanges(theirs, [milk], other.userId), [{ status: "refused", error: "Could not add that." }]);
+  assert.deepEqual(applyShoppingChanges(theirs, [{ kind: "remove", id: milk.id, ageMs: 0 }], other.userId), [{ status: "gone" }]);
+
+  // Unticked since: still wanted, so an older removal doesn't take it away.
+  assert.deepEqual(status({ kind: "extra", id: milk.id, onHand: false, ageMs: 0 }), ["saved"]);
+  assert.deepEqual(status({ kind: "remove", id: milk.id, ageMs: 3 * MINUTE }), ["later"]);
+  assert.deepEqual(status({ kind: "remove", id: milk.id, ageMs: 0 }), ["saved"]);
+  assert.deepEqual(listExtras(context, today), []);
+});
+
+it("carries on past a change that can't be made", async () => {
+  const { home, curry, today, date, context, ticked } = await weekWithTwoRecipes();
+  const other = await makeHousehold();
+  const notOurs = await makeRecipe(other, "Theirs", { ingredients: "1 lemon" });
+  for (let i = 0; i < 200; i++) assert.ok(addExtra(context, today, `item ${i}`, home.userId).ok);
+  const line = { kind: "line" as const, date, mealType: "dinner" as const, onHand: true, ageMs: 0 };
+  assert.deepEqual(
+    applyShoppingChanges(
+      context,
+      [
+        { kind: "add", id: randomUUID(), week: today, text: "one too many", ageMs: 0 },
+        { ...line, recipeId: notOurs, ingredientText: "1 lemon" },
+        { ...line, recipeId: curry, ingredientText: "2 onions" },
+      ],
+      home.userId
+    ),
+    [{ status: "refused", error: "This week's list is full." }, { status: "gone" }, { status: "saved" }]
+  );
+  assert.deepEqual(ticked(), ["Curry: 2 onions"]);
 });
 
 it("keeps one household's list out of another's", async () => {

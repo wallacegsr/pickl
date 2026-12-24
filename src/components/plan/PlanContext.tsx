@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { MealType, Scope } from "@/db/schema";
 import type { PlanDayData, PlannedRecipeData } from "@/components/PlanView";
 import type { PlannedRecipeDetail } from "@/lib/planRecipes";
-import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
+import type { ShoppingListDayData } from "@/lib/shoppingChanges";
 
 /**
  * One of the viewer's own external calendar events, as returned by

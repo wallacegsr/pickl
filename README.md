@@ -41,7 +41,8 @@ and a button that decides dinner when nobody can.
 - **Helps you cook.** Scale the servings, tap a time in a step to start a
   timer, or cook one step at a time in large type.
 - **Writes the shopping list.** The week's ingredients, added up across
-  recipes and sorted by aisle.
+  recipes and sorted by aisle. Everyone sees each other's ticks, and it works
+  with no signal.
 - **Connects.** Meals go to Google Calendar or CalDAV, your own events show
   beside the plan, and Home Assistant or an AI assistant can ask what's for
   dinner.

@@ -3,6 +3,7 @@
 import { useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
 import { Camera, ImagePlus, Star, X } from "lucide-react";
+import { newId } from "@/lib/newId";
 import { preparePhoto, recipePhotoUrl } from "@/lib/photoPrepare";
 
 /**
@@ -71,7 +72,7 @@ export default function RecipePhotoEditor({
         const prepared = await preparePhoto(file);
         added.push({
           kind: "new",
-          key: crypto.randomUUID(),
+          key: newId(),
           blob: prepared.blob,
           previewUrl: URL.createObjectURL(prepared.blob),
           width: prepared.width,

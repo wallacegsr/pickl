@@ -41,7 +41,7 @@ function shortSummary(sources: readonly ShoppingSource[]): string {
  * back to it when unticked.
  *
  * A row's tick is every line under it: it shows ticked only when all of them
- * are, and ticking it ticks them all (src/app/api/shopping-list/bulk). The
+ * are, and ticking it ticks them all, together (see applyShoppingChanges). The
  * chevron opens what it is for and the lines as the recipes wrote them, which
  * is also where an extra added by hand can be removed.
  */
@@ -57,11 +57,11 @@ export default function CombinedView({
   onMoveAisle: (item: CombinedShoppingItem) => void;
   /** Absent when staples can't be added from here. */
   onAlwaysHave?: (item: CombinedShoppingItem) => void;
-  onRemoveExtra: (id: string, text: string) => void;
+  onRemoveExtra: (id: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const baseId = useId();
-  const cross = useCrossOff();
+  const cross = useCrossOff(new Map(list.groups.flatMap((g) => g.items.map((item) => [item.key, item.onHand] as const))));
 
   function toggleOpen(key: string) {
     setOpen((prev) => {
@@ -97,10 +97,10 @@ export default function CombinedView({
       <ShoppingRow
         key={item.key}
         id={id}
+        rowKey={item.key}
         checked={item.onHand}
         onChange={(checked, input) => {
-          if (checked) cross.tick(item.key, input);
-          else cross.untick(item.key, input);
+          cross.pressed(item.key, input, checked);
           onToggle(item, checked);
         }}
         label={item.label}
@@ -136,7 +136,7 @@ export default function CombinedView({
                       <button
                         type="button"
                         className="pickl-shop-iconbtn pickl-shop-iconbtn-sm"
-                        onClick={() => onRemoveExtra(s.id, s.text)}
+                        onClick={() => onRemoveExtra(s.id)}
                         aria-label={`Remove ${s.text}`}
                         title="Remove"
                       >

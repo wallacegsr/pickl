@@ -11,6 +11,10 @@ import ShoppingItemMenu from "./ShoppingItemMenu";
 import ShoppingRow from "./ShoppingRow";
 import { useCrossOff } from "./useCrossOff";
 
+const lineRow = (date: string, meal: { mealType: MealType; recipeId: string }, text: string) =>
+  `${date}|${meal.mealType}|${meal.recipeId}|${text}`;
+const extraRow = (id: string) => `extra|${id}`;
+
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
   lunch: "Lunch",
@@ -49,7 +53,18 @@ export default function ByMealView({
   onAlwaysHave?: (ingredientText: string) => void;
 }) {
   const baseId = useId();
-  const cross = useCrossOff();
+  const cross = useCrossOff(
+    new Map([
+      ...days.flatMap((day) =>
+        day.meals.flatMap((meal) =>
+          meal.ingredients
+            .filter((ing) => !stapleOf(ing.ingredientText))
+            .map((ing) => [lineRow(day.date, meal, ing.ingredientText), ing.onHand] as const)
+        )
+      ),
+      ...extras.map((extra) => [extraRow(extra.id), extra.onHand] as const),
+    ])
+  );
   const nameDay = dayNamer(days);
   const showsOpen = (key: string, onHand: boolean) => !onHand || cross.isLingering(key);
 
@@ -68,15 +83,15 @@ export default function ByMealView({
         const heading = `${MEAL_LABELS[meal.mealType]} — ${meal.recipeName}`;
         const rows: ReactNode[] = [];
         toBuy.forEach((ing, i) => {
-          const key = `${day.date}|${meal.mealType}|${meal.recipeId}|${ing.ingredientText}`;
+          const key = lineRow(day.date, meal, ing.ingredientText);
           const row = (
             <ShoppingRow
               key={key}
               id={`${baseId}-${d}-${m}-${i}`}
+              rowKey={key}
               checked={ing.onHand}
               onChange={(checked, input) => {
-                if (checked) cross.tick(key, input);
-                else cross.untick(key, input);
+                cross.pressed(key, input, checked);
                 onToggle(day.date, meal.mealType, meal.recipeId, ing.ingredientText, checked);
               }}
               label={ing.ingredientText}
@@ -122,15 +137,15 @@ export default function ByMealView({
 
   const extraRows: ReactNode[] = [];
   extras.forEach((extra, i) => {
-    const key = `extra|${extra.id}`;
+    const key = extraRow(extra.id);
     const row = (
       <ShoppingRow
         key={key}
         id={`${baseId}-x${i}`}
+        rowKey={key}
         checked={extra.onHand}
         onChange={(checked, input) => {
-          if (checked) cross.tick(key, input);
-          else cross.untick(key, input);
+          cross.pressed(key, input, checked);
           onToggleExtra(extra.id, checked);
         }}
         label={extra.text}

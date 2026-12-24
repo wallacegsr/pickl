@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Modal, Nav } from "react-bootstrap";
 import type { MealType, Scope } from "@/db/schema";
 import { minAnimationElapsed } from "@/lib/shakeMotion";
-import type { ShoppingListDayData } from "@/components/ShoppingListPanel";
+import type { ShoppingListDayData } from "@/lib/shoppingChanges";
 import PlanDashboard, { DASHBOARD_MENU_SLOT_ID } from "@/components/plan/PlanDashboard";
 import { RepeatIcon } from "@/components/nav/icons";
 import SlotPicker, { type SlotPickerChips } from "@/components/plan/SlotPicker";

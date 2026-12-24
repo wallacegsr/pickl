@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import Providers from "@/components/Providers";
 import AppShell from "@/components/nav/AppShell";
+import ShoppingKeeper from "@/components/ShoppingKeeper";
 import ThemeSync from "@/components/ThemeSync";
 import TimeZoneSync from "@/components/TimeZoneSync";
 import Toasts from "@/components/ui/Toasts";
@@ -35,6 +36,7 @@ export default async function AppLayout({
           the sidebar reads it. */}
       <TimeZoneSync />
       <ThemeSync userId={session.user.id} savedPreference={themePreference} />
+      <ShoppingKeeper userId={session.user.id} />
       <AppShell>{children}</AppShell>
       <Toasts />
     </Providers>

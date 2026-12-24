@@ -20,7 +20,7 @@ import type { ToolResult } from "@/lib/assistant/tools";
  *    accept before milk is on the list is milk nobody buys.
  *
  * The same rules a person has: adding to a list needs only that you can see
- * it (src/app/api/shopping-list/extras), a suspended household is frozen, and
+ * it (src/app/api/shopping-list/changes), a suspended household is frozen, and
  * the household's API access switch is checked on every call by
  * authenticateApiToken before any tool runs. Recorded in the audit log as the
  * token's owner, with the token named in `notes`, as suggestions are.

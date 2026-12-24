@@ -70,6 +70,45 @@ What's added by hand is stored with a week, not a day. It shows on any list
 that touches its week, and goes under today's week when today is on the list,
 otherwise the week of its first day.
 
+### Shopping together, and with no signal
+
+**Live, by asking.** A list on screen asks `GET /api/shopping-list` every 3
+seconds whether it has changed (`useShoppingList.ts`), every 15 once nothing has
+happened for 5 minutes, and never while the page is hidden. It sends the
+`version` it has, a hash of the whole answer, and an unchanged list gets an
+empty 204. Hashing the answer means a change counts whoever made it: another
+person, an API token, an assistant, an edited recipe. It asks, rather than
+holding a connection open, because reverse proxies buffer or cut those, and a
+phone losing its signal wouldn't notice.
+
+**One queue for every change.** Ticks, adds and removes go through
+`shoppingOutbox.ts`, with or without a signal. Each is laid over the list at
+once, kept in `localStorage`, and sent to `POST /api/shopping-list/changes`. It
+stays laid over until a copy of the list that was asked for after it was saved
+arrives, so an answer already on its way can't flick a tick back.
+
+- Sending one twice does no harm, as a lost reply can't be told from a lost
+  request. An added item's id is made in the browser for this reason.
+- **The latest change wins, by when it was made**, not when it arrived. Each is
+  sent with its age, not a time, because a phone's clock can be wrong. The
+  server leaves a row alone if it was changed since (`applyShoppingChanges()`).
+- One change that is refused doesn't hold up the others.
+- The request names the account that made the changes, and the server refuses it
+  if someone else is signed in by then.
+
+**Opening it with no signal.** The service worker (`public/sw.js`) caches no
+household data. When `/shopping` can't be fetched, or takes over 6 seconds, it
+serves the `/offline` page, which is code only. That page reads the copy this
+device kept (`savedShopping.ts`: the last six lists it showed) and draws it with
+the same components. Browsers run a service worker only over HTTPS, or on
+localhost.
+
+The copies are stored under the account they belong to. They are deleted at
+sign-out, when the server says the session is over, when the sign-in page is
+shown, and when another account signs in. Changes not yet sent survive a session
+that ran out, so the same person can sign in and send them, but not a sign-out
+or another account.
+
 ### The widgets
 
 | Widget | What it is |
@@ -279,6 +318,8 @@ src/
     plan/                    The dashboard: widgets, PlanContext, the slot picker sheet
     auth/                    The sign-in and sign-up forms
     nav/                     Sidebar, bottom bar and account menu
+    shopping/                The list's two views, its rows, and keeping it live
+    offline/                 What shows when the server can't be reached
     recipes/                 Recipe tiles and table, filters, the bulk confirmation, photos
   db/                        Drizzle schema + the shared DB client/migration runner
   lib/                       Auth config, validators, mail (SMTP, DB settings + env fallback),
@@ -286,6 +327,8 @@ src/
                               password), date helpers (Sunday-start week math), plan/shake logic,
                               shoppingList.ts (ingredient aggregation + on-hand status),
                               shoppingDates.ts (which days a list covers),
+                              shoppingChanges.ts + shoppingOutbox.ts + savedShopping.ts (changes
+                              to a list, the queue that sends them, the device's own copy),
                               ingredientParse.ts (quantity, unit and food from a line; scaling;
                               combining), shoppingCombine.ts + aisles.ts (the Combined view),
                               cookLog.ts (cooks and ratings, the shake's rating weights),
@@ -312,8 +355,8 @@ drizzle/                    Generated SQL migrations (drizzle-kit)
 
 `npm test` runs every `*.test.ts` under `src/` with Node's own test runner, in
 a few seconds and with nothing to set up. They cover what is easy to get subtly
-wrong: ingredient parsing, shopping totals, repeating meals, the shake, sign-in
-limits, two-factor codes, the origin check and failed migrations. A test that
-needs a database imports `src/test/database.ts` first, which gives that file a
-migrated one of its own in a temporary folder. They run on every push
-(`.github/workflows/checks.yml`).
+wrong: ingredient parsing, shopping totals, changes to a list made offline,
+repeating meals, the shake, sign-in limits, two-factor codes, the origin check
+and failed migrations. A test that needs a database imports
+`src/test/database.ts` first, which gives that file a migrated one of its own
+in a temporary folder. They run on every push (`.github/workflows/checks.yml`).

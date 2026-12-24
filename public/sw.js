@@ -20,13 +20,26 @@
  * So this caches the build's own static assets — which carry no data and are
  * content-hashed — plus one offline page to land on. Everything else goes to
  * the network every time.
+ *
+ * The shopping list does work offline, and not through here. The page keeps
+ * its own copy, which says how old it is and is deleted at sign-out
+ * (src/lib/savedShopping.ts); the offline page this worker serves holds the
+ * code to show it and none of the data.
  */
 
 // Bump to invalidate everything. Old caches are deleted on activate.
-const CACHE = "pickl-shell-v2";
+const CACHE = "pickl-shell-v3";
 const OFFLINE_URL = "/offline";
 
-const PRECACHE = [OFFLINE_URL, "/manifest.webmanifest", "/icon-192.png"];
+const PRECACHE = ["/manifest.webmanifest", "/icon-192.png"];
+
+/**
+ * How long the Shopping page gets before the offline page stands in for it.
+ * One bar in a shop is worse than none: the request neither arrives nor fails.
+ * A server that was only slow loses nothing, as the list there goes live as
+ * soon as it answers. Other pages have nothing to show instead, so they wait.
+ */
+const SHOPPING_PATIENCE_MS = 6000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -35,11 +48,10 @@ self.addEventListener("install", (event) => {
       // Individually, not addAll: addAll rejects the whole install if any one
       // URL 404s, which would leave the app with no offline page at all
       // because an icon was renamed.
-      await Promise.all(
-        PRECACHE.map((url) =>
-          cache.add(new Request(url, { cache: "reload" })).catch(() => {})
-        )
-      );
+      await Promise.all([
+        refreshOfflinePage().catch(() => {}),
+        ...PRECACHE.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => {})),
+      ]);
       await self.skipWaiting();
     })()
   );
@@ -54,6 +66,37 @@ self.addEventListener("activate", (event) => {
     })()
   );
 });
+
+/**
+ * Sent by the page each time Pickl is opened. An upgrade of Pickl changes the
+ * offline page without changing this file, so the browser wouldn't think to
+ * install it again.
+ */
+self.addEventListener("message", (event) => {
+  if (event.data === "refresh-offline-page") event.waitUntil(refreshOfflinePage().catch(() => {}));
+});
+
+/**
+ * Keeps the offline page and every script and stylesheet it names. The page
+ * goes in last, once all of them have, so there is always one complete copy:
+ * a new page whose scripts never arrived would be worse than the old one.
+ */
+async function refreshOfflinePage() {
+  const response = await fetch(OFFLINE_URL, { cache: "reload" });
+  if (!response.ok || response.redirected) return;
+  const html = await response.clone().text();
+  const cache = await caches.open(CACHE);
+  const assets = new Set(html.match(/\/_next\/static\/[^"'\\<>\s)]+/g) ?? []);
+  await Promise.all(
+    [...assets].map(async (url) => {
+      if (await cache.match(url)) return;
+      const asset = await fetch(url);
+      if (!asset.ok) throw new Error(`${url}: ${asset.status}`);
+      await cache.put(url, asset);
+    })
+  );
+  await cache.put(OFFLINE_URL, response);
+}
 
 /** Next's build output: content-hashed, immutable, and carries no user data. */
 function isBuildAsset(url) {
@@ -73,7 +116,8 @@ self.addEventListener("fetch", (event) => {
 
   // Only ever GET. A POST or PUT that failed offline must fail loudly: a
   // queued-and-replayed plan edit would land minutes later on top of whatever
-  // somebody else did in the meantime.
+  // somebody else did in the meantime. The shopping list has a queue of its
+  // own, with rules for exactly that (src/lib/shoppingOutbox.ts).
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
@@ -90,7 +134,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(networkThenOfflinePage(request));
+    event.respondWith(networkThenOfflinePage(request, url.pathname === "/shopping" ? SHOPPING_PATIENCE_MS : 0));
   }
 });
 
@@ -108,20 +152,29 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkThenOfflinePage(request) {
+async function networkThenOfflinePage(request, patienceMs) {
+  // Always the network first: the page itself is never served from cache,
+  // so nothing stale is ever shown as though it were current.
+  const page = fetch(request);
   try {
-    // Always the network first: the page itself is never served from cache,
-    // so nothing stale is ever shown as though it were current.
-    return await fetch(request);
+    if (!patienceMs) return await page;
+    const late = new Promise((resolve) => setTimeout(resolve, patienceMs));
+    const inTime = await Promise.race([page, late]);
+    if (inTime) return inTime;
+    page.catch(() => {});
+    return (await offlinePage()) ?? (await page);
   } catch {
-    const cache = await caches.open(CACHE);
-    const offline = await cache.match(OFFLINE_URL);
     return (
-      offline ??
+      (await offlinePage()) ??
       new Response("You are offline.", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       })
     );
   }
+}
+
+async function offlinePage() {
+  const cache = await caches.open(CACHE);
+  return cache.match(OFFLINE_URL);
 }

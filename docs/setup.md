@@ -32,8 +32,8 @@ volumes:
 - **`NEXTAUTH_URL` and `APP_BASE_URL`** must be the address people actually
   open. They sign the session, build the links in emails, and form the Google
   Calendar redirect.
-- **HTTPS** is needed for the Android app, installing Pickl as an app, and
-  the camera. A reverse proxy with a Let's Encrypt certificate, a Cloudflare
+- **HTTPS** is needed for the Android app, installing Pickl as an app, the
+  camera, and opening the shopping list with no signal. A reverse proxy with a Let's Encrypt certificate, a Cloudflare
   Tunnel or Tailscale all work.
 
 **Updating** is a pull and a restart: the container applies any pending

@@ -10,6 +10,7 @@ import RecipePhotoEditor, { photoKey, type PhotoItem } from "@/components/recipe
 import type { RecipePhoto } from "@/lib/recipeImages";
 import { uploadPhotoThumb, type PreparedPhoto } from "@/lib/photoPrepare";
 import { apiFetch } from "@/lib/apiFetch";
+import { newId } from "@/lib/newId";
 
 /** A photo over a slow phone connection takes longer than an ordinary save. */
 const PHOTO_UPLOAD_TIMEOUT_MS = 90_000;
@@ -137,7 +138,7 @@ export default function RecipeForm({
     ...photos.map((p) => ({ kind: "saved" as const, id: p.id, width: p.width, height: p.height })),
     ...draftPhotos.map((p) => ({
       kind: "new" as const,
-      key: crypto.randomUUID(),
+      key: newId(),
       blob: p.blob,
       previewUrl: URL.createObjectURL(p.blob),
       width: p.width,

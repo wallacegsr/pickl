@@ -12,6 +12,9 @@ import {
   type ResolvedTheme,
 } from "@/lib/theme";
 import { getPicklShell, type PicklShellBridge } from "@/lib/shell";
+import { OFFLINE_READ_MESSAGE } from "@/lib/apiFetch";
+import { closeOutbox, sendBeforeLeaving } from "@/lib/shoppingOutbox";
+import { showToast } from "@/lib/toast";
 import { floatingPopperConfig } from "@/components/ui/OverflowMenu";
 import {
   GearIcon,
@@ -27,6 +30,25 @@ import {
 function initialFor(name?: string | null, email?: string | null) {
   const source = (name?.trim() || email?.trim() || "").replace(/^[^\p{L}\p{N}]+/u, "");
   return source ? source[0]!.toUpperCase() : "?";
+}
+
+/**
+ * Signs out, and takes this account's shopping list off the device. In that
+ * order: with no signal there is no signing out, and the list is still theirs.
+ */
+async function leave() {
+  await sendBeforeLeaving();
+  try {
+    await signOut({ redirect: false });
+  } catch {
+    showToast("error", OFFLINE_READ_MESSAGE);
+    return;
+  }
+  closeOutbox();
+  // A fresh page rather than a route change, so nothing of theirs is left in
+  // memory either.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/login");
 }
 
 /**
@@ -190,7 +212,7 @@ export default function UserMenu({
         <Dropdown.Item
           as="button"
           type="button"
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          onClick={leave}
         >
           <SignOutIcon className="pickl-menu-icon" />
           Sign Out

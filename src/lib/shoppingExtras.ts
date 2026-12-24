@@ -5,6 +5,7 @@ import { shoppingListItems } from "@/db/schema";
 import { weekStartOf } from "@/lib/dates";
 import { ownerKey } from "@/lib/plan";
 import type { PlanContext } from "@/lib/planContext";
+import { MAX_EXTRA_LENGTH } from "@/lib/shoppingChanges";
 import type { DateRange } from "@/lib/shoppingDates";
 
 /**
@@ -16,7 +17,7 @@ import type { DateRange } from "@/lib/shoppingDates";
  * gets nowhere.
  */
 
-export const MAX_EXTRA_LENGTH = 200;
+export { MAX_EXTRA_LENGTH };
 /** A week's list is a list, not a database; this stops a runaway script, not a family. */
 export const MAX_EXTRAS_PER_WEEK = 200;
 
@@ -70,16 +71,30 @@ export type ExtraResult =
   | { ok: true; item: ShoppingExtra }
   | { ok: false; status: number; error: string };
 
+/**
+ * `id` and `at` come from a browser that added it earlier and is only now able
+ * to say so: the id it has been showing the item under, and when. An id this
+ * calendar already has is the same item sent again, not a second one.
+ */
 export function addExtra(
   context: PlanContext,
   date: string,
   rawText: string,
-  actingUserId: string
+  actingUserId: string,
+  { id = randomUUID(), at = new Date() }: { id?: string; at?: Date } = {}
 ): ExtraResult {
   const text = rawText.replace(/\s+/g, " ").trim();
   if (!text) return { ok: false, status: 400, error: "Enter something to add." };
   if (text.length > MAX_EXTRA_LENGTH) {
     return { ok: false, status: 400, error: `Keep it under ${MAX_EXTRA_LENGTH} characters.` };
+  }
+  const already = findExtra(context, id);
+  if (already) {
+    return { ok: true, item: { id, text: already.text, onHand: already.onHand, week: already.week } };
+  }
+  // Not on this calendar, but taken: say no more about it than that.
+  if (db.select({ id: shoppingListItems.id }).from(shoppingListItems).where(eq(shoppingListItems.id, id)).get()) {
+    return { ok: false, status: 409, error: "Could not add that." };
   }
   const week = weekKey(date);
   const existing = db
@@ -91,8 +106,7 @@ export function addExtra(
     return { ok: false, status: 400, error: "This week's list is full." };
   }
 
-  const now = new Date();
-  const item = { id: randomUUID(), text, onHand: false, week };
+  const item = { id, text, onHand: false, week };
   db.insert(shoppingListItems)
     .values({
       ...item,
@@ -100,8 +114,8 @@ export function addExtra(
       scope: context.scope,
       userId: ownerKey(context.scope, context.userId),
       createdByUserId: actingUserId,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: at,
+      updatedAt: at,
     })
     .run();
   return { ok: true, item };
@@ -116,11 +130,23 @@ function findExtra(context: PlanContext, id: string) {
     .get();
 }
 
-export function setExtraOnHand(context: PlanContext, id: string, onHand: boolean): ShoppingExtra | null {
+/** Whether someone has changed an item since `at`, or removed it. */
+export function extraSince(context: PlanContext, id: string, at: Date): "same" | "later" | "gone" {
+  const row = findExtra(context, id);
+  if (!row) return "gone";
+  return row.updatedAt > at ? "later" : "same";
+}
+
+export function setExtraOnHand(
+  context: PlanContext,
+  id: string,
+  onHand: boolean,
+  at: Date = new Date()
+): ShoppingExtra | null {
   const row = findExtra(context, id);
   if (!row) return null;
   db.update(shoppingListItems)
-    .set({ onHand, updatedAt: new Date() })
+    .set({ onHand, updatedAt: at })
     .where(eq(shoppingListItems.id, row.id))
     .run();
   return { id: row.id, text: row.text, onHand, week: row.week };

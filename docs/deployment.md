@@ -184,6 +184,9 @@ them up is the most common way a deployment half-works.
   see `TRUSTED_PROXY_HOPS` if more than one proxy is involved.
 - Terminating TLS at the proxy and speaking plain HTTP to the container is
   fine and expected — `NEXTAUTH_URL` still uses `https://`.
+- **An open shopping list asks for changes every 3 seconds**, and every 15 once
+  it has been left alone for 5 minutes. Allow for that if the proxy limits how
+  many requests an address may make. A list nobody is looking at asks nothing.
 - **Let request bodies through.** A recipe photo upload is up to 3 MB, and a
   recipe import, which can carry photos, up to 100 MB. nginx refuses anything
   over 1 MB by default (`client_max_body_size 100m;` lifts it), as does Nginx

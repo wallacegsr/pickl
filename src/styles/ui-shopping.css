@@ -494,3 +494,91 @@ span.pickl-shop-label {
     padding-left: 1.875rem;
   }
 }
+
+/* --- No connection ------------------------------------------------------ */
+/* Last in the panel and stuck to the bottom of the screen, so it shows from
+   anywhere in the list and takes no room in it. */
+.pickl-shop-note {
+  position: sticky;
+  z-index: 5;
+  bottom: var(--pickl-shop-note-bottom, calc(0.5rem + env(safe-area-inset-bottom, 0px)));
+}
+.pickl-shop-note p {
+  display: flex;
+  gap: 0.625rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem auto 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.pickl-shop-note svg {
+  flex: none;
+  margin-top: 0.0625rem;
+  color: var(--bs-secondary-color);
+}
+@media (max-width: 767.98px) {
+  /* Above the bottom menu, which the offline page doesn't have. */
+  .pickl-main {
+    --pickl-shop-note-bottom: calc(
+      var(--pickl-bottomnav-row) + var(--pickl-bottomnav-border) + env(safe-area-inset-bottom, 0px) + 0.5rem
+    );
+  }
+}
+
+/* The page the service worker shows (src/components/offline). */
+.pickl-offline {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  /* The server draws this for every address, and the shopping list replaces
+     it a moment later where there is one. Held back so that isn't a flash. */
+  animation: pickl-offline-show 0s 0.5s both;
+}
+@keyframes pickl-offline-show {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+.pickl-offline > div {
+  max-width: 26rem;
+}
+.pickl-offline-mark {
+  color: var(--bs-primary);
+}
+.pickl-offline h1 {
+  margin-top: 0.5rem;
+  font-size: 1.5rem;
+}
+.pickl-offline p {
+  color: var(--bs-secondary-color);
+}
+.pickl-offline-lists {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.pickl-offline-lists li + li {
+  margin-top: 0.5rem;
+}
+.pickl-offline-page {
+  padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom));
+}
+.pickl-offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+  margin-bottom: 0.75rem;
+}

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MEAL_TYPES, RECIPE_MEAL_TYPES } from "@/db/schema";
 import { isRealDate } from "@/lib/dates";
 import { MAX_PLAN_NOTE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from "@/lib/planSlots";
+import { MAX_CHANGES_PER_REQUEST, MAX_EXTRA_LENGTH } from "@/lib/shoppingChanges";
 
 export const signupSchema = z
   .object({
@@ -280,40 +281,51 @@ export const spinTodaySchema = z.object({
   favoritesOnly: z.boolean().default(false),
 });
 
-export const shoppingListStatusSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
-  mealType: mealTypeSchema,
-  // Which recipe in the slot this line belongs to. Required: without it, two
-  // recipes in one slot that share an ingredient tick each other off.
-  recipeId: z.string().min(1, "Recipe is required"),
-  ingredientText: z.string().trim().min(1, "Ingredient text is required"),
-  onHand: z.boolean(),
+const shoppingDate = z.string().refine(isRealDate, "Invalid date");
+/** An id the browser made up for something it added, or one the server did. */
+const shoppingItemId = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, "Invalid item");
+/**
+ * How long ago a change was made: hours, for a phone that had no signal. Kept
+ * to a sensible past, so a clock set wrong can't date one before everything.
+ */
+const ageMs = z.number().finite().transform((ms) => Math.min(Math.max(0, ms), 90 * 24 * 60 * 60 * 1000));
+
+/** One change to a shopping list; see src/lib/shoppingChanges.ts. */
+export const shoppingChangeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("line"),
+    date: shoppingDate,
+    mealType: mealTypeSchema,
+    // Which recipe in the slot this line belongs to. Required: without it, two
+    // recipes in one slot that share an ingredient tick each other off.
+    recipeId: z.string().min(1, "Recipe is required").max(100),
+    ingredientText: z.string().trim().min(1, "Ingredient text is required").max(5000),
+    onHand: z.boolean(),
+    ageMs,
+  }),
+  z.object({ kind: z.literal("extra"), id: shoppingItemId, onHand: z.boolean(), ageMs }),
+  z.object({
+    kind: z.literal("add"),
+    id: shoppingItemId,
+    /** Any date in the week the item belongs to. */
+    week: shoppingDate,
+    text: z.string().trim().min(1, "Enter something to add.").max(MAX_EXTRA_LENGTH),
+    ageMs,
+  }),
+  z.object({ kind: z.literal("remove"), id: shoppingItemId, ageMs }),
+]);
+
+/**
+ * The changes are checked one at a time by the route, so that one it can't
+ * make sense of is refused by itself and the rest still go through.
+ */
+export const shoppingChangesSchema = z.object({
+  /** Who made them, which has to be who is signed in now. */
+  account: z.string().max(100),
+  changes: z.array(z.unknown()).min(1, "Nothing to update.").max(MAX_CHANGES_PER_REQUEST),
   scope: scopeSchema.default("shared"),
   userId: z.string().nullable().optional(),
 });
-
-/** Lines named the way shoppingListStatusSchema names one; see setOnHandMany. */
-const shoppingLineRefSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
-  mealType: mealTypeSchema,
-  recipeId: z.string().min(1, "Recipe is required"),
-  ingredientText: z.string().trim().min(1, "Ingredient text is required").max(1000),
-});
-
-/**
- * Ticks many lines and extras in one go: one combined item of the shopping
- * list. Capped well above a real week (21 meals of a long recipe) so a
- * runaway client is refused rather than holding the database.
- */
-export const shoppingListBulkSchema = z
-  .object({
-    lines: z.array(shoppingLineRefSchema).max(500).default([]),
-    extraIds: z.array(z.string().min(1).max(100)).max(200).default([]),
-    onHand: z.boolean(),
-    scope: scopeSchema.default("shared"),
-    userId: z.string().nullable().optional(),
-  })
-  .refine((v) => v.lines.length + v.extraIds.length > 0, { message: "Nothing to update." });
 
 /** A food key as src/lib/ingredientParse.ts makes them: lower-case words. */
 export const foodKeySchema = z

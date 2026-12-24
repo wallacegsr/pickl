@@ -22,6 +22,9 @@ export default function ServiceWorkerRegistrar() {
     if (!("serviceWorker" in navigator)) return;
 
     const register = () => {
+      // One already in charge kept its offline page when it was installed,
+      // which may be several Pickl versions ago.
+      navigator.serviceWorker.controller?.postMessage("refresh-offline-page");
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // Nothing to do and nothing worth saying: see above.
       });
