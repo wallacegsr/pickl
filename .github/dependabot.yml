@@ -27,6 +27,11 @@ updates:
       # not support ESLint 10 yet.
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+      # Sass 2 removed the global colour functions (red(), mix()...) that
+      # Bootstrap 5's stylesheets are written with, and Next 16 supports only
+      # Sass 1. It moves when both do.
+      - dependency-name: sass
+        update-types: ["version-update:semver-major"]
       # The types describe the Node the app runs on, so their major follows
       # the Docker image's Node major (ignored below for the same reason).
       - dependency-name: "@types/node"
